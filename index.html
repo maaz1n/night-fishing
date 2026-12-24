@@ -17,6 +17,24 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="stylesheet" href="css/fonts.css" />
     <link rel="stylesheet" href="css/style.css" />
+    <!-- The modules import each other several levels deep, so without these the browser only
+         finds each file after the one importing it has arrived. Keep in step with js/. -->
+    <link rel="modulepreload" href="js/main.js" />
+    <link rel="modulepreload" href="js/state.js" />
+    <link rel="modulepreload" href="js/util.js" />
+    <link rel="modulepreload" href="js/data.js" />
+    <link rel="modulepreload" href="js/save.js" />
+    <link rel="modulepreload" href="js/audio.js" />
+    <link rel="modulepreload" href="js/fish.js" />
+    <link rel="modulepreload" href="js/letters.js" />
+    <link rel="modulepreload" href="js/scene.js" />
+    <link rel="modulepreload" href="js/game.js" />
+    <link rel="modulepreload" href="js/render.js" />
+    <link rel="modulepreload" href="js/ui.js" />
+    <!-- The fonts on the title screen -->
+    <link rel="preload" href="fonts/averia-serif-libre-700.woff2" as="font" crossorigin />
+    <link rel="preload" href="fonts/averia-sans-libre-400.woff2" as="font" crossorigin />
+    <link rel="preload" href="fonts/averia-sans-libre-700.woff2" as="font" crossorigin />
   </head>
   <body>
     <div id="stage">

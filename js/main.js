@@ -192,7 +192,12 @@ function loop(n) {
   step(dt);
   fadeStep(dt);
   render();
+  if (!drawn) {
+    drawn = true;
+    cv.classList.add("on");
+  }
 }
+let drawn = false;
 let tries = 0;
 setInterval(() => {
   if (cloud && !cloudReady && tries++ < 20) pullCloud();
