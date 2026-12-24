@@ -399,7 +399,17 @@ const UI = {
       g = L.gift && DECOR.find((d) => d.id === L.gift),
       tf = L.tip && BY[L.tip];
     $("sh").textContent = L.t;
-    B.innerHTML = `<div class="ltr${mus ? " mus" : ""}"><canvas></canvas><p></p></div>${g ? `<p class="tip"><b>Tucked inside: ${g.name}</b>It is with your boat things, under Gear.</p>` : ""}${tf ? `<p class="tip"><b>Worth remembering</b>${tf.name} rises with ${WXN[WATERS[tf.w].legend]}, at ${tf.d0} to ${tf.d1} m in ${WATERS[tf.w].name}.</p>` : ""}<div class="lfoot">${fresh ? `<button class="wide" data-x="keep">Keep the letter</button>` : `<button class="wide alt" data-x="back">All letters</button>${nx ? `<button class="wide" data-x="next">Next</button>` : ""}`}</div>`;
+    let caption;
+    if (id[0] === "L") {
+      const to = id === "L14" ? "whoever finds the boat" : "her brother";
+      caption = `Bottle ${Number(id.slice(1)) + 1} · Bea to ${to}`;
+    } else if (id[0] === "M") caption = "From the Night Museum to you";
+    else caption = id === "E0" ? "From Ansel to you" : "From Bea and Ansel to you";
+    B.innerHTML = `<p class="lead">${caption}</p>
+      <div class="ltr${mus ? " mus" : ""}"><canvas></canvas><p></p></div>
+      ${g ? `<p class="tip"><b>Tucked inside: ${g.name}</b>It is with your boat things, under Gear.</p>` : ""}
+      ${tf ? `<p class="tip"><b>Worth remembering</b>${tf.name} rises with ${WXN[WATERS[tf.w].legend]}, at ${tf.d0} to ${tf.d1} m in ${WATERS[tf.w].name}.</p>` : ""}
+      <div class="lfoot">${fresh ? `<button class="wide" data-x="keep">Keep the letter</button>` : `<button class="wide alt" data-x="back">All letters</button>${nx ? `<button class="wide" data-x="next">Next</button>` : ""}`}</div>`;
     B.querySelector(".ltr p").textContent = L.x;
     doodle(B.querySelector(".ltr canvas"), L.pic);
     const read = () => {
@@ -419,7 +429,7 @@ const UI = {
             if (id === "L14")
               toast(
                 S.sp.twin
-                  ? "You have drawn it already. See Letters."
+                  ? "You've already drawn the second moon. See Letters."
                   : "Bea has one favour to ask. See Letters.",
               );
           } else if (b.dataset.x === "next") {
@@ -442,7 +452,17 @@ const UI = {
       N = S.letters,
       row = (id) =>
         `<button class="lrow" data-l="${id}">${ITEM(id).t}<span class="${S.lr.includes(id) ? "" : "n"}">${S.lr.includes(id) ? (id[0] === "M" ? "Museum" : "Read") : "New"}</span></button>`;
-    let h = `<p class="lead">${!N ? "Bottles drift past the boat now and then. Pick one up to see what is inside." : S.sent > 2 ? "All the letters, and how they ended." : N < 4 ? `Someone called Bea is writing to a person named A. You have ${N} of 15 letters.` : `Bea is looking for a second moon, and for her brother. You have ${N} of 15 letters.`}</p>`;
+    let summary;
+    if (!N) summary = "Bottles drift past the boat now and then. Pick one up to see what is inside.";
+    else if (S.sent > 2) summary = "All the letters, and how they ended.";
+    else {
+      const story =
+        N < 3
+          ? "Bea wrote to her little brother, A., to say she was sorry."
+          : "Bea wrote these letters while searching for the second moon her brother saw as a boy.";
+      summary = `${story} You've found ${N} of her 15 bottles.`;
+    }
+    let h = `<p class="lead">${summary}</p>`;
     if (S.sent > 1)
       h +=
         `<h2 class="sec" style="margin-top:0">After</h2>` +
@@ -452,8 +472,17 @@ const UI = {
         (S.sent === 2 ? '<div class="lrow">One more is on its way</div>' : "");
     else if (S.sent === 1)
       h += `<p class="tip" style="margin:0 0 8px"><b>Your parcel is on its way</b>Keep an eye on the water for an answer.</p>`;
-    else if (N >= 15)
-      h += `<div class="tip" style="margin:0 0 8px"><b>For her brother</b>${canSend() ? "You have every letter, and you have drawn the second moon. He should see them." : !S.sp.twin ? "Sketch The Moon's Twin. It rises with falling stars, at 50 to 71 m in The Long Deep." : "Catch one more fish first. The museum has something to tell you."}${canSend() ? '<button class="wide" id="send" style="margin-top:12px">Send them to the museum</button>' : ""}</div>`;
+    else if (N >= 15) {
+      const ready = canSend();
+      const hint = ready
+        ? "You have every letter, and you have drawn the second moon. He should see them."
+        : !S.sp.twin
+          ? "Sketch The Moon's Twin. It rises with falling stars, at 50 to 71 m in The Long Deep."
+          : S.mus === 0
+            ? "The museum will write after each of your next two catches."
+            : "Catch one more fish first. The museum has something to tell you.";
+      h += `<div class="tip" style="margin:0 0 8px"><b>For her brother</b>${hint}${ready ? '<button class="wide" id="send" style="margin-top:12px">Send them to the museum</button>' : ""}</div>`;
+    }
     WATERS.forEach((w, c) => {
       if (c >= S.open) {
         if (c === S.open)
@@ -472,7 +501,12 @@ const UI = {
         });
       }
     });
-    h += `<div class="mcard"><p>The Night Museum buys sketches of fish. All kinds welcome.</p><p>${S.sent > 1 ? "A second moon. Received, with thanks." : "<s>A second moon, if there is such a thing</s>"}</p><p>A., Night Keeper</p></div>`;
+    if (N >= NOTE_AT[0]) {
+      h += `<div class="mcard"><p>The Night Museum buys sketches of fish. All kinds welcome.</p>`;
+      if (N >= NOTE_AT[1])
+        h += `<p>${S.sent > 1 ? "A second moon. Received, with thanks." : "<s>A second moon, if there is such a thing</s>"}</p>`;
+      h += `<p>A., Night Keeper</p></div>`;
+    }
     B.innerHTML = h;
     B.querySelectorAll("[data-l]").forEach(
       (b) =>

@@ -4,33 +4,38 @@ import { TAU } from "./util.js";
 import { drawFish } from "./fish.js";
 
 /* ---------- Letters ---------- */
-// Bea's letters to her brother, three for each water. pic: small drawing, tip: what the letter teaches about fishing, gift: something for the boat.
+// Bea's bottles, three for each water. The last one is for whoever finds the boat.
 const LETTERS = [
   {
     t: "The left side leaks",
     pic: "boat",
-    x: `A.,
+    x: `Dear A.,
 
-I still have the boat. She leaks on the left, so I sit on the right, which means your seat is always dry. I don't know why I'm telling you that.
+I still have our little boat at Lantern Cove. The left side leaks, so I've taken your old seat on the right. You always did know where to sit.
 
-We used to post letters this way, remember? A cork, candle wax and a good throw from the pier. You always found mine. I'm hoping you haven't lost the knack.
+I don't know where you live these days, so I'm posting this the way we did as children. A bottle, a cork, a bit of candle wax and a good throw from the pier.
+
+You always found my letters. I hope you haven't lost the knack.
 
 I owe you an apology. It's a long one, so I'm going to send it in pieces.
 
+Your big sister,
 Bea`,
   },
   {
     t: "What you saw",
-    pic: "twin",
-    x: `A.,
+    pic: "reflection",
+    x: `Dear A.,
 
-First piece.
+You were nine the night you came home soaked to the ears. You said you'd seen a second moon under the boat.
 
-You were nine. You came home soaked to the ears and said there was a second moon, down under the boat, and that it had looked at you.
+I said it was the reflection of the one in the sky.
 
-You drew it on the back of a flour bag. It was the best thing you ever drew.
+"Then how come it looked at me?" you said.
 
-I was eleven, and I wanted the big children to like me. So I showed it to them, and I laughed first.
+You drew what you'd seen on the back of a flour bag. It was the best thing you ever drew.
+
+I was eleven. I wanted the older children to like me, so I showed them your drawing. And I laughed first.
 
 Bea`,
   },
@@ -38,26 +43,32 @@ Bea`,
     t: "The early boat",
     pic: "fish:master",
     tip: "master",
-    x: `A.,
+    x: `Dear A.,
 
-You stopped drawing after that. Then you were seventeen, and you took the early boat, and left the flour bag on my bed with nothing written on it.
+You stopped drawing after I laughed at you.
 
-So I've decided. I'm going to find your moon. If it's real, then I was wrong, and I'll say so to everybody, starting with you.
+Eight years later, when you were seventeen, you left home on the early boat. I found the old flour bag on my bed. You hadn't left a note. Just your drawing of the second moon.
 
-I began with something easy. You always said the old Harbour Master comes up to look at the rain. I sat out in it all night. You were right about him, too.
+I've kept it all these years. Now I'm going to look for your moon.
+
+Remember that great fish, the Harbour Master? You said he comes up to look at the rain.
+
+I sat out in the rain all night. You were right about him.
 
 Bea`,
   },
   {
     t: "Hungry all week",
     pic: "fish:tetra",
-    x: `A.,
+    x: `Dear A.,
 
-I've brought the boat to the marsh. Nothing glows here but the fireflies, and one small fish who thinks he is one.
+I've come to Reed Marsh to look for your moon. So far the only things that glow here are the fireflies and one small fish who thinks he's a firefly.
 
-I've started a sketchbook. I draw like someone falling downstairs. But I see now why you did it. To draw a thing you have to look at it, and once you've looked at it properly you can't very well eat it.
+I've started a sketchbook of my own. I draw like someone falling downstairs.
 
-So I let it go. I let them all go. I've been hungry all week.
+Trouble is, to draw a fish you have to look at it properly. By the time you've got the little face right, you can't very well eat it.
+
+So I let them all go. I've been hungry all week.
 
 Bea`,
   },
@@ -65,28 +76,34 @@ Bea`,
     t: "A good listener",
     pic: "fish:gran",
     tip: "gran",
-    x: `A.,
+    x: `Dear A.,
 
-Met a pike as long as the boat. It was misty, and she came up alongside like a neighbour at a fence.
+The mist settled over Reed Marsh tonight and a pike as long as the boat came up alongside me, like a neighbour at a fence.
 
-I told her the whole story. The flour bag, the laughing, all of it. I think she had heard worse.
+I've been practising what I'll say when I see you again. Tonight I tried it out on the pike.
 
-I've been practising saying it out loud, you see. It's easier on a pike.
+I told her how my little brother trusted me with a drawing and I made everybody laugh at him.
+
+She stayed till I'd finished. I think she'd heard worse.
 
 Bea`,
   },
   {
     t: "The crooked tail",
     pic: "ticket",
-    x: `A.,
+    x: `Dear A.,
 
-A reed cutter tells me there's a museum up the coast that only opens at night, and that it buys drawings of fish. Drawings! He showed me his ticket.
+A reed cutter showed me his ticket to the Night Museum, up the coast. They buy drawings of fish there. Imagine getting paid for what you used to do on the kitchen table.
 
-Somebody had drawn a tiny fish in the corner of it, for no reason at all. It had the same crooked tail you always gave them.
+In the corner of his ticket was a tiny fish with the same crooked tail you used to draw.
+
+"Who drew that?" I asked.
+
+"The keeper," he said. "He does one on every ticket."
 
 Lots of people must draw crooked tails.
 
-I asked if I could keep the ticket.
+I asked if I could keep this one.
 
 Bea`,
   },
@@ -94,13 +111,17 @@ Bea`,
     t: "Four letters, burnt",
     pic: "lamp",
     gift: "moonglass",
-    x: `A.,
+    x: `Dear A.,
 
-I wrote to the museum. I wrote four times, in fact, and burnt all four, because "are you my brother" is a strange thing to ask a building.
+I keep wondering if you drew that little fish on the museum ticket.
 
-So I've gone up to the lake instead. She came by hay cart. The farmer asked what was wrong with the sea.
+I wrote four letters to the Night Museum. I burnt every one before I could post it.
 
-I'm putting in the spare glass for the lantern. It turns the light the colour of the thing you drew. I've had it for years and never dared to use it. Somebody should.
+How do you begin? "Dear Keeper, are you by any chance my brother? We haven't spoken in thirty-two years."
+
+So I've gone up to Glass Lake instead. A farmer took the boat up on his hay cart. He asked what was wrong with the sea.
+
+I've tucked the spare lantern glass in with this letter. It makes the light as pale as the moon you drew.
 
 Bea`,
   },
@@ -108,30 +129,32 @@ Bea`,
     t: "The wrong sort of night",
     pic: "fish:queen",
     tip: "queen",
-    x: `A.,
+    x: `Dear A.,
 
-I've had it backwards. All this time I've been looking on clear nights, when the moon is bright.
+I've spent weeks looking for your second moon on nights when the real moon is at its brightest.
 
-But last night the stars were coming down, and something rose to see them. Not yours. A white one, with a fin like a crown.
+Last night I saw a shower of shooting stars over Glass Lake. A great white fish with a fin like a crown rose to the surface as if she'd come up to watch.
 
-What if yours does the same? What was the sky doing, that night?
+What if your moon comes up for the falling stars too?
 
-You told us. I know you told us. I was too busy laughing to listen.
+What was the sky like the night you saw it? I know you told me. I was too busy laughing to listen.
 
 Bea`,
   },
   {
     t: "Not creases",
     pic: "bag",
-    x: `A.,
+    x: `Dear A.,
 
-I got out the flour bag. I've looked at it a hundred times, but never as someone who draws.
+Today I got out the flour bag. I've looked at your drawing a hundred times, but never with a sketchbook of my own beside me.
 
-There are little scratches all along the top. I always took them for creases.
+There are little lines across the sky, just above the boat. All these years I thought they were creases in the bag.
 
-They aren't creases. You drew the sky. You drew it falling.
+They're shooting stars.
 
-You had told us everything, and nobody looked.
+You saw the second moon on a night when the stars were falling.
+
+You'd drawn everything I needed to know. I just never looked closely enough.
 
 Bea`,
   },
@@ -139,28 +162,34 @@ Bea`,
     t: "Checking something",
     pic: "fish:sun",
     tip: "sun",
-    x: `A.,
+    x: `Dear A.,
 
-I am a grown woman with bad knees, living on a reef on account of a flour bag. When people ask what I do, I say I'm checking something.
+I'm out at Ember Reef waiting for another night of falling stars. When people ask why, I say I'm checking something.
 
-Tonight the whole tide was glowing, and a great orange fish came up through it like a sunrise that had lost its way. I thought, here it is. It wasn't.
+It's a long story to tell someone who's only come over to borrow a bucket.
 
-I was so pleased to see it that I forgot to be disappointed. I think you'd have liked me, this year.
+Tonight the whole tide was glowing. For a moment I thought I'd found your moon. Then a great orange fish rose through the glow like a sunrise that had lost its way.
+
+I was so pleased to see that fish I forgot to be disappointed.
+
+I think you'd have liked me this year.
 
 Bea`,
   },
   {
     t: "Crossed out",
     pic: "card",
-    x: `A.,
+    x: `Dear A.,
 
-A sailor here had a postcard from the museum. On the back, the keeper had made a list of fish he would like to see, if anyone happened to find them. Very polite. No deadline.
+A sailor at Ember Reef gave me a postcard from the Night Museum. On the back, the keeper had written a list of fish he'd like people to draw for him.
 
-At the bottom was one more, crossed out, but so lightly that you could still read it.
+He'd crossed out the last line so lightly I could still read it.
 
 "A second moon, if there is such a thing."
 
-I've read it so often the ink is going.
+I know one little boy who used to call it that.
+
+I've read that line so often the ink is going.
 
 Bea`,
   },
@@ -168,26 +197,32 @@ Bea`,
     t: "Empty-handed",
     pic: "flag",
     gift: "flag",
-    x: `A.,
+    x: `Dear A.,
 
-I know it's you. I've had the address since spring, and I find I can't come empty-handed.
+You're the keeper of the Night Museum, aren't you?
 
-It isn't enough to be sorry I didn't believe you. Anyone can be sorry. I want to be able to say that I went and looked.
+The crooked little fish on the ticket. The second moon on your wish list. It has to be you.
 
-I'm putting in the flag from her mast. You sewed it when you were eight. One moon up, one moon down. I told you it was a mistake.
+I've finally found my little brother, and here I am, still sitting in a boat.
+
+I can't come empty-handed. I want to bring you a drawing of your moon so you'll know I believed you enough to go looking.
+
+I've tucked our old flag in with this letter. You sewed it the week after you saw your moon. One moon up, one moon down. I told you it was a mistake.
 
 Bea`,
   },
   {
     t: "Good company",
     pic: "waves",
-    x: `A.,
+    x: `Dear A.,
 
-There's no bottom out here, or I haven't enough string. Every night I put the lamp in the water and wait.
+I've rowed out to the Long Deep. There's no bottom out here, or I haven't enough string.
 
-I used to think quiet was what you were left with when nobody was talking to you. It isn't. It's good company, once you stop arguing with it.
+Every night I lower the lamp into the water, lay my sketchbook on my knees and wait for the first shooting star.
 
-I've given up rehearsing the apology. It turns out to be quite short.
+I used to fill the quiet by practising my apology to you. These days I let the quiet keep me company.
+
+It turns out the apology is quite short.
 
 Bea`,
   },
@@ -195,15 +230,17 @@ Bea`,
     t: "It looked at me",
     pic: "twin",
     tip: "twin",
-    x: `Ansel,
+    x: `Dear Ansel,
 
-It's real.
+I saw your second moon tonight.
 
-Stars coming down everywhere, my line out past fifty metres, and the water went pale under the boat, as if someone had lit a lamp in a cellar. Then it turned, and it had an eye, and it looked at me. Exactly as you said.
+Stars were falling all over the Long Deep. I'd let out more than fifty metres of line when the water went pale under the boat, as if someone had lit a lamp in a cellar.
 
-And I had no pencil. Forty years, and I'd left it on the pier.
+Then that great round fish turned and looked straight at me. Exactly as you said.
 
-I sat there with my hands empty and laughed until I cried. I wasn't laughing at you, this time.
+I reached for my pencil. Forty years since you came home soaked to the ears, and I'd left my pencil on the pier.
+
+I sat there with my sketchbook open and laughed until I cried. I wasn't laughing at you this time.
 
 Bea`,
   },
@@ -212,13 +249,15 @@ Bea`,
     pic: "window",
     x: `To whoever finds this one,
 
-My knees are done with boats. I've left her at the pier with the lantern filled. If you're the one who has her now, sit on the right.
+If you're fishing from the boat I left at the pier, sit on the right. The left side leaks.
 
-I've taken over the bakery at Lantern Cove. The round window. It's the last light in the harbour to go out.
+My knees are done with boats. I run the bakery at Lantern Cove now. The round window. The last light in the harbour to go out.
 
-All my letters are in the water, and the sea can post them or not. But if you are ever out past fifty metres when the stars are falling, and you do happen to have a pencil, would you draw it for my brother?
+I've tried three times to tell my brother Ansel I saw his second moon. I get to the door of the Night Museum and think, what if he doesn't want to see me?
 
-He's at the night museum. He'll say he doesn't mind either way. He minds.
+When the stars fall over the Long Deep, look for that round fish below fifty metres. Would you draw it for Ansel and send it to the museum with my letters?
+
+He'll say he doesn't mind either way. He minds.
 
 Bea`,
   },
@@ -229,11 +268,13 @@ const NOTES = [
     pic: "seal",
     x: `To the person in the small boat,
 
-Thank you for your sketches. They have been hung by the window, where the light is kind to them.
+Thank you for the fish sketches you've been sending to the Night Museum. I've hung them by the window, where the light is kind to them.
 
-Forgive a personal question. There is often a little lantern oil on the left of your pages and never any on the right, as though you always sit on the same side of the boat. I knew a boat like that once.
+May I ask you something rather personal? Where did you get your boat?
 
-May I ask where you got her?
+There's often a little spot of lantern oil on the left edge of your paper. My drawings used to come out like that. The lantern hung on the left and I always sat on the right.
+
+The other seat was usually wet.
 
 A., Night Keeper`,
   },
@@ -242,13 +283,15 @@ A., Night Keeper`,
     pic: "seal",
     x: `To the person in the small boat,
 
-I shouldn't have asked. Let me at least tell you why I did.
+Forgive me for asking where you got your boat. It reminded me of the one my sister and I shared.
 
-I had a sister. I say had. I expect she is perfectly well. We fell out over a drawing when we were small, and I was proud, and then it had been a year, and then it had been thirty.
+We fell out over a drawing I made when I was nine. It was a fish so round and pale I called it the second moon.
 
-There is one fish I ask everyone for. Then I feel foolish, and cross it out.
+When I left home at seventeen, I was too proud to write first. Then it had been a year, and then it had been thirty-two.
 
-Please carry on. Your last one was excellent.
+I still put that fish on every wish list I write for the museum. Then I feel foolish and cross it off.
+
+Please carry on sending your sketches. Your last one was excellent.
 
 A., Night Keeper`,
   },
@@ -259,32 +302,38 @@ const ENDS = [
     pic: "seal",
     x: `To the person in the small boat,
 
-Your parcel came. I read the letters standing up, in my coat. Then I sat down on the floor of the long room and read them again.
+Your parcel came. I read Bea's letters standing up, still in my coat. Then I sat on the museum floor and read them all again.
 
-Then I unrolled your drawing.
+Then I unrolled your drawing of the second moon.
 
 That is its face. That is exactly its face.
 
-I have hung it where the light is best. The label says: Seen by Ansel, aged nine. Seen by Beatrice, aged fifty-one. Drawn by a friend.
+I've hung it by the window. Here's the label.
 
-I am closing the museum for a few days, which I have never done before. There is a window I have to see about.
+Seen by Ansel, aged nine.
+Seen by Beatrice, aged fifty-one.
+Drawn by a friend.
+
+I'm closing the museum for a few days. I've never done that before. I'm going to Lantern Cove to look for my sister's bakery. She says I'll know it by the round window.
 
 Ansel
 
-I threw this in from the museum steps. I haven't lost the knack.`,
+P.S. I threw this bottle in from the museum steps. I haven't lost the knack.`,
   },
   {
     t: "From both of us",
     pic: "two",
     x: `To you, from both of us,
 
-He came in at five in the morning with his hat in his hands and said he had noticed the light was on.
+Ansel walked into my bakery at five in the morning, hat in hand. After thirty-two years, the first thing my brother said to me was that he'd noticed the light was on.
 
-I was flour to the elbows. I said, "I was wrong." He said, "I know. Is that bread?"
+I was up to my elbows in flour. I said, "I was wrong."
 
-We've found another boat. This one leaks on the right, so he sits on the left. We go out most evenings. He draws, and I hold the lamp and tell him the tail is crooked.
+He said, "I know. Is that bread?"
 
-If you see a second light on the cove, that's us. Come alongside.
+We've found another boat. This one leaks on the right, so Ansel sits on the left. Most evenings we go out together. He draws the fish and I hold the lamp and tell him the tail is crooked.
+
+If you see a second light on Lantern Cove, that's us. Come alongside.
 
 Bea and Ansel`,
   },
@@ -304,7 +353,7 @@ function found() {
   return o;
 }
 const unread = () => found().filter((id) => !S.lr.includes(id)).length;
-const canSend = () => !S.sent && S.letters >= LETTERS.length && S.mus >= 2 && !!S.sp.twin;
+const canSend = () => !S.sent && S.letters >= LETTERS.length && S.mus >= NOTE_AT.length && !!S.sp.twin;
 const nextLetter = () =>
   S.sent === 1
     ? "E0"
@@ -372,13 +421,15 @@ function doodle(cv, k) {
     bt(0, 8, 1.15, 2);
     wv(26, -110, 110);
     O(84, -30, 11);
-  } else if (k === "twin") {
+  } else if (k === "reflection" || k === "twin") {
     O(0, -28, 15);
     wv(-2, -100, 100);
     O(0, 28, 17);
     O(6, 24, 2.4, 1);
-    for (let i = 0; i < 5; i++)
-      P([-70 + i * 32, -44 + (i % 2) * 9], [-79 + i * 32, -37 + (i % 2) * 9]);
+    if (k === "twin") {
+      for (let i = 0; i < 5; i++)
+        P([-70 + i * 32, -44 + (i % 2) * 9], [-79 + i * 32, -37 + (i % 2) * 9]);
+    }
   } else if (k === "ticket" || k === "card") {
     c.save();
     c.rotate(-0.05);

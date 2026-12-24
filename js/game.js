@@ -947,7 +947,7 @@ function land() {
   S.coins += pay + bonus;
   S.earned += pay + bonus;
   S.caught++;
-  if (S.mus < 2 && S.lr.includes("L" + (NOTE_AT[S.mus] - 1))) {
+  if (S.mus < NOTE_AT.length && S.letters >= NOTE_AT[S.mus]) {
     G.note = "M" + S.mus;
     S.mus++;
   }
