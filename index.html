@@ -5,7 +5,7 @@
     <title>Night Fishing</title>
     <meta
       name="claude:search"
-      content="A calm one-thumb fishing game for phones. Hold to lower a line from a small lantern-lit boat, wait for a bite, and play it on the line: reel when it rests, let go when it runs. Each fish is sketched into a book and let go. Coins buy gear, boat decorations and passage to five night waters with 40 fish. A cozy, relaxing idle-style collection game with rain, mist, meteors and soft music."
+      content="A calm one-thumb fishing game for phones. Hold to lower a line from a small lantern-lit boat, wait for a bite, and play it on the line: reel when it rests, let go when it runs. Each fish is sketched into a book and let go. Coins buy gear, boat decorations and passage to eight night waters with 64 fish and other sea creatures, and a second chapter follows the lights of a lost ferry. A cozy, relaxing idle-style collection game with rain, mist, meteors and soft music."
     />
     <meta
       name="viewport"
@@ -27,6 +27,9 @@
     <link rel="modulepreload" href="js/audio.js" />
     <link rel="modulepreload" href="js/fish.js" />
     <link rel="modulepreload" href="js/letters.js" />
+    <link rel="modulepreload" href="js/relics.js" />
+    <link rel="modulepreload" href="js/voyage.js" />
+    <link rel="modulepreload" href="js/voyage-art.js" />
     <link rel="modulepreload" href="js/scene.js" />
     <link rel="modulepreload" href="js/game.js" />
     <link rel="modulepreload" href="js/render.js" />
@@ -90,8 +93,10 @@
         </button>
       </nav>
       <div id="ctl" class="away">
-        <button id="raise">Raise</button><button id="up">Bring line up</button>
+        <button id="raise">Raise</button><button id="hang" hidden>Hang lantern</button
+        ><button id="up">Bring line up</button>
       </div>
+      <button id="dim" class="away">Dim the lantern</button>
 
       <div id="veil"></div>
       <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh">

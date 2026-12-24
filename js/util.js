@@ -1,3 +1,4 @@
+import { FISH, CH2 } from "./data.js";
 import { S } from "./state.js";
 
 /* ---------- Helpers ---------- */
@@ -16,7 +17,12 @@ const mix = (a, b, t) => {
   b = hex(b);
   return "rgb(" + a.map((v, i) => Math.round(lerp(v, b[i], t))).join() + ")";
 };
-const seen = () => Object.keys(S.sp).length;
+// kinds sketched: in one water, or in the whole of the first or second book
+const seenIn = (w) => FISH.filter((f) => f.w === w && S.sp[f.id]).length,
+  book = (two) => FISH.filter((f) => f.w >= CH2 === !!two),
+  seen = (two) => book(two).filter((f) => S.sp[f.id]).length;
+// the second book opens once Bea and Ansel have written together
+const chapter2 = () => S.sent > 2;
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
-export { $, R, clamp, lerp, pick, TAU, rng, fmt, mix, seen, calm };
+export { $, R, clamp, lerp, pick, TAU, rng, fmt, mix, seen, seenIn, book, chapter2, calm };

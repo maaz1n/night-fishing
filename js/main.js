@@ -9,12 +9,14 @@ import {
   applyPending,
   bootCloud,
 } from "./save.js";
+import { WATERS } from "./data.js";
 import { $ } from "./util.js";
 import { A } from "./audio.js";
 import { cv, resize, enterWater, stock } from "./scene.js";
 import { press, raiseOn, raiseOff, release, bringUp, step, takeBottle, awayPay } from "./game.js";
 import { render } from "./render.js";
 import { UI } from "./ui.js";
+import { clearWay, hangLamp, startCross, endCross } from "./voyage.js";
 
 /* ---------- Input and loop ---------- */
 cv.addEventListener("pointerdown", (e) => {
@@ -31,7 +33,7 @@ addEventListener("contextmenu", (e) => e.preventDefault());
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (UI.open === "card") $("card").querySelector("button").click();
-    else UI.open ? UI.close() : bringUp();
+    else UI.open ? UI.close() : G.mode === "cross" ? endCross() : bringUp();
     return;
   }
   if (
@@ -39,7 +41,7 @@ addEventListener("keydown", (e) => {
     !e.repeat &&
     !UI.open &&
     G.mode !== "title" &&
-    (e.target === document.body || (G.mode !== "idle" && !e.target.closest?.("#ctl")))
+    (e.target === document.body || (G.mode !== "idle" && !e.target.closest?.("#ctl, #dim")))
   ) {
     e.preventDefault();
     G.px = null;
@@ -83,6 +85,13 @@ $("raise").addEventListener("pointerdown", (e) => {
 $("up").onclick = () => {
   bringUp();
   A.tap();
+};
+$("hang").onclick = () => hangLamp();
+$("dim").onclick = () => {
+  A.start();
+  if (G.mode === "cross") endCross();
+  else startCross();
+  $("dim").blur();
 };
 $("bX").onclick = () => UI.close();
 let veilDown = false,
@@ -145,6 +154,8 @@ $("bGo").onclick = () => {
   awayPay();
   UI.refresh();
   applyPending();
+  // the ferry ticket, for anyone whose story is already finished
+  setTimeout(() => UI.invite(), 1100);
 };
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
@@ -206,7 +217,8 @@ setInterval(() => {
 new ResizeObserver(resize).observe($("stage"));
 function start(d) {
   if (d && d.S && ahead(d.S, S)) adopt(d.S);
-  if (S.loc >= S.open) S.loc = 0;
+  if (S.loc >= S.open || !WATERS[S.loc]) S.loc = 0;
+  clearWay();
   resize();
   stock(true);
   UI.shown = -1;

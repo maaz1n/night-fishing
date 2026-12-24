@@ -1,9 +1,22 @@
-import { PPM, WATERS, styleOf } from "./data.js";
+import { PPM, WATERS, CH2, styleOf } from "./data.js";
 import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix } from "./util.js";
 import { drawFish } from "./fish.js";
+import { drawRelic } from "./relics.js";
 import { cx, W, H, DPR, SURF, US, bg, decor, stars } from "./scene.js";
 import { bump, BANDS, stands, lampR, inReeds, snapAt, slackAt, nextMove } from "./game.js";
+import { HANG } from "./voyage.js";
+import {
+  wayBack,
+  sighting,
+  wayFront,
+  wayTop,
+  wayRing,
+  hanging,
+  inkCloud,
+  sounder,
+  shoal,
+} from "./voyage-art.js";
 
 /* ---------- Render ---------- */
 function light(d, x) {
@@ -11,14 +24,23 @@ function light(d, x) {
     (S.loc === 4 ? clamp(1 - d / 10, 0, 1) : clamp(1 - d / 34, 0.1, 1)) +
     (G.wxK === "glow" ? G.wxA * 0.3 : 0);
   const D = Math.hypot(x - G.hk, (d - G.hook) * PPM),
-    rad = lampR();
-  return clamp(amb * 0.75 + (G.hook > 0 ? Math.max(0, 1 - D / rad) * 0.9 : 0), 0, 1);
+    rad = lampR(),
+    hung = G.hang ? Math.max(0, 1 - Math.abs(d - G.hang.d) / HANG) * 0.8 : 0,
+    pool = G.bloom ? Math.max(0, 1 - Math.abs(d - G.bloom.d - 2) / 3.2) * G.bloom.a * 0.8 : 0,
+    pane = G.win ? Math.max(0, 1 - Math.abs(d - G.win.d) / 1.8) * G.win.a * 0.9 : 0;
+  return clamp(
+    amb * 0.75 + (G.hook > 0 ? Math.max(0, 1 - D / rad) * 0.9 : 0) + Math.max(hung, pool, pane),
+    0,
+    1,
+  );
 }
 const LAMP = {
   amber: "255,205,120",
   rose: "255,160,180",
   mint: "160,240,200",
   moonglass: "214,226,255",
+  flower: "255,158,208",
+  pane: "255,216,120",
 };
 function render() {
   const c = cx,
@@ -44,11 +66,11 @@ function render() {
       c.fillRect(s[0], s[1] - cam, s[2], s[2]);
     }
     c.globalAlpha = 1;
-    if (S.loc === 2) {
+    if (S.loc === 2 || S.loc === 7) {
       c.globalCompositeOperation = "lighter";
-      for (let k = 0; k < 3; k++) {
-        c.globalAlpha = 0.13;
-        c.fillStyle = ["#6af0a8", "#5fd8c8", "#b98bff"][k];
+      for (let k = 0; k < (S.loc === 7 ? 5 : 3); k++) {
+        c.globalAlpha = S.loc === 7 ? 0.1 : 0.13;
+        c.fillStyle = ["#6af0a8", "#5fd8c8", "#b98bff", "#58e6a0", "#ef8fc4"][k];
         c.beginPath();
         for (let x = -14; x <= W + 28; x += 14)
           c.lineTo(x, SURF * (0.2 + k * 0.07) - cam + Math.sin(x * 0.012 + t * 0.25 + k) * 20);
@@ -78,12 +100,12 @@ function render() {
       c.fill();
       c.globalAlpha = 1;
     }
-    if (S.loc === 1 || S.loc === 3)
+    if (S.loc === 1 || S.loc === 3 || S.loc === 5)
       for (let i = 0; i < 14; i++) {
         const x = (i * 83 + Math.sin(t * 0.3 + i) * 34) % W,
           y = SURF - 16 - ((i * 37) % 90) + Math.sin(t * 0.5 + i * 2) * 10 - cam;
         c.globalAlpha = Math.max(0, Math.sin(t * 1.3 + i * 1.9)) * 0.9;
-        c.fillStyle = S.loc === 1 ? "#f4f08a" : "#ffd0a0";
+        c.fillStyle = S.loc === 1 ? "#f4f08a" : S.loc === 5 ? "#ffd3ea" : "#ffd0a0";
         c.beginPath();
         c.arc(x, y, 1.7, 0, TAU);
         c.fill();
@@ -128,6 +150,7 @@ function render() {
     c.restore();
   }
   if (S.loc === 3) streams(c, sy, t);
+  if (S.loc >= CH2) wayBack(c, sy, t);
   // drifting motes
   const gl = G.wxK === "glow" ? G.wxA : 0;
   for (let i = 0; i < 34 + gl * 40; i++) {
@@ -143,6 +166,7 @@ function render() {
   }
   c.globalAlpha = 1;
   bed(c, w, sy + fl, t);
+  hanging(c, sy, t);
   // hook light
   const hy =
     sy +
@@ -166,7 +190,8 @@ function render() {
       L = o.f.px;
     if (y < -L || y > H + L || o.x < -L || o.x > W + L) continue;
     const li = o.st === "hooked" ? 1 : light(o.d, o.x),
-      kn = !!S.sp[o.f.id];
+      kn = o.f.relic || !!S.sp[o.f.id],
+      shape = o.st === "hooked" && G.shut > 0.5 ? shutIn(o.f) : o.f;
     c.save();
     c.translate(o.x, y);
     if (o.rot) c.rotate(o.rot);
@@ -203,7 +228,7 @@ function render() {
       dk = S.loc === 4 && !sp ? clamp(li * 2.4, 0, 1) : 1;
     c.globalAlpha = o.a * dm * dk * (hid ? 0.3 : 1);
     if (c.globalAlpha > 0.02)
-      drawFish(c, o.f, L, T, "flat", mix(w.sil, w.silD, clamp(o.d / 14, 0, 1)));
+      drawFish(c, shape, L, T, "flat", mix(w.sil, w.silD, clamp(o.d / 14, 0, 1)));
     const ca =
       o.lit && o.st !== "hooked"
         ? o.a * dm * 0.92
@@ -219,7 +244,7 @@ function render() {
     const cb = hid ? ca * 0.12 : dk < 1 ? Math.max(ca * dk, o.f.o.glow ? 0.2 * o.a * dm : 0) : ca;
     if (cb > 0.02) {
       c.globalAlpha = cb;
-      drawFish(c, o.f, L, T, "color");
+      drawFish(c, shape, L, T, "color");
     }
     if (dk < 0.45 && Math.sin(t * 0.7 + o.p * 0.3) > -0.82) {
       c.globalAlpha = (1 - dk * 2) * 0.75 * o.a * dm;
@@ -241,6 +266,14 @@ function render() {
     c.restore();
   }
   if (S.loc === 1) reeds(c, sy, t);
+  if (S.loc >= CH2) wayFront(c, sy, t);
+  if (G.dim > 0.01) {
+    c.fillStyle = "#070b22";
+    c.globalAlpha = G.dim * 0.42;
+    c.fillRect(0, 0, W, H);
+    c.globalAlpha = 1;
+    shoal(c, sy, t);
+  }
   // line & hook
   const b = boat(c, sy, t);
   if (G.hook > 0) {
@@ -301,6 +334,7 @@ function render() {
       c.stroke();
       c.globalAlpha = 1;
     }
+    if (S.loc >= CH2 && G.mode === "wait") wayRing(c, ex, hy);
     if (G.mode === "bite") {
       const p = (t * 1.6) % 1;
       c.strokeStyle = "#f6e3a8";
@@ -311,7 +345,12 @@ function render() {
       c.stroke();
       c.globalAlpha = 1;
     }
-    if (G.mode === "reel") gauge(c, clamp(ex, 70, W - 70), clamp(hy, 170, H - 150));
+    if (G.mode === "reel") {
+      const gx = clamp(ex, 70, W - 70),
+        gy = clamp(hy, 170, H - 150);
+      gauge(c, gx, gy);
+      inkCloud(c, gx, gy, t);
+    }
   }
   // surface
   if (sy > -14 && sy < H + 14) {
@@ -326,12 +365,12 @@ function render() {
       c.lineWidth = 1;
       c.stroke();
     } else {
-      c.fillStyle = "#dcecff";
+      c.fillStyle = p.k === "i" ? "#150f2a" : "#dcecff";
       c.fill();
     }
   }
   c.globalAlpha = 1;
-  if (S.sent > 2 && S.loc === 0 && sy > -20) friends(c, sy, t);
+  if (S.sent > 2 && (S.loc === 0 || S.loc === 7) && sy > -20) friends(c, sy, t);
   if (G.bottle && sy > 0) {
     const x = G.bottle.x,
       y = sy - 4 + Math.sin(t * 1.4) * 2.5;
@@ -356,6 +395,7 @@ function render() {
     c.restore();
   }
   weather(c, sy, t);
+  sounder(c, t);
   if (G.hook > 0 && !G.snapped) {
     c.font = '700 17px "Averia Sans Libre",sans-serif';
     const lf = G.mode !== "reel" && G.cur && G.cur.x > G.hk;
@@ -371,6 +411,7 @@ function render() {
     );
     c.shadowBlur = 0;
   }
+  if (G.mode === "watch") sighting(c);
   if (G.fade > 0) {
     c.fillStyle = "#0b1130";
     c.globalAlpha = G.fade;
@@ -378,6 +419,10 @@ function render() {
     c.globalAlpha = 1;
   }
 }
+// a turtle with its head and feet in
+const SHUT = {};
+const shutIn = (f) =>
+  f.form === "turtle" ? SHUT[f.id] || (SHUT[f.id] = { ...f, o: { ...f.o, shut: 1 } }) : f;
 function gauge(c, x, y) {
   const r = 54,
     a0 = Math.PI * 0.75,
@@ -430,7 +475,7 @@ function gauge(c, x, y) {
   if (nx) {
     const sy = y - r - 27,
       on = !!G.ph,
-      pull = nx === "rush" || nx === "dig";
+      pull = nx === "rush" || nx === "dig" || nx === "ink";
     c.save();
     c.globalAlpha = on ? 1 : 0.5;
     c.fillStyle = "#141c3d";
@@ -460,6 +505,16 @@ function gauge(c, x, y) {
       c.quadraticCurveTo(x + 6, sy + 8, x + 8, sy + 1);
       c.moveTo(x - 4, sy - 4);
       c.lineTo(x + 4, sy - 4);
+    } else if (nx === "shell") {
+      c.arc(x, sy + 4, 9, Math.PI, 0);
+      c.lineTo(x - 9, sy + 4);
+      c.moveTo(x - 3, sy + 4);
+      c.lineTo(x, sy - 4);
+      c.lineTo(x + 3, sy + 4);
+    } else if (nx === "ink") {
+      c.moveTo(x, sy - 9);
+      c.bezierCurveTo(x + 9, sy + 1, x + 7, sy + 8, x, sy + 8);
+      c.bezierCurveTo(x - 7, sy + 8, x - 9, sy + 1, x, sy - 9);
     } else if (nx === "puff") {
       c.arc(x, sy, on ? 6.5 + Math.sin(G.t * 5) : 4, 0, TAU);
     } else if (nx === "beat") {
@@ -479,7 +534,7 @@ function gauge(c, x, y) {
     c.stroke();
     c.restore();
   }
-  if (G.ph === "dig" && G.pry > 0) {
+  if ((G.ph === "dig" || G.ph === "shell") && G.pry > 0) {
     c.lineCap = "round";
     c.lineWidth = 4;
     c.strokeStyle = "#8fe3c4";
@@ -526,6 +581,7 @@ function surface(c, sy, t, w) {
     c.fill();
   }
   c.globalAlpha = 1;
+  if (S.loc >= CH2) wayTop(c, sy, t);
   if (S.loc === 1)
     for (let i = 0; i < 6; i++) {
       const x = [0.05, 0.13, 0.24, 0.8, 0.9, 0.97][i] * W,
@@ -638,6 +694,9 @@ function bed(c, w, y, t) {
     ["#5b8f9a", "#7f93b5"],
     ["#e0708a", "#f0a35c"],
     ["#5a4f9a", "#3f7fa0"],
+    ["#b06a9c", "#4f8f7c"],
+    ["#3f7080", "#5a7a72"],
+    ["#4a7fb0", "#6fa8b8"],
   ][S.loc];
   for (const d of decor) {
     const by = y + 2 + Math.sin(d.x * 0.03) * 4;
@@ -658,8 +717,8 @@ function bed(c, w, y, t) {
           );
           c.stroke();
         }
-        if (S.loc === 4) {
-          c.fillStyle = "#8ff0e6";
+        if (S.loc === 4 || S.loc === 5) {
+          c.fillStyle = S.loc === 5 ? "#ffd3ea" : "#8ff0e6";
           c.beginPath();
           c.arc(d.x, by - 26 - d.h * 24, 3 + Math.sin(t * 2 + d.p), 0, TAU);
           c.fill();
@@ -708,19 +767,20 @@ function boat(c, sy, t) {
     out = [bx + (tip[0] * co - tip[1] * si) * s, by + (tip[0] * si + tip[1] * co) * s];
   if (by < -130 || by > H + 60) return out;
   const lc = LAMP[S.wear.lamp || "amber"],
-    pt = { red: ["#a8433f", "#7d2f35"], teal: ["#2f8a8c", "#1f6170"] }[S.wear.paint] || [
-      "#8a5f4a",
-      "#643f38",
-    ];
+    pt = {
+      red: ["#a8433f", "#7d2f35"],
+      teal: ["#2f8a8c", "#1f6170"],
+      aurora: [mix("#3f9a86", "#5f7fc4", 0.5 + 0.5 * Math.sin(t * 0.4)), "#4a3f86"],
+    }[S.wear.paint] || ["#8a5f4a", "#643f38"];
   c.save();
   c.translate(bx, by);
   c.rotate(ro);
   c.scale(s, s);
   // glow
-  const f = 0.92 + Math.sin(t * 7) * 0.03 + Math.sin(t * 3.1) * 0.04,
+  const f = (0.92 + Math.sin(t * 7) * 0.03 + Math.sin(t * 3.1) * 0.04) * (1 - G.dim),
     lg = c.createRadialGradient(-44, -46, 3, -44, -46, 120);
   lg.addColorStop(0, `rgba(${lc},${0.5 * f})`);
-  lg.addColorStop(0.35, `rgba(${lc},.16)`);
+  lg.addColorStop(0.35, `rgba(${lc},${0.16 * (1 - G.dim)})`);
   lg.addColorStop(1, `rgba(${lc},0)`);
   c.fillStyle = lg;
   c.fillRect(-170, -170, 250, 250);
@@ -765,13 +825,32 @@ function boat(c, sy, t) {
   c.fillRect(-49, -58, 10, 3);
   c.fillRect(-48, -39, 8, 3);
   c.fillStyle = `rgb(${lc})`;
+  c.globalAlpha = 1 - G.dim * 0.8;
   c.beginPath();
-  c.roundRect(-49, -55, 10, 16, 3);
+  c.roundRect(-49, -55, 10, 16, S.wear.lamp === "pane" ? 1 : 3);
   c.fill();
   c.fillStyle = "#fffbe8";
   c.beginPath();
   c.ellipse(-44, -46, 2.2, 4.2, 0, 0, TAU);
   c.fill();
+  c.globalAlpha = 1;
+  if (S.wear.lamp === "pane") {
+    c.lineWidth = 1.2;
+    c.strokeRect(-49, -55, 10, 16);
+    c.beginPath();
+    c.moveTo(-44, -55);
+    c.lineTo(-44, -39);
+    c.moveTo(-49, -47);
+    c.lineTo(-39, -47);
+    c.stroke();
+  } else if (S.wear.lamp === "flower") {
+    c.fillStyle = "#d98cb8";
+    for (let i = -2; i <= 2; i++) {
+      c.beginPath();
+      c.ellipse(-44 + i * 3.4, -56 + Math.abs(i) * 1.6, 2.8, 6, i * 0.45, 0, TAU);
+      c.fill();
+    }
+  }
   // person
   c.fillStyle = "#2f3f6e";
   c.beginPath();
@@ -874,6 +953,49 @@ function boat(c, sy, t) {
     c.arc(56.5, -24.5 + Math.sin(t * 1.7) * 0.8, 1, 0, TAU);
     c.fill();
   }
+  if (S.wear.friend === "owl") {
+    // it looks round when something rare is about
+    const rare = G.fish.some((o) => o.f.r > 1 || o.lit),
+      hx = rare ? 3.4 : Math.sin(t * 0.4) > 0.8 ? -2.6 : 0,
+      by2 = Math.sin(t * 1.2) * 0.4;
+    c.fillStyle = "#7a6a86";
+    c.beginPath();
+    c.ellipse(50, -18, 8.5, 11, 0, 0, TAU);
+    c.fill();
+    c.fillStyle = "#c9bcd0";
+    c.beginPath();
+    c.ellipse(51, -15, 5, 7.5, 0, 0, TAU);
+    c.fill();
+    c.fillStyle = "#7a6a86";
+    c.beginPath();
+    c.arc(50, -30 + by2, 8.2, 0, TAU);
+    c.fill();
+    c.beginPath();
+    c.moveTo(43, -33 + by2);
+    c.lineTo(43.5, -41 + by2);
+    c.lineTo(49, -37 + by2);
+    c.lineTo(51, -37 + by2);
+    c.lineTo(56.5, -41 + by2);
+    c.lineTo(57, -33 + by2);
+    c.fill();
+    const wink = t % 5.3 < 0.16;
+    for (const x of [-3.6, 3.6]) {
+      c.fillStyle = "#fff3cf";
+      c.beginPath();
+      c.arc(50 + x + hx * 0.5, -30.5 + by2, 3.4, 0, TAU);
+      c.fill();
+      c.fillStyle = "#1a1d38";
+      c.beginPath();
+      c.ellipse(50 + x + hx * 0.8, -30.5 + by2, 1.7, wink ? 0.4 : 1.9, 0, 0, TAU);
+      c.fill();
+    }
+    c.fillStyle = "#e0a04e";
+    c.beginPath();
+    c.moveTo(49 + hx * 0.7, -28.5 + by2);
+    c.lineTo(52 + hx * 0.7, -28.5 + by2);
+    c.lineTo(50.5 + hx * 0.7, -25 + by2);
+    c.fill();
+  }
   // hull
   c.fillStyle = pt[0];
   c.beginPath();
@@ -897,6 +1019,22 @@ function boat(c, sy, t) {
   c.moveTo(-66, -13);
   c.quadraticCurveTo(0, -6, 70, -17);
   c.stroke();
+  if (S.wear.trim === "bell") {
+    c.strokeStyle = "#3a2a35";
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.moveTo(-58, -13);
+    c.lineTo(-62, -34);
+    c.quadraticCurveTo(-64, -41, -72, -39);
+    c.stroke();
+    c.save();
+    c.translate(-72, -37);
+    c.rotate(Math.sin(t * 1.6) * 0.16);
+    c.translate(0, 9);
+    c.scale(19, 19);
+    drawRelic(c, "r_bell");
+    c.restore();
+  }
   if (S.wear.trim === "flag") {
     c.strokeStyle = "#3a2a35";
     c.lineWidth = 2.2;
@@ -960,7 +1098,9 @@ function friends(c, sy, t) {
   g.addColorStop(0, "rgba(255,205,120,.5)");
   g.addColorStop(1, "rgba(255,205,120,0)");
   c.fillStyle = g;
+  c.globalAlpha = 1 - G.dim;
   c.fillRect(-90, -130, 180, 180);
+  c.globalAlpha = 1;
   [
     [-20, "#7d4f73", "#e9e3da"],
     [24, "#3f6f6a", "#5a4636"],
@@ -982,7 +1122,7 @@ function friends(c, sy, t) {
   });
   c.fillStyle = "#3a2a35";
   c.fillRect(-3, -58, 9, 3);
-  c.fillStyle = "rgb(255,205,120)";
+  c.fillStyle = mix("#ffcd78", "#5a4a4a", G.dim);
   c.fillRect(-2, -55, 7, 13);
   c.strokeStyle = "#3a2a35";
   c.lineWidth = 2.5;

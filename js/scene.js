@@ -1,8 +1,10 @@
-import { WATERS, RW, FISH, litOf, LINE, WX } from "./data.js";
+import { WATERS, CH2, RW, FISH, litOf, LINE, ODD, WX } from "./data.js";
 import { S, G } from "./state.js";
 import { $, R, clamp, pick, TAU, rng, mix } from "./util.js";
 import { A } from "./audio.js";
 import { toast, UI } from "./ui.js";
+import { tool, clearWay } from "./voyage.js";
+import { horizon } from "./voyage-art.js";
 
 /* ---------- Scene ---------- */
 const cv = $("cv"),
@@ -291,6 +293,7 @@ function buildWater() {
     }
     c.globalAlpha = 1;
   }
+  if (S.loc >= CH2) horizon(c, w, r, base, ridge);
   stars = [];
   for (let i = 0; i < 64; i++) stars.push([r() * W, r() * SURF * 0.62, 0.6 + r() * 1.1, r() * TAU]);
   // sea bed decoration
@@ -310,6 +313,8 @@ function enterWater(i, quiet) {
   G.hook = 0;
   G.cam = 0;
   G.bottle = null;
+  G.dim = 0;
+  clearWay();
   buildWater();
   stock(true);
   G.still = G.flare = 0;
@@ -331,6 +336,7 @@ function choose(d, force) {
     if (f.r) w *= 1 + l * 0.16 * f.r;
     if (G.wx === "meteors" && f.r) w *= 1.7;
     if (!S.sp[f.id]) w *= 1.25;
+    if (ODD.includes(f.form) && tool("bait", "rag")) w *= 3;
     tot += w;
     c.push([f, w]);
   }
@@ -340,10 +346,16 @@ function choose(d, force) {
   return c.length ? c[0][0] : null;
 }
 function addFish(first, d, f, force) {
-  d = d == null ? R(1.6, WATERS[S.loc].floor - 1.2) : d;
+  if (d == null)
+    d =
+      G.hang && Math.random() < 0.35
+        ? clamp(G.hang.d + R(-4, 4), 1.6, WATERS[S.loc].floor - 1.2)
+        : R(1.6, WATERS[S.loc].floor - 1.2);
   const forced = arguments.length === 4;
   f = f || choose(d, forced);
   if (!f) return null;
+  // crabs keep to the bottom
+  if (f.form === "crab") d = WATERS[S.loc].floor - 0.55;
   const dir = Math.random() < 0.5 ? 1 : -1,
     o = {
       f,
@@ -351,7 +363,7 @@ function addFish(first, d, f, force) {
       home: d,
       x: first ? R(0, W) : dir > 0 ? -f.px : W + f.px,
       dir,
-      v: R(13, 30) * (f.form === "jelly" ? 0.4 : 1),
+      v: R(13, 30) * ({ jelly: 0.4, crab: 0.5, turtle: 0.7, naut: 0.6 }[f.form] || 1),
       p: R(0, 99),
       st: "swim",
       shy: 0,
@@ -383,13 +395,13 @@ function comeMoonlit() {
   o.lit = true;
   o.v = 14;
   o.life = 80;
-  G.moonT = R(75, 125);
+  G.moonT = R(75, 125) * (tool("bait", "spinner") ? 0.5 : 1);
   A.note(1175, { a: 0.05, d: 1.4, g: 0.05 });
   A.note(1568, { t: 0.22, a: 0.05, d: 1.8, g: 0.045 });
   toast(
     S.moonlit
-      ? `Something pale is swimming at ${Math.round(d)} m.`
-      : `Something pale is swimming at ${Math.round(d)} m. You have not seen that before.`,
+      ? `Something pale is swimming at ${Math.round(o.d)} m.`
+      : `Something pale is swimming at ${Math.round(o.d)} m. You have not seen that before.`,
   );
 }
 function setWx(k) {

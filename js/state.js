@@ -1,3 +1,5 @@
+import { CH2, FISH, WATERS } from "./data.js";
+
 /* ---------- State ---------- */
 // S: the saved game. G: everything about the current moment on the water.
 const KEY = "night-fishing-save";
@@ -27,6 +29,11 @@ const fresh = () => ({
   calm: false,
   last: Date.now(),
   full: false,
+  // chapter two: things found, whether the crossing has been seen, whether its book is full
+  art: {},
+  sights: {},
+  cross: 0,
+  full2: false,
 });
 let S = fresh();
 // other modules cannot reassign S, so clearing the save goes through here
@@ -39,6 +46,14 @@ function adopt(o) {
   const f = fresh();
   S = Object.assign(f, JSON.parse(JSON.stringify(o)));
   S.up = Object.assign(fresh().up, S.up);
+  // Keep every ticket and letter earned under the old five-sketch rule.
+  // These players can still see the new scene the first time they use the technique.
+  if (!o.sights) {
+    for (let w = CH2; w < WATERS.length; w++) {
+      if (S.open > w + 1 || S.cross || FISH.filter((f) => f.w === w && S.sp[f.id]).length >= 5)
+        S.sights[w] = "legacy";
+    }
+  }
   delete S.reqs;
   delete S.reqDone;
   return true;
@@ -85,6 +100,7 @@ const G = {
   fade: 0,
   cool: 0,
   plan: null,
+  dim: 0,
 };
 
 export { KEY, S, adopt, G, resetSave };

@@ -1,0 +1,374 @@
+import { WATERS, CH2 } from "./data.js";
+import { RELICS, RBY, asCatch } from "./relics.js";
+import { S, G } from "./state.js";
+import { save } from "./save.js";
+import { R, clamp, pick, chapter2, calm } from "./util.js";
+import { A, buzz } from "./audio.js";
+import { W, reach, addFish, choose, stock } from "./scene.js";
+import { better, lureIn, learnt, setHook } from "./game.js";
+import { ferryN, routeReady } from "./letters.js";
+import { toast, UI } from "./ui.js";
+
+/* ---------- Chapter two: the ferry route ---------- */
+// How each of the three waters is fished, the things to find in them, and the crossing at the end
+
+const canPass = (i) =>
+  i >= CH2 && i === S.open && i < WATERS.length && chapter2() && (i === CH2 || routeReady(i - 1));
+const tool = (slot, id) => (id ? S.wear[slot] === id : !!S.wear[slot]);
+
+function clearWay() {
+  G.bloom = G.win = G.rib = G.relic = G.hang = G.parade = null;
+  G.watch = null;
+  G.wayT = 2.5;
+  G.relicT = R(22, 40);
+  G.snag = G.ride = 0;
+  G.wxN = 0;
+}
+
+/* ----- flowers, windows and the ribbon ----- */
+const UNDER = [0.3, 3.8], // how far below an open flower its light reaches
+  RIBBON = 2.8; // half the height of the ribbon
+const flowerX = (s) => G.hx + s * Math.min(W * 0.27, 104);
+// a depth near the hook if it is down, or near the surface if the boat is idle
+function nearby(a, b, lo) {
+  const top = reach() - b;
+  return G.mode === "wait"
+    ? clamp(G.hook + R(-6, 6), lo, Math.max(lo, top))
+    : R(lo, Math.max(lo + 1, Math.min(top, a)));
+}
+const moving = () => G.up || (G.hold && G.holdT > 0.14);
+const quiet = () => (G.mode === "wait" || G.mode === "idle") && !UI.open && !G.fading;
+
+function wayStep(dt) {
+  if (S.loc < CH2) return;
+  if (G.parade && (G.parade.t += dt) > 9) G.parade = null;
+  if (S.loc === 5) {
+    const b = G.bloom;
+    if (b) {
+      b.l -= dt;
+      b.a += ((b.l > 1.2 ? 1 : 0) - b.a) * Math.min(1, dt * 2.2);
+      if (b.l <= 0) {
+        G.bloom = null;
+        G.wayT = R(3, 6);
+      }
+    } else if (quiet() && (G.wayT -= dt) <= 0) {
+      G.bloom = { d: nearby(12, 3.2, 2.4), s: pick([-1, 1]), l: 15, a: 0, k: 0 };
+      [554, 740, 880].forEach((f, i) => A.note(f, { t: i * 0.14, a: 0.03, d: 0.9, g: 0.035 }));
+      if (!S.play[5] && !G.parade) G.parade = { t: 0, d: G.bloom.d + 2.4 };
+    }
+  } else if (S.loc === 6) {
+    const w = G.win;
+    if (w) {
+      w.l -= dt;
+      w.a += ((w.l > 1.2 && !w.done ? 1 : 0) - w.a) * Math.min(1, dt * 3);
+      if (G.mode === "wait" && !w.done) {
+        if (G.hook > w.d + 1) w.lo = true;
+        if (w.lo && G.up && G.hook < w.d + 0.2) throughWindow(w);
+      }
+      if (w.l <= 0) {
+        G.win = null;
+        G.wayT = R(3, 6);
+      }
+    } else if (quiet() && (G.wayT -= dt) <= 0) {
+      const d = WINDOWS.filter((d) => d < reach() - 1.4),
+        c = G.mode === "wait" ? d.filter((d) => Math.abs(d - G.hook) < 8) : d.filter((d) => d < 16);
+      G.win = { d: pick(c.length ? c : d), s: pick([0, 1]), l: 22, a: 0 };
+      A.note(392, { a: 0.02, d: 0.7, g: 0.05, type: "triangle" });
+      A.note(587, { t: 0.1, a: 0.02, d: 0.9, g: 0.04 });
+    }
+  } else {
+    const top = reach() - 1.5,
+      r = G.rib || (G.rib = { b: Math.min(9, top), d: 9, p: R(0, 60) });
+    r.p += dt;
+    // it wanders, but never so far from the hook that you cannot catch it up
+    if (G.mode === "wait" && Math.abs(r.b - G.hook) > 7) r.b += (G.hook - r.b) * dt * 0.07;
+    r.d = clamp(r.b + Math.sin(r.p * 0.2) * 5 + Math.sin(r.p * 0.083 + 1) * 3, 3, Math.max(3, top));
+    if (G.mode !== "wait") G.ride = 0;
+    else if (inRibbon()) {
+      if (!(G.cur && G.cur.at)) G.ride += dt / 3.6;
+    } else G.ride = Math.max(0, G.ride - dt / 7);
+  }
+  relicStep(dt);
+}
+const WINDOWS = Array.from({ length: 10 }, (_, i) => 4.5 + i * 6);
+const inRibbon = () => !!G.rib && Math.abs(G.hook - G.rib.d) < RIBBON;
+
+function arrive(f, d) {
+  const o = f && addFish(false, clamp(d, 1.2, WATERS[S.loc].floor - 0.8), f);
+  if (!o) return null;
+  o.x = G.hk - o.dir * R(125, 180);
+  o.a = 0.15;
+  o.q = Math.max(o.q, Math.random());
+  return o;
+}
+// Hold the line and pause the bite while the player watches the first shoal.
+const SIGHT = {
+  5: ["Eight lights under the flower", "A ninth turns back on its own."],
+  6: ["Down the old harbour steps", "They wait under the landing bell."],
+  7: ["Right up to your lantern", "At the edge of the light they scatter."],
+};
+const WATCH_TIME = 6;
+function watchStep(dt) {
+  G.watch += dt;
+  UI.say = SIGHT[S.loc][G.watch < 3.35 ? 0 : 1];
+  UI.sayT = 0.2;
+  if (G.watch < WATCH_TIME) return;
+  const mail = ferryN();
+  S.sights[S.loc] = 1;
+  if (ferryN() > mail) G.note = "F" + mail;
+  save();
+  UI.refresh();
+  G.watch = null;
+  G.mode = "wait";
+  UI.say = "You send your sketch to Bea and Ansel.";
+  UI.sayT = 1.6;
+}
+const special = () => G.cur && (G.cur.legend || G.cur.lit);
+// A shoal never displaces an approaching legend or moonlit fish.
+function draw(n, extra, say) {
+  if (!special()) {
+    const o = arrive(better(G.hook, n), G.hook + R(-0.8, 0.8));
+    if (o) {
+      if (G.cur) G.cur.st = "swim";
+      lureIn(o);
+    }
+  }
+  for (let i = 0; i < extra; i++) arrive(choose(G.hook, true), G.hook + R(-2.6, 2.6));
+  G.wait = 0;
+  G.ring = 1;
+  learnt();
+  UI.say = say;
+  UI.sayT = 1.8;
+  if (S.sights[S.loc] !== 1) {
+    G.mode = "watch";
+    G.watch = 0;
+    G.hold = G.up = false;
+    G.parade = null;
+    UI.say = SIGHT[S.loc][0];
+  }
+  A.note(660, { to: 990, d: 0.2, g: 0.09, type: "triangle" });
+  buzz(12);
+}
+function throughWindow(w) {
+  if (G.cur && G.cur.at) return;
+  w.done = true;
+  w.l = Math.min(w.l, 2.4);
+  draw(3, 2, "Something followed you out.");
+}
+// true: this water has answered, so nothing else happens to the hook just now
+function wayLogic(dt) {
+  if (S.loc < CH2 || (G.cur && G.cur.at)) return false;
+  const r = G.relic;
+  if (r && !special() && Math.abs(G.hook - r.d) < 1.2) {
+    if (moving()) return true;
+    if (G.cur) {
+      G.cur.st = "swim";
+      G.cur = null;
+    }
+    G.wait = 0;
+    if ((G.snag += dt / 0.9) >= 1) snag();
+    return true;
+  }
+  G.snag = 0;
+  if (S.loc === 5) {
+    const b = G.bloom,
+      u = b ? G.hook - b.d : 0;
+    if (b && !b.done && u > UNDER[0] && u < UNDER[1] && !moving()) {
+      if ((b.k += dt / 1.3) >= 1) {
+        b.done = true;
+        b.l = Math.min(b.l, 4);
+        draw(2, 3, "They have come to the light.");
+      }
+      return !G.cur;
+    }
+  }
+  if (S.loc === 7 && inRibbon()) {
+    if (G.ride >= 1) {
+      G.ride = 0;
+      G.rib.b = clamp(G.hook + pick([-1, 1]) * R(5, 9), 5, Math.max(5, reach() - 4));
+      G.parade = { t: 0, d: G.hook + 1.6 };
+      draw(3, 3, "A whole procession.");
+      return true;
+    }
+    return !G.cur;
+  }
+  return false;
+}
+function wayTip() {
+  const d = G.hook;
+  if (S.loc === 5) {
+    const b = G.bloom;
+    if (!b || b.done || G.cur) return "";
+    return d < b.d + UNDER[0]
+      ? "A flower is open below. Stop just under it"
+      : d > b.d + UNDER[1]
+        ? "A flower is open above. Raise to just under it"
+        : "You are in its light. Wait there";
+  }
+  if (S.loc === 6) {
+    const w = G.win;
+    if (!w || w.done || G.cur) return "";
+    return w.lo
+      ? "Now hold Raise, back up through its light"
+      : "A window is lit below. Go down past it";
+  }
+  const r = G.rib;
+  if (!r || G.cur) return "";
+  return inRibbon()
+    ? "You are in the ribbon. Stay with it"
+    : r.d < d
+      ? "The ribbon is above. Raise to it"
+      : "The ribbon is below. Go down to it";
+}
+
+/* ----- things to find ----- */
+const missing = () => RELICS.filter((r) => r.w === S.loc && !S.art[r.id]);
+function relicStep(dt) {
+  const r = G.relic;
+  if (r) {
+    if (G.mode !== "reel" && (r.l -= dt) <= 0) {
+      G.relic = null;
+      G.relicT = R(40, 70);
+    }
+    return;
+  }
+  if (!quiet() || (G.relicT -= dt) > 0) return;
+  const c = missing().filter((q) => q.d0 < reach() - 1),
+    f = c.length ? pick(c) : RBY.r_coins,
+    d = R(f.d0, Math.min(f.d1, reach() - 0.6));
+  G.relic = { id: f.id, d, l: 110, s: pick([-1, 1]) };
+  A.note(1568, { a: 0.02, d: 0.8, g: 0.04 });
+  A.note(2093, { t: 0.15, a: 0.02, d: 1, g: 0.03 });
+  toast(`Something glints in the weed at ${Math.round(d)} m.`);
+}
+function snag() {
+  const r = G.relic,
+    f = asCatch(r.id),
+    o = { f, d: G.hook, home: G.hook, x: G.hk, dir: 1, v: 0, p: 0, shy: 0, q: 0.3, a: 1, rot: 0 };
+  G.relic = null;
+  G.snag = 0;
+  G.fish.push(o);
+  G.cur = o;
+  setHook();
+  UI.say = "It has caught. Bring it up steadily";
+  UI.sayT = 1.8;
+}
+// the line went, and it drifted back into the weed
+function dropRelic(o) {
+  G.fish.splice(G.fish.indexOf(o), 1);
+  // Drift beyond the snag radius even when the line is already at its limit.
+  const d = G.hook + 2 <= reach() ? G.hook + 2 : Math.min(G.hook - 2, reach());
+  G.relic = { id: o.f.id, d, l: 70, s: pick([-1, 1]) };
+}
+function landRelic(f) {
+  const isNew = !S.art[f.id] && f.id !== "r_coins",
+    pay = Math.round(WATERS[S.loc].mult * (isNew ? 70 : 45));
+  if (isNew) S.art[f.id] = 1;
+  S.coins += pay;
+  S.earned += pay;
+  let gift = null;
+  if (isNew && RELICS.every((r) => S.art[r.id]) && !S.own.includes("bell")) {
+    S.own.push("bell");
+    gift = "Little brass bell";
+  }
+  G.relicT = R(80, 130);
+  save();
+  A.win(isNew ? 2 : 0);
+  buzz([30, 40, 50]);
+  UI.find({ f, pay, isNew, gift, n: Object.keys(S.art).length });
+}
+
+/* ----- the hanging lantern ----- */
+const HANG = 4.5; // metres either way
+function hangLamp() {
+  if (G.mode !== "wait" || !tool("hang")) return;
+  G.hang = G.hang && Math.abs(G.hang.d - G.hook) < 1.5 ? null : { d: G.hook, a: 0 };
+  G.wait = 0;
+  A.note(G.hang ? 440 : 330, { to: G.hang ? 587 : 262, d: 0.22, g: 0.09, type: "triangle" });
+}
+const byLamp = (d) => !!G.hang && Math.abs(d - G.hang.d) < HANG;
+
+/* ----- the crossing ----- */
+// The lamps go down, the ray leads the shoal underneath, one straggler goes back for another, the lamps come up
+const CROSS = { ray: [3, 14], shoal: [7, 23], back: [17, 25], end: 29 },
+  SAY = [
+    [0.6, 4, "Bea puts her hand over the lamp"],
+    [6, 10, "Ansel has stopped drawing"],
+    [10, 12.5, "The captain followed the fish."],
+    [12.5, 16, "Eight windows. And eight more"],
+    [20.6, 24.4, "One of them has gone back for somebody"],
+    [25, 28.5, "Nobody says anything for a while"],
+  ];
+const canCross = () => S.loc === 7 && ferryN() >= 8;
+function startCross() {
+  if (G.mode !== "idle" || UI.open || G.fading || !canCross()) return;
+  G.mode = "cross";
+  G.cross = 0;
+  G.wx = "clear";
+  G.wxT = R(40, 60);
+  G.fish = [];
+  G.bottle = null;
+  G.relic = G.hang = null;
+  UI.sayT = 0;
+  document.getElementById("toasts").replaceChildren();
+  [392, 330, 262].forEach((f, i) => A.note(f, { t: i * 0.4, a: 0.05, d: 1.6, g: 0.06 }));
+}
+function crossStep(dt) {
+  const was = G.cross,
+    t = (G.cross += dt),
+    at = (x) => was < x && t >= x;
+  G.dim += ((t < CROSS.end - 3.5 ? 1 : 0) - G.dim) * Math.min(1, dt * (calm ? 6 : 1.3));
+  const s = SAY.find((s) => t >= s[0] && t < s[1]);
+  UI.say = s ? s[2] : "";
+  UI.sayT = s ? 0.3 : 0;
+  const n = (f, o) => A.note(f, { a: 0.4, d: 3.5, g: 0.06, ...o });
+  if (at(3.4)) n(98, { g: 0.12, to: 110 });
+  if (at(6)) n(147, { g: 0.09 });
+  for (let i = 0; i < 16; i++)
+    if (at(CROSS.shoal[0] + 0.4 + i * 0.8))
+      n([523, 587, 659, 784, 880, 784, 659, 587][i % 8], { a: 0.03, d: 1.5, g: 0.035 });
+  if (at(20.4)) n(988, { a: 0.02, d: 0.5, g: 0.05 });
+  if (at(21.2)) n(1175, { a: 0.02, d: 0.9, g: 0.05 });
+  if (t >= CROSS.end) endCross();
+}
+function endCross() {
+  if (G.mode !== "cross") return;
+  G.mode = "idle";
+  G.cross = null;
+  G.cool = 0.4;
+  UI.sayT = 0;
+  stock(true);
+  if (!S.cross) {
+    S.cross = 1;
+    if (!S.own.includes("pane")) S.own.push("pane");
+    save();
+    UI.refresh();
+    UI.show("letter", { id: "F8", fresh: true });
+  }
+}
+
+export {
+  SIGHT,
+  WATCH_TIME,
+  watchStep,
+  canPass,
+  tool,
+  clearWay,
+  wayStep,
+  wayLogic,
+  wayTip,
+  inRibbon,
+  flowerX,
+  RIBBON,
+  WINDOWS,
+  HANG,
+  hangLamp,
+  byLamp,
+  dropRelic,
+  landRelic,
+  CROSS,
+  canCross,
+  startCross,
+  crossStep,
+  endCross,
+};

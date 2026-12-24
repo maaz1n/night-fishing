@@ -1,14 +1,33 @@
-import { WATERS, RAR, FISH, BY, litOf, styleOf, GEAR, LINE, DECOR, WXN } from "./data.js";
+import {
+  WATERS,
+  CH2,
+  RAR,
+  FISH,
+  BY,
+  litOf,
+  styleOf,
+  GEAR,
+  LINE,
+  DECOR,
+  TOOLS,
+  WXN,
+} from "./data.js";
+import { RELICS } from "./relics.js";
 import { S, G, resetSave } from "./state.js";
 import { cloudReady, save, pushCloud, applyPending } from "./save.js";
-import { $, fmt, seen } from "./util.js";
+import { $, fmt, seen, seenIn, book, chapter2 } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { paintInto } from "./fish.js";
-import { ITEM, NOTE_AT, found, unread, canSend, doodle } from "./letters.js";
+import { ITEM, NOTE_AT, FERRY, ferryN, routeHint, found, unread, canSend, doodle } from "./letters.js";
 import { enterWater, stock } from "./scene.js";
 import { TOP, current } from "./game.js";
+import { SIGHT, canPass, wayTip, canCross } from "./voyage.js";
+import { chart, paintRelic } from "./voyage-art.js";
 
 /* ---------- Interface ---------- */
+// what the next upgrade costs. The last two of each are only sold once the ferry route is open
+const steps = (k) => GEAR[k].cost.concat(chapter2() ? GEAR[k].more : []),
+  price = (k) => steps(k)[S.up[k]];
 function toast(html) {
   const d = document.createElement("div");
   d.className = "toast";
@@ -27,7 +46,27 @@ const UI = {
   shown: 0,
   tab: 0,
   back: null,
+  // Bea's invitation. It asks once, and then waits under Letters
+  invite() {
+    if (chapter2() && !S.lr.includes("F0")) this.show("letter", { id: "F0", fresh: true });
+  },
+  sail(i) {
+    this.close();
+    if (i >= S.open) {
+      S.open = i + 1;
+      save();
+      A.win(2);
+      if (i > CH2) setTimeout(() => toast("There is a letter waiting for you here."), 2600);
+    }
+    G.fading = { to: i, p: 0 };
+  },
   tick(dt) {
+    // A sighting can finish the stop even if the player brings the hook up empty.
+    if (G.note && G.mode === "idle" && !this.open && !G.fading) {
+      const id = G.note;
+      G.note = null;
+      this.show("letter", { id, fresh: true });
+    }
     if (this.sayT > 0) this.sayT -= dt;
     const n = S.caught,
       m = G.mode;
@@ -46,7 +85,7 @@ const UI = {
       m === "wait" &&
       n > 2 &&
       S.loc &&
-      (S.play[S.loc] || 0) < 3 &&
+      ((S.play[S.loc] || 0) < 3 || (S.loc >= CH2 && !S.sights[S.loc])) &&
       !(G.cur && G.cur.at) &&
       this.wayHint()
     )
@@ -88,6 +127,15 @@ const UI = {
                   puff: G.hold ? "It has puffed up. Let go" : "Wait for it to shrink",
                   beat: G.hold ? "It pulls in time. Let go" : "Let it pull, then reel",
                   twist: "It is twisting. Short taps",
+                  shell: G.hold
+                    ? "It is in its shell. Let go"
+                    : "Let the line rest until it looks out",
+                  ink:
+                    G.ten < 0.45
+                      ? "Ink! Reel gently"
+                      : G.ten > 0.78
+                        ? "Ink! A little less"
+                        : "Ink! Keep it steady",
                 }[G.ph]
               : n < 6
                 ? G.ten > 0.76
@@ -104,6 +152,22 @@ const UI = {
     $("nav").classList.toggle("away", m !== "idle");
     $("bot").classList.toggle("off", !(G.bottle && !G.fading && (m === "idle" || m === "wait")));
     $("ctl").classList.toggle("away", m !== "wait");
+    const lamp = S.wear.hang;
+    if ($("hang").hidden === !!lamp) $("hang").hidden = !lamp;
+    if (lamp) {
+      const here = G.hang && Math.abs(G.hang.d - G.hook) < 1.5,
+        l = here ? "Take lantern" : G.hang ? "Move lantern" : "Hang lantern";
+      if ($("hang").textContent !== l) $("hang").textContent = l;
+    }
+    const cr = m === "cross",
+      dim = $("dim"),
+      dl = cr ? "Skip" : "Dim the lantern";
+    dim.classList.toggle(
+      "away",
+      !(cr || (m === "idle" && !this.open && !G.fading && this.sayT <= 0 && canCross())),
+    );
+    dim.classList.toggle("skip", cr);
+    if (dim.textContent !== dl) dim.textContent = dl;
     $("raise").classList.toggle("on", !!G.up);
     $("raise").classList.toggle("top", G.hook <= TOP + 0.05);
     if (this.shown !== S.coins) {
@@ -114,6 +178,7 @@ const UI = {
     }
   },
   wayHint() {
+    if (S.loc >= CH2) return wayTip();
     const u = G.rus,
       d = G.hook;
     return S.loc === 1
@@ -140,20 +205,25 @@ const UI = {
   },
   refresh() {
     $("place").textContent = WATERS[S.loc].name;
-    const can = Object.keys(GEAR).some(
-      (k) => S.up[k] < GEAR[k].cost.length && S.coins >= GEAR[k].cost[S.up[k]],
-    );
+    const can = Object.keys(GEAR).some((k) => S.coins >= price(k));
     document.querySelector("[data-open=shop]").classList.toggle("dot", can);
     document.querySelector("[data-open=mail]").classList.toggle("dot", unread() > 0 || canSend());
     const w = WATERS[S.open];
     document
       .querySelector("[data-open=map]")
-      .classList.toggle("dot", !!w && seen() >= w.need && S.coins >= w.cost);
+      .classList.toggle(
+        "dot",
+        S.open < CH2 ? seen() >= w.need && S.coins >= w.cost : canPass(S.open),
+      );
     document.querySelector("[data-open=book]").classList.toggle(
       "dot",
       Object.values(S.sp).some((e) => !e.w),
     );
-    $("prog").textContent = S.caught ? `${seen()} of ${FISH.length} fish in your book` : "";
+    $("prog").textContent = S.caught
+      ? S.open > CH2
+        ? `Chapter two: ${seen(1)} of ${book(1).length} in your book`
+        : `${seen()} of ${book().length} fish in your book`
+      : "";
   },
   show(k, a) {
     if (G.mode !== "idle" || G.fading) return;
@@ -221,27 +291,55 @@ const UI = {
     const t0 = performance.now();
     C.querySelector("button").onclick = () => {
       if (performance.now() - t0 < 350) return;
-      const full = !S.full && seen() === FISH.length;
+      const full = !S.full && seen() === book().length,
+        full2 = !S.full2 && seen(1) === book(1).length;
       this.close();
       if (full) {
         S.full = true;
         save();
         this.show("full");
-      } else if (G.note) {
-        const id = G.note;
-        G.note = null;
-        this.show("letter", { id, fresh: true });
+      } else if (full2) {
+        S.full2 = true;
+        save();
+        this.show("chart", true);
       }
+    };
+    this.refresh();
+  },
+  // something other than a fish
+  find(e) {
+    this.open = "card";
+    this.at = performance.now();
+    const C = $("card"),
+      purse = e.f.id === "r_coins";
+    C.innerHTML = `<canvas></canvas>${e.isNew ? `<p class="new">Found: ${e.n} of ${RELICS.length}</p>` : ""}<h2>${e.f.name}</h2><p class="note">${e.f.note}</p><dl><div><dt>${purse ? "Inside" : "The museum pays"}</dt><dd>+${fmt(e.pay)}</dd></div></dl>${e.gift ? `<p class="tip" style="margin:0 0 16px"><b>${e.gift}</b>That is everything the ferry lost. Ansel has sent you something. It is with your boat things, under Gear.</p>` : ""}<div class="foot"><button class="wide">${purse ? "Pocket them" : "Send it to Ansel"}</button></div>`;
+    C.classList.add("on");
+    $("veil").classList.add("on");
+    C.querySelector("canvas").style.cssText = "";
+    paintRelic(C.querySelector("canvas"), e.f.id, true);
+    const t0 = performance.now();
+    C.querySelector("button").onclick = () => {
+      if (performance.now() - t0 < 350) return;
+      this.close();
     };
     this.refresh();
   },
   book(B, tab) {
     if (tab != null) this.tab = tab;
     $("sh").textContent = "Sketchbook";
-    const tabs = WATERS.slice(0, S.open).map((w, i) => [i, w.name]);
+    const tabs = WATERS.slice(0, S.open).map((w, i) => [i, w.name]),
+      two = S.open > CH2;
+    if (two) tabs.push([99, "Finds"]);
     if (!tabs.some((t) => t[0] === this.tab)) this.tab = S.loc;
-    let h = `<p class="lead">${seen()} of ${FISH.length} fish sketched. ${S.caught} caught and let go.${S.moonlit ? ` ${FISH.filter((f) => S.sp[f.id] && S.sp[f.id].m).length} seen moonlit.` : ""}</p><div class="tabs">${tabs.map((t) => `<button data-t="${t[0]}" aria-pressed="${t[0] === this.tab}">${t[1]}</button>`).join("")}</div>`;
-    {
+    let h = `<p class="lead">${seen()} of ${book().length} fish sketched${two ? `, and ${seen(1)} of ${book(1).length} on the ferry route` : ""}. ${S.caught} caught and let go.${S.moonlit ? ` ${FISH.filter((f) => S.sp[f.id] && S.sp[f.id].m).length} seen moonlit.` : ""}</p><div class="tabs">${tabs.map((t) => `<button data-t="${t[0]}" aria-pressed="${t[0] === this.tab}">${t[1]}</button>`).join("")}</div>`;
+    if (this.tab === 99) {
+      const n = Object.keys(S.art).length;
+      h += `<p class="lead">${n ? `${n} of ${RELICS.length} things from the old ferry. They go to the museum; you keep the drawings.` : "Things from the old ferry turn up in the weed out here. Look for a glint, stop beside it and wait."}</p><div class="grid">${RELICS.map((r) => `<div class="fishb" data-r="${r.id}"><canvas></canvas><b>${S.art[r.id] ? r.name : "Not yet found"}</b><span>${S.art[r.id] ? r.note : r.w < S.open ? `${WATERS[r.w].name}, ${r.d0} to ${r.d1}&nbsp;m` : "Further along"}</span></div>`).join("")}</div>`;
+      B.innerHTML = h;
+      B.querySelectorAll("[data-r]").forEach((b) =>
+        paintRelic(b.querySelector("canvas"), b.dataset.r, !!S.art[b.dataset.r]),
+      );
+    } else {
       const L = FISH.filter((f) => f.w === this.tab);
       h += `<div class="grid">${L.map((f) => {
         const e = S.sp[f.id];
@@ -276,10 +374,12 @@ const UI = {
           this.tab = +b.dataset.t;
           A.tap();
           this.re();
-          const p = $("body").querySelector("[aria-pressed=true]");
-          if (p) p.scrollIntoView({ inline: "center", block: "nearest" });
         }),
     );
+    // keep the open page's tab in view
+    const T = B.querySelector(".tabs"),
+      p = T.querySelector("[aria-pressed=true]");
+    if (p) T.scrollLeft = p.offsetLeft - T.offsetLeft - (T.clientWidth - p.offsetWidth) / 2;
   },
   one(B) {
     const f = BY[this.fid],
@@ -302,25 +402,31 @@ const UI = {
     for (const k in GEAR) {
       const g = GEAR[k],
         l = S.up[k],
-        mx = l >= g.cost.length,
-        c = g.cost[l];
-      h += `<div class="row"><div><h3>${g.name}</h3><p>${g.text(l)}${!mx && g.next ? `, ${g.next(l)}` : ""}</p><div class="pips">${g.cost.map((_, i) => `<i class="${i < l ? "f" : ""}"></i>`).join("")}</div></div><button class="buy" data-k="${k}" ${mx || S.coins < c ? "disabled" : ""} aria-label="${mx ? g.name + " is finished" : "Upgrade " + g.name + " for " + c + " coins"}">${mx ? "Finished" : fmt(c)}</button></div>`;
+        all = steps(k),
+        c = price(k),
+        mx = c == null;
+      h += `<div class="row"><div><h3>${g.name}</h3><p>${g.text(l)}${!mx && g.next ? `, ${g.next(l)}` : ""}</p><div class="pips">${all.map((_, i) => `<i class="${i < l ? "f" : ""}"></i>`).join("")}</div></div><button class="buy" data-k="${k}" ${mx || S.coins < c ? "disabled" : ""} aria-label="${mx ? g.name + " is finished" : "Upgrade " + g.name + " for " + c + " coins"}">${mx ? "Finished" : fmt(c)}</button></div>`;
     }
+    const item = (d) => {
+      const own = S.own.includes(d.id),
+        on = S.wear[d.slot] === d.id;
+      return `<div class="row"><div><h3>${d.name}</h3><p>${d.text}</p></div><button class="buy ${own ? "alt" : ""}" data-d="${d.id}" ${!own && S.coins < d.cost ? "disabled" : ""}>${own ? (on ? "Put away" : "Use") : fmt(d.cost)}</button></div>`;
+    };
+    if (chapter2())
+      h +=
+        `<h2 class="sec">For the ferry route</h2><p class="lead" style="margin:4px 0 0">They work in every water. Only one lure at a time.</p>` +
+        TOOLS.map(item).join("");
     h +=
       `<h2 class="sec">For the boat</h2>` +
-      DECOR.filter((d) => !d.gift || S.own.includes(d.id))
-        .map((d) => {
-          const own = S.own.includes(d.id),
-            on = S.wear[d.slot] === d.id;
-          return `<div class="row"><div><h3>${d.name}</h3><p>${d.text}</p></div><button class="buy ${own ? "alt" : ""}" data-d="${d.id}" ${!own && S.coins < d.cost ? "disabled" : ""}>${own ? (on ? "Put away" : "Use") : fmt(d.cost)}</button></div>`;
-        })
+      DECOR.filter((d) => (d.gift ? S.own.includes(d.id) : !d.ch2 || chapter2()))
+        .map(item)
         .join("");
     B.innerHTML = h;
     B.querySelectorAll("[data-k]").forEach(
       (b) =>
         (b.onclick = () => {
           const k = b.dataset.k,
-            c = GEAR[k].cost[S.up[k]];
+            c = price(k);
           if (c == null || S.coins < c) return;
           S.coins -= c;
           S.up[k]++;
@@ -334,7 +440,7 @@ const UI = {
     B.querySelectorAll("[data-d]").forEach(
       (b) =>
         (b.onclick = () => {
-          const d = DECOR.find((q) => q.id === b.dataset.d);
+          const d = DECOR.concat(TOOLS).find((q) => q.id === b.dataset.d);
           if (S.own.includes(d.id)) {
             S.wear[d.slot] = S.wear[d.slot] === d.id ? null : d.id;
             A.tap();
@@ -352,17 +458,67 @@ const UI = {
   },
   map(B) {
     $("sh").textContent = "Waters";
+    // chapter two, as far as you know about it
+    const ferry = () => {
+      if (S.open < CH2) return "";
+      let h = `<h2 class="sec">The Last Ferry</h2>`;
+      if (!chapter2())
+        return (
+          h +
+          `<div class="row"><div><h3>An old ferry ticket</h3><p>It was tucked into the back of your book. The stops are too faded to read. ${S.sent ? "Somebody is sure to write about it soon." : "Bea's letters might explain it, once she and her brother have found each other."}</p></div></div>`
+        );
+      for (let i = CH2; i < WATERS.length; i++) {
+        const w = WATERS[i],
+          op = i < S.open;
+        if (i > S.open) {
+          h += `<div class="row"><div><h3>${w.name}</h3><p>After ${WATERS[i - 1].name}</p></div></div>`;
+          continue;
+        }
+        const state = op
+          ? `${seenIn(i)} of 8 sketched, ${w.floor} m deep`
+          : canPass(i) ? `${w.floor} m deep. Your ticket covers it.` : `Finish at ${WATERS[i - 1].name} first.`;
+        const note = S.sights[i] === 1 ? `<p><i>${SIGHT[i][1]}</i></p>` : "";
+        const task = op && i === S.open - 1 ? routeHint(i) : "";
+        const hint = task || (i === 7 && op && !S.cross ? "Bring in the line and dim your lantern." : w.play);
+        h += `<div class="row"><div><h3>${w.name}</h3><p>${w.text}</p>${op ? `<p style="color:var(--ink)">${hint}</p>${note}` : ""}<p>${state}</p></div>${i === S.loc ? `<button class="buy" disabled>You are here</button>` : `<button class="buy ${op ? "alt" : ""}" data-s="${i}" ${op || canPass(i) ? "" : "disabled"}>Row there</button>`}</div>`;
+      }
+      if (S.full2)
+        h += `<button class="wide alt" id="ch" style="margin-top:16px">Look at the route chart</button>`;
+      return h;
+    };
     B.innerHTML =
-      `<p class="lead">Fill your sketchbook to hear about new places.</p>` +
-      WATERS.map((w, i) => {
-        const n = FISH.filter((f) => f.w === i && S.sp[f.id]).length,
-          op = i < S.open,
-          nx = i === S.open;
-        if (i > S.open)
-          return `<div class="row"><div><h3>${w.name}</h3><p>After ${WATERS[i - 1].name}</p></div></div>`;
-        const ok = seen() >= w.need;
-        return `<div class="row"><div><h3>${w.name}</h3><p>${w.text}</p>${op && w.play ? `<p style="color:var(--ink)">${w.play}</p>` : ""}<p>${op ? `${n} of 8 sketched, ${w.floor} m deep` : ok ? `${w.floor} m deep` : `Needs ${w.need} fish in your book. You have ${seen()}.`}</p></div>${op ? (i === S.loc ? `<button class="buy" disabled>You are here</button>` : `<button class="buy alt" data-g="${i}">Row there</button>`) : `<button class="buy" data-o="${i}" ${ok && S.coins >= w.cost ? "" : "disabled"}>${fmt(w.cost)}</button>`}</div>`;
-      }).join("");
+      (S.open >= CH2 ? "" : `<p class="lead">Fill your sketchbook to hear about new places.</p>`) +
+      (S.open > CH2 || chapter2()
+        ? ferry().replace('class="sec"', 'class="sec" style="margin-top:0"') +
+          `<h2 class="sec">Bea's waters</h2>`
+        : "") +
+      WATERS.slice(0, CH2)
+        .map((w, i) => {
+          const n = FISH.filter((f) => f.w === i && S.sp[f.id]).length,
+            op = i < S.open,
+            nx = i === S.open;
+          if (i > S.open)
+            return `<div class="row"><div><h3>${w.name}</h3><p>After ${WATERS[i - 1].name}</p></div></div>`;
+          const ok = seen() >= w.need;
+          return `<div class="row"><div><h3>${w.name}</h3><p>${w.text}</p>${op && w.play ? `<p style="color:var(--ink)">${w.play}</p>` : ""}<p>${op ? `${n} of 8 sketched, ${w.floor} m deep` : ok ? `${w.floor} m deep` : `Needs ${w.need} fish in your book. You have ${seen()}.`}</p></div>${op ? (i === S.loc ? `<button class="buy" disabled>You are here</button>` : `<button class="buy alt" data-g="${i}">Row there</button>`) : `<button class="buy" data-o="${i}" ${ok && S.coins >= w.cost ? "" : "disabled"}>${fmt(w.cost)}</button>`}</div>`;
+        })
+        .join("") +
+      (S.open >= CH2 && !chapter2() ? ferry() : "");
+    B.querySelectorAll("[data-s]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const i = +b.dataset.s;
+          if (i < S.open || canPass(i)) this.sail(i);
+        }),
+    );
+    if ($("ch"))
+      $("ch").onclick = () => {
+        A.tap();
+        this.open = "chart";
+        B.innerHTML = "";
+        B.scrollTop = 0;
+        this.chart(B);
+      };
     const go = (i) => {
       this.close();
       G.fading = { to: i, p: 0 };
@@ -389,11 +545,18 @@ const UI = {
     B.innerHTML = `<p class="letter">All forty, drawn from life and let go again.\n\nYour pages hang in the long room by the window, where the lamps are kept low. People stand there longer than they mean to.\n\nThe water is still here whenever you like.</p><button class="wide" style="margin-top:20px">Back to the water</button>`;
     B.querySelector("button").onclick = () => this.close();
   },
+  chart(B, first) {
+    $("sh").textContent = "The route chart";
+    B.innerHTML = `<p class="letter" style="margin-bottom:14px">${first ? "All twenty-four, from the smallest window to the one who goes in front.\n\nAnsel drew this for you. Bea did the lettering, and says the crooked bits are the sea." : "Drawn by Ansel, lettered by Bea."}</p><canvas id="chart" role="img" aria-label="A map of the ferry's three stops, with every creature you sketched along the way" style="width:100%;height:470px;display:block;border-radius:6px 9px 5px 8px"></canvas><button class="wide" style="margin-top:20px">Back to the water</button>`;
+    chart($("chart"));
+    B.querySelector("button").onclick = () => this.close();
+  },
   letter(B, o) {
     if (o) this.lt = o;
     const { id, fresh } = this.lt,
       L = ITEM(id),
-      mus = id[0] === "M" || id === "E0",
+      mus = id[0] === "M" || id === "E0" || L.from === "a",
+      go = L.go && canPass(L.go) ? L.go : 0,
       F = found(),
       nx = F[F.indexOf(id) + 1],
       g = L.gift && DECOR.find((d) => d.id === L.gift),
@@ -403,13 +566,15 @@ const UI = {
     if (id[0] === "L") {
       const to = id === "L14" ? "whoever finds the boat" : "her brother";
       caption = `Bottle ${Number(id.slice(1)) + 1} · Bea to ${to}`;
-    } else if (id[0] === "M") caption = "From the Night Museum to you";
+    } else if (L.from) caption = `From ${L.from === "a" ? "Ansel" : "Bea"} to you`;
+    else if (id[0] === "M") caption = "From the Night Museum to you";
     else caption = id === "E0" ? "From Ansel to you" : "From Bea and Ansel to you";
     B.innerHTML = `<p class="lead">${caption}</p>
       <div class="ltr${mus ? " mus" : ""}"><canvas></canvas><p></p></div>
       ${g ? `<p class="tip"><b>Tucked inside: ${g.name}</b>It is with your boat things, under Gear.</p>` : ""}
       ${tf ? `<p class="tip"><b>Worth remembering</b>${tf.name} rises with ${WXN[WATERS[tf.w].legend]}, at ${tf.d0} to ${tf.d1} m in ${WATERS[tf.w].name}.</p>` : ""}
-      <div class="lfoot">${fresh ? `<button class="wide" data-x="keep">Keep the letter</button>` : `<button class="wide alt" data-x="back">All letters</button>${nx ? `<button class="wide" data-x="next">Next</button>` : ""}`}</div>`;
+      ${L.go ? `<p class="tip"><b>${L.go === CH2 ? "Tucked inside: a ferry ticket" : "The next stop on your ticket"}</b>${WATERS[L.go].name}. ${go ? "The passage is paid. You can also find it under Waters." : "It is under Waters."}</p>` : ""}
+      <div class="lfoot">${go ? `<button class="wide alt" data-x="${fresh ? "keep" : "back"}">${fresh ? "Later" : "All letters"}</button><button class="wide" data-x="go">Row there</button>` : fresh ? `<button class="wide" data-x="keep">Keep the letter</button>` : `<button class="wide alt" data-x="back">All letters</button>${nx ? `<button class="wide" data-x="next">Next</button>` : ""}`}</div>`;
     B.querySelector(".ltr p").textContent = L.x;
     doodle(B.querySelector(".ltr canvas"), L.pic);
     const read = () => {
@@ -424,8 +589,10 @@ const UI = {
         (b.onclick = () => {
           read();
           A.tap();
-          if (b.dataset.x === "keep") {
+          if (b.dataset.x === "go") this.sail(go);
+          else if (b.dataset.x === "keep") {
             this.close();
+            if (id === "E1") this.invite();
             if (id === "L14")
               toast(
                 S.sp.twin
@@ -451,9 +618,10 @@ const UI = {
     const F = found(),
       N = S.letters,
       row = (id) =>
-        `<button class="lrow" data-l="${id}">${ITEM(id).t}<span class="${S.lr.includes(id) ? "" : "n"}">${S.lr.includes(id) ? (id[0] === "M" ? "Museum" : "Read") : "New"}</span></button>`;
+        `<button class="lrow" data-l="${id}">${ITEM(id).t}<span class="${S.lr.includes(id) ? "" : "n"}">${S.lr.includes(id) ? (id[0] === "M" ? "Museum" : ITEM(id).from ? (ITEM(id).from === "a" ? "Ansel" : "Bea") : "Read") : "New"}</span></button>`;
     let summary;
-    if (!N) summary = "Bottles drift past the boat now and then. Pick one up to see what is inside.";
+    if (!N)
+      summary = "Bottles drift past the boat now and then. Pick one up to see what is inside.";
     else if (S.sent > 2) summary = "All the letters, and how they ended.";
     else {
       const story =
@@ -462,7 +630,20 @@ const UI = {
           : "Bea wrote these letters while searching for the second moon her brother saw as a boy.";
       summary = `${story} You've found ${N} of her 15 bottles.`;
     }
-    let h = `<p class="lead">${summary}</p>`;
+    let h = "";
+    if (chapter2()) {
+      const n = ferryN();
+      h +=
+        `<h2 class="sec" style="margin-top:0">The Last Ferry</h2>` +
+        F.filter((i) => i[0] === "F")
+          .reverse()
+          .map(row)
+          .join("");
+      if (n < FERRY.length)
+        h = h.replace("</h2>", `</h2><div class="lrow">Next letter: ${FERRY[n].hint}</div>`);
+      h += `<h2 class="sec">The second moon</h2>`;
+    }
+    h += `<p class="lead">${summary}</p>`;
     if (S.sent > 1)
       h +=
         `<h2 class="sec" style="margin-top:0">After</h2>` +
@@ -483,7 +664,7 @@ const UI = {
             : "Catch one more fish first. The museum has something to tell you.";
       h += `<div class="tip" style="margin:0 0 8px"><b>For her brother</b>${hint}${ready ? '<button class="wide" id="send" style="margin-top:12px">Send them to the museum</button>' : ""}</div>`;
     }
-    WATERS.forEach((w, c) => {
+    WATERS.slice(0, CH2).forEach((w, c) => {
       if (c >= S.open) {
         if (c === S.open)
           h += `<h2 class="sec">${w.name}</h2><div class="lrow">Three more, once you row there</div>`;

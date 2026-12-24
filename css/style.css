@@ -338,6 +338,33 @@ button:focus-visible {
   font-weight: 700;
   touch-action: none;
 }
+#ctl:has(#hang:not([hidden])) button {
+  font-size: clamp(14px, 3.9vw, 16px);
+}
+#dim {
+  position: absolute;
+  left: 50%;
+  bottom: 100px;
+  translate: -50% 0;
+  min-height: 48px;
+  padding: 0 24px;
+  white-space: nowrap;
+  background: var(--moon);
+  color: var(--ink);
+  font-weight: 700;
+  border-radius: 22px 19px 23px 18px;
+  transition: opacity 0.3s;
+}
+#dim.skip {
+  bottom: 24px;
+  background: #141c3d99;
+  color: #e3e9fb;
+}
+#stage:has(#dim.skip) #hint {
+  inset: auto 0 0;
+  padding: 28px 18px 84px;
+  background: linear-gradient(transparent, #0b1632b8 28px, #0b1632db);
+}
 #ctl #raise {
   background: var(--moon);
   color: var(--ink);
@@ -660,6 +687,18 @@ div.lrow {
   padding: 2px 0 22px;
 }
 @media (max-height: 600px) {
+  #toasts {
+    gap: 4px;
+    top: 120px;
+  }
+  .toast {
+    font-size: 14px;
+    line-height: 1.2;
+    padding: 6px 12px;
+  }
+  .toast:nth-last-child(n + 3) {
+    display: none;
+  }
   #card canvas {
     height: 110px !important;
   }

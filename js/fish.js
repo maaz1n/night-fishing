@@ -1,4 +1,5 @@
 import { clamp, TAU, rng } from "./util.js";
+import { drawRelic } from "./relics.js";
 
 /* ---------- Drawing fish ---------- */
 function drawFish(c, f, L, t, mode, col) {
@@ -82,6 +83,20 @@ function drawFish(c, f, L, t, mode, col) {
         c.fill();
       }
     }
+    if (o.crest) {
+      c.strokeStyle = C("f");
+      c.lineWidth = 0.012;
+      for (let i = 0; i < 5; i++) {
+        c.beginPath();
+        c.moveTo(0.46 - i * 0.014, P[1][1] - 0.04);
+        c.quadraticCurveTo(0.44 - i * 0.03, -0.14, 0.36 - i * 0.045, -0.19 + i * 0.012 + w * 0.02);
+        c.stroke();
+      }
+      c.beginPath();
+      c.moveTo(0.38, P[3][1] + 0.05);
+      c.quadraticCurveTo(0.3, 0.18, 0.16, 0.16 + w * 0.04);
+      c.stroke();
+    }
     eye(0.455, P[1][1] - 0.012, o.thin ? 0.02 : 0.026);
   } else if (f.form === "ray") {
     const fl = o.flat ? 0 : Math.sin(t * 2.4) * 0.07,
@@ -141,6 +156,40 @@ function drawFish(c, f, L, t, mode, col) {
           c.stroke();
           c.setLineDash([]);
         });
+      } else if (o.panes) {
+        // lit windows, in two rows down each wing
+        c.fillStyle = o.a;
+        const al = c.globalAlpha;
+        for (let i = 0; i < 8; i++)
+          for (const [k, y] of [
+            [0, -0.055],
+            [1, -0.125],
+            [0, 0.04],
+            [1, 0.11],
+          ]) {
+            if (k && (i < 1 || i > 5)) continue;
+            c.globalAlpha = al * (0.86 + 0.14 * Math.sin(t * 1.6 + i + k * 2));
+            c.beginPath();
+            c.roundRect(0.2 - i * 0.055, y - 0.012, 0.028, 0.034, 0.006);
+            c.fill();
+          }
+        c.globalAlpha = al;
+      } else if (o.vein) {
+        c.strokeStyle = o.a;
+        c.lineWidth = 0.011;
+        c.beginPath();
+        c.moveTo(0.36, 0);
+        c.lineTo(-0.26, 0);
+        for (let i = 0; i < 6; i++) {
+          const x = 0.26 - i * 0.075;
+          for (const m of [-1, 1]) {
+            c.moveTo(x, 0);
+            c.quadraticCurveTo(x - 0.05, m * 0.1, x - 0.13, m * 0.3);
+            c.moveTo(x - 0.045, m * 0.1);
+            c.lineTo(x - 0.02, m * 0.2);
+          }
+        }
+        c.stroke();
       } else {
         c.fillStyle = o.a;
         for (let i = 0; i < 34; i++) {
@@ -179,6 +228,12 @@ function drawFish(c, f, L, t, mode, col) {
         );
       c.stroke();
     }
+    if (o.cup) {
+      c.lineWidth = 0.05;
+      c.beginPath();
+      c.arc(0.31 + p, -0.17, 0.09, -1.7, 1.7);
+      c.stroke();
+    }
     c.fillStyle = C("c");
     const a = c.globalAlpha;
     if (!flat) c.globalAlpha = a * 0.88;
@@ -197,9 +252,303 @@ function drawFish(c, f, L, t, mode, col) {
       c.ellipse(-0.06, -0.2, 0.13, 0.07, -0.4, 0, TAU);
       c.fill();
       c.globalAlpha = a;
+      if (o.cup) {
+        c.strokeStyle = o.a;
+        c.lineWidth = 0.028;
+        c.beginPath();
+        c.moveTo(-0.29 - p, -0.06);
+        c.quadraticCurveTo(0, 0.0, 0.29 + p, -0.06);
+        c.stroke();
+      }
       eye(-0.05, -0.1, 0.022);
       eye(0.07, -0.1, 0.022);
     }
+  } else if (f.form === "relic") {
+    drawRelic(c, f.id, flat ? col : null);
+  } else if (f.form === "crab") {
+    const s = Math.sin(t * 7);
+    c.strokeStyle = C("f");
+    c.lineWidth = 0.045;
+    for (const m of [-1, 1])
+      for (let i = 0; i < 3; i++) {
+        const k = Math.sin(t * 7 + i * 2 + m) * 0.025;
+        c.beginPath();
+        c.moveTo(m * 0.2, 0.06 + i * 0.03);
+        c.lineTo(m * (0.36 + i * 0.015), 0.0 + i * 0.075 + k);
+        c.lineTo(m * (0.44 - i * 0.02), 0.2 + i * 0.03 + k);
+        c.stroke();
+      }
+    // claws
+    for (const m of [-1, 1]) {
+      c.lineWidth = 0.05;
+      c.beginPath();
+      c.moveTo(m * 0.22, -0.02);
+      c.quadraticCurveTo(m * 0.4, -0.06, m * 0.36, -0.18 + s * m * 0.012);
+      c.stroke();
+      c.fillStyle = C("f");
+      c.beginPath();
+      c.arc(m * 0.34, -0.23 + s * m * 0.012, 0.095, m > 0 ? -0.9 : -1.6, m > 0 ? 4.7 : 4.05);
+      c.lineTo(m * 0.34, -0.22 + s * m * 0.012);
+      c.fill();
+    }
+    c.lineWidth = 0.026;
+    for (const m of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(m * 0.08, -0.1);
+      c.lineTo(m * 0.09, -0.21);
+      c.stroke();
+    }
+    c.fillStyle = C("c");
+    c.beginPath();
+    c.ellipse(0, 0.04, 0.29, 0.2, 0, 0, TAU);
+    c.fill();
+    if (!flat) {
+      c.fillStyle = o.b;
+      c.beginPath();
+      c.ellipse(-0.05, -0.02, 0.19, 0.1, -0.1, 0, TAU);
+      c.fill();
+      // biscuit holes
+      c.fillStyle = o.a;
+      for (let i = 0; i < 7; i++) {
+        c.beginPath();
+        c.arc(-0.15 + (i % 4) * 0.1 + (i > 3 ? 0.05 : 0), i > 3 ? 0.09 : 0, 0.014, 0, TAU);
+        c.fill();
+      }
+      c.strokeStyle = "rgba(26,29,56,.55)";
+      c.lineWidth = 0.014;
+      c.beginPath();
+      c.arc(0, 0.12, 0.05, 0.4, 2.7);
+      c.stroke();
+    }
+    eye(-0.09, -0.22, 0.036);
+    eye(0.09, -0.22, 0.036);
+  } else if (f.form === "turtle") {
+    const s = Math.sin(t * 2.6) * 0.35,
+      k = o.shut ? 0.55 : 1;
+    c.fillStyle = C("f");
+    // flippers and tail
+    for (const [x, y, a, l] of [
+      [0.16, 0.08, 1.05 + s * k, o.shut ? 0.09 : 0.26],
+      [-0.2, 0.07, 2.2 - s * 0.6 * k, o.shut ? 0.07 : 0.17],
+    ]) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(a);
+      c.beginPath();
+      c.ellipse(l * 0.5, 0, l * 0.62, 0.062, 0, 0, TAU);
+      c.fill();
+      c.restore();
+    }
+    c.beginPath();
+    c.moveTo(-0.3, 0.03);
+    c.lineTo(-0.44, 0.09);
+    c.lineTo(-0.3, 0.1);
+    c.fill();
+    // neck and head
+    if (!o.shut) {
+      c.beginPath();
+      c.ellipse(0.38, 0.0, 0.115, 0.082, -0.12, 0, TAU);
+      c.fill();
+      c.fillRect(0.2, -0.03, 0.14, 0.09);
+    }
+    c.fillStyle = C("c");
+    c.beginPath();
+    if (o.bell) {
+      // a shell the shape of the bell it sleeps under
+      c.moveTo(-0.37, 0.11);
+      c.quadraticCurveTo(-0.27, 0.03, -0.24, -0.12);
+      c.quadraticCurveTo(-0.2, -0.33, -0.02, -0.34);
+      c.quadraticCurveTo(0.17, -0.33, 0.21, -0.12);
+      c.quadraticCurveTo(0.23, 0.03, 0.32, 0.11);
+      c.quadraticCurveTo(0, 0.16, -0.37, 0.11);
+      c.fill();
+      c.beginPath();
+      c.arc(-0.02, -0.38, 0.045, 0, TAU);
+    } else {
+      c.moveTo(-0.34, 0.08);
+      c.bezierCurveTo(-0.3, -0.3, 0.2, -0.32, 0.29, 0.08);
+      c.quadraticCurveTo(0, 0.17, -0.34, 0.08);
+    }
+    c.fill();
+    if (!flat) {
+      c.strokeStyle = o.b;
+      c.lineWidth = 0.018;
+      c.beginPath();
+      if (o.bell) {
+        c.moveTo(-0.3, 0.04);
+        c.quadraticCurveTo(-0.02, 0.09, 0.26, 0.04);
+        c.moveTo(-0.25, -0.1);
+        c.quadraticCurveTo(-0.02, -0.06, 0.21, -0.1);
+        c.stroke();
+        c.fillStyle = o.a;
+        for (let i = 0; i < 7; i++) {
+          c.beginPath();
+          c.arc(-0.21 + i * 0.065, -0.005 + Math.sin((i / 6) * Math.PI) * 0.018, 0.016, 0, TAU);
+          c.fill();
+        }
+      } else {
+        for (const x of [-0.16, 0, 0.15]) {
+          c.moveTo(x - 0.06, -0.06);
+          c.lineTo(x - 0.03, -0.14);
+          c.lineTo(x + 0.04, -0.14);
+          c.lineTo(x + 0.07, -0.06);
+          c.lineTo(x + 0.04, 0.02);
+          c.lineTo(x - 0.03, 0.02);
+          c.closePath();
+        }
+        c.stroke();
+      }
+      if (o.bloom) {
+        c.fillStyle = o.a;
+        for (let i = 0; i < 6; i++) {
+          c.beginPath();
+          c.ellipse(
+            -0.08 + Math.cos(i * 1.047) * 0.05,
+            -0.24 + Math.sin(i * 1.047) * 0.04,
+            0.042,
+            0.028,
+            i * 1.047,
+            0,
+            TAU,
+          );
+          c.fill();
+        }
+        c.fillStyle = "#fff3b8";
+        c.beginPath();
+        c.arc(-0.08, -0.24, 0.026, 0, TAU);
+        c.fill();
+      }
+      if (!o.shut) {
+        c.strokeStyle = "rgba(26,29,56,.55)";
+        c.lineWidth = 0.012;
+        c.beginPath();
+        c.moveTo(0.485, 0.018);
+        c.quadraticCurveTo(0.44, 0.045, 0.4, 0.03);
+        c.stroke();
+      }
+    }
+    if (!o.shut) eye(0.41, -0.022, 0.028);
+  } else if (f.form === "octo") {
+    c.strokeStyle = C("f");
+    for (let i = 0; i < 7; i++) {
+      const u = (i - 3) / 3,
+        k = Math.sin(t * 2.4 + i * 1.1) * 0.05;
+      c.lineWidth = i % 2 ? 0.05 : 0.065;
+      c.beginPath();
+      c.moveTo(u * 0.13, 0.0);
+      c.bezierCurveTo(
+        u * 0.24,
+        0.16,
+        u * 0.2 + k,
+        0.28,
+        u * 0.4 + k,
+        0.34 + (i % 2) * 0.09 - Math.abs(u) * 0.06,
+      );
+      c.stroke();
+    }
+    c.fillStyle = C("c");
+    c.beginPath();
+    c.moveTo(-0.17, 0.06);
+    c.bezierCurveTo(-0.2, -0.06, -0.3, -0.18, -0.2, -0.34);
+    c.bezierCurveTo(-0.1, -0.48, 0.12, -0.48, 0.21, -0.34);
+    c.bezierCurveTo(0.3, -0.18, 0.2, -0.06, 0.17, 0.06);
+    c.quadraticCurveTo(0, 0.13, -0.17, 0.06);
+    c.fill();
+    if (!flat) {
+      c.fillStyle = o.b;
+      const a = c.globalAlpha;
+      c.globalAlpha = a * 0.55;
+      c.beginPath();
+      c.ellipse(-0.07, -0.33, 0.09, 0.05, -0.4, 0, TAU);
+      c.fill();
+      c.globalAlpha = a;
+      // the mark it is named for
+      c.fillStyle = "#4a2230";
+      c.beginPath();
+      c.arc(0.04, -0.27, 0.034, 0, TAU);
+      c.fill();
+      c.beginPath();
+      c.moveTo(0.04, -0.27);
+      c.lineTo(0.068, -0.17);
+      c.lineTo(0.012, -0.17);
+      c.fill();
+      c.fillStyle = o.a;
+      for (const [x, y] of [
+        [-0.15, -0.2],
+        [-0.12, -0.1],
+        [0.16, -0.22],
+        [0.14, -0.33],
+      ]) {
+        c.beginPath();
+        c.arc(x, y, 0.014, 0, TAU);
+        c.fill();
+      }
+    }
+    eye(-0.075, -0.045, 0.044);
+    eye(0.085, -0.045, 0.044);
+  } else if (f.form === "naut") {
+    c.strokeStyle = C("f");
+    c.lineWidth = 0.032;
+    for (let i = 0; i < 6; i++) {
+      c.beginPath();
+      c.moveTo(0.18, 0.06 + i * 0.018);
+      c.quadraticCurveTo(
+        0.34,
+        0.04 + i * 0.03,
+        0.44 - i * 0.018,
+        0.02 + i * 0.045 + Math.sin(t * 3 + i) * 0.025,
+      );
+      c.stroke();
+    }
+    c.fillStyle = C("f");
+    c.beginPath();
+    c.ellipse(0.2, 0.06, 0.12, 0.13, 0.4, 0, TAU);
+    c.fill();
+    c.fillStyle = C("c");
+    c.beginPath();
+    c.moveTo(0.27, -0.02);
+    c.bezierCurveTo(0.26, -0.36, -0.12, -0.44, -0.3, -0.2);
+    c.bezierCurveTo(-0.46, 0.04, -0.3, 0.33, -0.04, 0.33);
+    c.bezierCurveTo(0.12, 0.33, 0.18, 0.2, 0.13, 0.08);
+    c.quadraticCurveTo(0.2, 0.04, 0.27, -0.02);
+    c.fill();
+    if (!flat) {
+      c.save();
+      c.clip();
+      c.strokeStyle = o.a;
+      c.lineWidth = 0.055;
+      for (let i = 0; i < 8; i++) {
+        const a = 1.9 + i * 0.52;
+        c.beginPath();
+        c.moveTo(-0.06 + Math.cos(a) * 0.17, 0.0 + Math.sin(a) * 0.17);
+        c.quadraticCurveTo(
+          -0.06 + Math.cos(a + 0.25) * 0.3,
+          Math.sin(a + 0.25) * 0.3,
+          -0.06 + Math.cos(a + 0.2) * 0.46,
+          Math.sin(a + 0.2) * 0.46,
+        );
+        c.stroke();
+      }
+      c.restore();
+      // a compass rose where the shell winds in
+      c.fillStyle = "#3f4f86";
+      for (let i = 0; i < 4; i++) {
+        c.save();
+        c.translate(-0.06, 0.0);
+        c.rotate((i * TAU) / 4 + Math.sin(t * 0.8) * 0.5);
+        c.beginPath();
+        c.moveTo(0, -0.12);
+        c.lineTo(0.028, 0);
+        c.lineTo(-0.028, 0);
+        c.fill();
+        c.restore();
+      }
+      c.fillStyle = "#d9b765";
+      c.beginPath();
+      c.arc(-0.06, 0, 0.022, 0, TAU);
+      c.fill();
+    }
+    eye(0.2, 0.035, 0.036);
   } else if (f.form === "squid") {
     c.strokeStyle = C("f");
     c.lineWidth = 0.035;
@@ -405,18 +754,23 @@ function drawFish(c, f, L, t, mode, col) {
       };
     c.fillStyle = C("c");
     body();
+    const whole = c.globalAlpha;
+    if (o.sheer && !flat) c.globalAlpha = whole * 0.55;
     c.fill();
+    c.globalAlpha = whole;
     if (!flat) {
       c.save();
       body();
       c.clip();
       c.fillStyle = o.b;
+      if (o.sheer) c.globalAlpha = whole * 0.5;
       c.beginPath();
       c.moveTo(0.6, 0.02);
       c.bezierCurveTo(0.25, h * 0.2, -0.05, h * 0.32, -0.36, 0.03);
       c.lineTo(-0.36, 0.6);
       c.lineTo(0.6, 0.6);
       c.fill();
+      c.globalAlpha = whole;
       c.fillStyle = o.a || o.f;
       const r = rng(f.id.charCodeAt(0) * 131 + f.id.length);
       if (o.pat === "bands")
@@ -477,6 +831,111 @@ function drawFish(c, f, L, t, mode, col) {
           c.lineTo(x, -h * 0.25);
           c.fill();
         }
+      if (o.pat === "pane") {
+        // a small lit window
+        c.fillStyle = o.a;
+        c.beginPath();
+        c.roundRect(-0.13, -h * 0.5, 0.26, h * 0.86, 0.03);
+        c.fill();
+        c.strokeStyle = o.f;
+        c.lineWidth = 0.02;
+        c.beginPath();
+        c.moveTo(0, -h * 0.5);
+        c.lineTo(0, h * 0.36);
+        c.moveTo(-0.13, -h * 0.07);
+        c.lineTo(0.13, -h * 0.07);
+        c.stroke();
+      }
+      if (o.pat === "tiles") {
+        c.strokeStyle = o.a;
+        c.lineWidth = 0.012;
+        for (let x = -4; x < 6; x++)
+          for (let y = -4; y < 4; y++) {
+            const X = x * 0.085,
+              Y = y * 0.085;
+            c.strokeRect(X, Y, 0.085, 0.085);
+            if ((x + y) & 1) {
+              c.beginPath();
+              c.arc(X + 0.042, Y + 0.042, 0.02, 0, TAU);
+              c.fill();
+            } else {
+              c.beginPath();
+              c.moveTo(X, Y);
+              c.lineTo(X + 0.085, Y + 0.085);
+              c.stroke();
+            }
+          }
+      }
+      if (o.pat === "penny") {
+        c.beginPath();
+        c.arc(-0.06, -h * 0.1, h * 0.42, 0, TAU);
+        c.fill();
+        c.strokeStyle = o.b;
+        c.lineWidth = 0.012;
+        c.beginPath();
+        c.arc(-0.06, -h * 0.1, h * 0.31, 0, TAU);
+        c.stroke();
+      }
+      if (o.pat === "clock") {
+        c.fillStyle = o.b;
+        c.beginPath();
+        c.arc(-0.02, 0.02, 0.225, 0, TAU);
+        c.fill();
+        c.fillStyle = c.strokeStyle = o.a;
+        for (let i = 0; i < 12; i++) {
+          c.beginPath();
+          const u = (i * TAU) / 12;
+          c.arc(
+            -0.02 + Math.sin(u) * 0.185,
+            0.02 - Math.cos(u) * 0.185,
+            i % 3 ? 0.01 : 0.018,
+            0,
+            TAU,
+          );
+          c.fill();
+        }
+        c.lineWidth = 0.02;
+        c.beginPath();
+        c.moveTo(-0.02 - 0.045, 0.02 - 0.09);
+        c.lineTo(-0.02, 0.02);
+        c.lineTo(-0.02 + 0.12, 0.02 - 0.07);
+        c.stroke();
+      }
+      if (o.pat === "seams") {
+        c.strokeStyle = o.a;
+        c.lineWidth = 0.014;
+        c.beginPath();
+        c.moveTo(0.24, -h);
+        c.lineTo(0.17, -h * 0.4);
+        c.lineTo(0.06, -h * 0.1);
+        c.lineTo(0.09, h);
+        c.moveTo(0.06, -h * 0.1);
+        c.lineTo(-0.08, -h * 0.35);
+        c.lineTo(-0.06, -h);
+        c.moveTo(-0.08, -h * 0.35);
+        c.lineTo(-0.2, h * 0.05);
+        c.lineTo(-0.34, -h * 0.1);
+        c.stroke();
+      }
+      if (o.pat === "bones") {
+        c.strokeStyle = o.f;
+        c.lineWidth = 0.01;
+        c.beginPath();
+        c.moveTo(0.18, 0);
+        c.lineTo(-0.32, 0);
+        for (let i = 0; i < 8; i++) {
+          c.moveTo(0.12 - i * 0.05, 0);
+          c.lineTo(0.09 - i * 0.05, -h * 0.5);
+          c.moveTo(0.12 - i * 0.05, 0);
+          c.lineTo(0.09 - i * 0.05, h * 0.5);
+        }
+        c.stroke();
+      }
+      if (o.pat === "cap") {
+        c.beginPath();
+        c.ellipse(0.27, -h * 0.72, 0.13, h * 0.34, 0.32, 0, TAU);
+        c.fill();
+      }
       if (o.pat === "craters")
         [
           [-0.05, -0.2, 0.075],
@@ -548,11 +1007,13 @@ function drawFish(c, f, L, t, mode, col) {
       c.arc(0.52, -h * 0.5 + w * 0.02, 0.034, 0, TAU);
       c.fill();
       if (!flat) {
+        c.save();
         c.globalCompositeOperation = "lighter";
         c.globalAlpha *= 0.4;
         c.beginPath();
         c.arc(0.52, -h * 0.5 + w * 0.02, 0.09, 0, TAU);
         c.fill();
+        c.restore();
       }
     }
     eye(0.31, -h * 0.24, clamp(h * 0.17, 0.026, 0.05));
@@ -562,14 +1023,20 @@ function drawFish(c, f, L, t, mode, col) {
 function R2(r, a, b) {
   return a + r() * (b - a);
 }
-const mouth = (f) =>
-  f.form === "jelly"
-    ? [0, -0.3]
-    : f.form === "pony"
-      ? [0.27, -0.25]
-      : f.form === "ray"
-        ? [0.42, 0]
-        : [0.5, 0];
+const MOUTH = {
+    jelly: [0, -0.3],
+    pony: [0.27, -0.25],
+    ray: [0.42, 0],
+    crab: [0, -0.16],
+    turtle: [0.49, 0.01],
+    octo: [0, -0.42],
+    naut: [0.42, 0.06],
+    relic: [0, -0.4],
+  },
+  // these hang from the line instead of turning to face it
+  HANGS = ["jelly", "pony", "crab", "octo", "relic"];
+const mouth = (f) => MOUTH[f.form] || [0.5, 0],
+  hangs = (f) => HANGS.includes(f.form);
 function paintInto(cv, f, known, scale = 1) {
   const r = Math.min(devicePixelRatio || 1, 3),
     w = cv.clientWidth || 150,
@@ -579,14 +1046,14 @@ function paintInto(cv, f, known, scale = 1) {
   const c = cv.getContext("2d");
   c.scale(r, r);
   c.translate(w / 2, h / 2);
-  const tall = f.form === "jelly" || f.form === "pony",
+  const tall = ["jelly", "pony", "octo", "relic"].includes(f.form),
     hh = f.o.h
       ? 2 * (f.o.h + ({ sail: 0.23, spike: 0.12, long: 0.11 }[f.o.dors] || 0.09)) + 0.03
       : tall
         ? 1
-        : 0.62;
+        : { naut: 0.86, turtle: f.o.bell ? 0.86 : 0.66 }[f.form] || 0.62;
   const L = Math.min(w * 0.84 * (0.62 + 0.38 * clamp(f.px / 110, 0, 1)), (h * 0.92) / hh) * scale;
-  c.translate(tall || f.form === "ray" ? 0 : L * 0.02, 0);
+  c.translate(tall || f.form === "ray" ? 0 : L * 0.02, f.o.bell ? L * 0.06 : 0);
   if (known) {
     c.save();
     c.globalAlpha = 0.16;
@@ -597,4 +1064,4 @@ function paintInto(cv, f, known, scale = 1) {
   } else drawFish(c, f, L, 0.3, "flat", "#a9bccb");
 }
 
-export { drawFish, mouth, paintInto };
+export { drawFish, mouth, hangs, paintInto };

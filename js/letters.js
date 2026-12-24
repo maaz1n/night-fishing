@@ -1,6 +1,6 @@
-import { BY } from "./data.js";
+import { BY, WATERS } from "./data.js";
 import { S } from "./state.js";
-import { TAU } from "./util.js";
+import { TAU, seenIn, chapter2 } from "./util.js";
 import { drawFish } from "./fish.js";
 
 /* ---------- Letters ---------- */
@@ -338,7 +338,221 @@ If you see a second light on Lantern Cove, that's us. Come alongside.
 Bea and Ansel`,
   },
 ];
-const ITEM = (id) => ({ L: LETTERS, M: NOTES, E: ENDS })[id[0]][+id.slice(1)],
+/* Chapter two. These do not drift: each is waiting under Letters as soon as when() is true, in order.
+   from: a for Ansel, b for Bea. go: the water it opens. hint: what brings the next one */
+const routeReady = (w) => !!S.sights[w] && seenIn(w) >= WATERS[w].goal;
+function routeHint(w) {
+  const water = WATERS[w],
+    n = water.goal - seenIn(w);
+  const sketches = n > 0 ? `Sketch ${n} more ${n === 1 ? "kind" : "kinds"} in ${water.name}.` : "";
+  return [sketches, !S.sights[w] && water.task].filter(Boolean).join(" ");
+}
+const FERRY = [
+  {
+    t: "The model",
+    from: "b",
+    pic: "ferry",
+    go: 5,
+    when: () => chapter2(),
+    x: `Dear you,
+
+We took the old ferry out of the museum yesterday. Ansel says I ought to say it was a model.
+
+It has eight little windows on each side. When we put it down by the lamp, every one of them lit up.
+
+I used to see those lights when I was small, going across Moonflower Bay after bedtime. Last night I shut the bakery, looked out over the water, and there they went.
+
+I told Ansel. He didn't laugh. He got out a pencil and asked me what time.
+
+The ferry stopped running before I was born.
+
+There's a ticket in with this. It says Moonflower Bay on it, and it hasn't been punched. My knees are done with boats, but yours look all right.
+
+Bea`,
+  },
+  {
+    t: "Count the windows",
+    from: "a",
+    pic: "windows",
+    hint: "after two kinds from Moonflower Bay",
+    when: () => seenIn(5) >= 2,
+    x: `To our friend in the small boat,
+
+Bea is certain of what she saw. I have learned to take that seriously.
+
+I have been through the museum's papers. The night ferry crossed Moonflower Bay at ten past eleven every evening. It had eight windows a side, evenly spaced. The company was very proud of the spacing.
+
+I have a favour to ask. Under the open flowers, where your line goes bright, would you mind counting the gaps as well as the lights?
+
+A boat's windows stay where they are put. If the gaps change, it is not a boat.
+
+I haven't said this to Bea. She has already ironed something to wear.
+
+Ansel`,
+  },
+  {
+    t: "One too many",
+    from: "b",
+    pic: "nine",
+    go: 6,
+    get hint() {
+      return routeHint(5);
+    },
+    when: () => routeReady(5),
+    x: `Dear you,
+
+I showed Ansel the row of eight in your sketch, and the little mark off on its own.
+
+"A spot of ink," he said.
+
+So I got him up at eleven and we stood on the pier in our coats. At ten past, there they were. Eight in a row and your spot of ink bringing up the rear.
+
+Then the ninth one stopped. All by itself. It turned round and went back the way it had come, as if it had left the gas on.
+
+Ansel hasn't said a word about spacing since.
+
+On the back of your ticket there's a second stop, in very small print. Harbour Steps. Nobody lives there now. The sea came up one winter and they moved the whole town up the hill.
+
+Mind the chimneys.
+
+Bea`,
+  },
+  {
+    t: "The old steps",
+    from: "a",
+    pic: "steps",
+    hint: "when you reach Sunken City",
+    when: () => S.open > 6,
+    x: `To our friend in the small boat,
+
+I enclose a drawing of the ferry landing at Harbour Steps, copied from a photograph. You will be floating a good way above it.
+
+The landing bell hung at the bottom of the steps. In fog they rang it so the ferry could find its way in. If the bell is still there I would dearly like to know what lives under it. Something will. Something always does.
+
+You may notice lamps in the windows. There is no one to light them. I have two theories, and Bea has asked me to stop telling them to customers.
+
+Ansel`,
+  },
+  {
+    t: "A complaint",
+    from: "b",
+    pic: "card",
+    hint: "after two kinds from Sunken City",
+    when: () => seenIn(6) >= 2,
+    x: `Dear you,
+
+Ansel's found a box of old letters to the ferry company. Most of them are about the tea. I've copied one out for you.
+
+"Sirs, last night's crossing was held up for eleven minutes in the middle of the Sound. The captain put out the lamps and stopped the engine. When I asked the reason he said, 'We're letting them by.' I asked, letting whom by? He told me to look over the side.
+
+"I did look over the side. I should like it noted that I was late for my sister's.
+
+"I should also like to know if it happens every night, as I am thinking of coming again."
+
+I read that last bit to Ansel twice.
+
+Bea`,
+  },
+  {
+    t: "The timetable",
+    from: "a",
+    pic: "clock",
+    go: 7,
+    get hint() {
+      return routeHint(6);
+    },
+    when: () => routeReady(6),
+    x: `To our friend in the small boat,
+
+I have propped your drawing of the lights under the landing bell against my teapot. I keep looking at it and letting the tea go cold.
+
+They waited under that bell. So did the ferry, two minutes every night. I looked it up.
+
+Here is the odd thing. The winter the bell broke, the ferry still found its way through the fog. In the margin of the timetable the captain wrote, in quite a good hand, "Usual guide."
+
+I have here a list of everybody the company ever paid. No guide.
+
+Bea says I ought to look at the front of the procession.
+
+There is one more stop on the ticket, under the northern lights. Aurora Sound. It is a long row. Take a scarf.
+
+Ansel`,
+  },
+  {
+    t: "No passengers",
+    from: "b",
+    pic: "two",
+    hint: "when you reach Aurora Sound",
+    when: () => S.open > 7,
+    x: `Dear you,
+
+Surprise. If you look to your right, that's us.
+
+I know what I said about my knees. Ansel put a cushion in.
+
+We've been out here three nights now. We can see the lights coming down the Sound from miles away. We take it in turns to lean over and look for the one in front. So far we've seen my scarf.
+
+There's a green ribbon under the water. It goes up and down like a bit of loose knitting. I think we lose them somewhere along there.
+
+Will you follow it a little way with your hook? I'd like to know where they go.
+
+Bea`,
+  },
+  {
+    t: "Leave a gap",
+    from: "a",
+    pic: "lampoff",
+    get hint() {
+      return routeHint(7);
+    },
+    when: () => routeReady(7),
+    x: `To our friend in the small boat,
+
+"The captain put out the lamps and stopped the engine."
+
+It was in the complaint all along. I read it aloud myself, in a funny voice.
+
+In your drawing they come right up to the edge of your light. Then they scatter. Bea took one look and said, "We're parked in the road."
+
+Suppose they steer by the light of the one in front. How would they find it with both our lamps burning?
+
+So we should like to try it as the captain did. When you are ready, bring in your line and dim your lantern. We will put ours out when we see yours go.
+
+You needn't draw anything. I am told it can be nice just to look.
+
+Ansel`,
+  },
+  {
+    t: "The return ticket",
+    from: "b",
+    pic: "crossing",
+    gift: "pane",
+    hint: "after the lamps go down",
+    when: () => !!S.cross,
+    x: `Dear you,
+
+I've two drawings of the same night here on the bakery wall.
+
+I drew one and Ansel drew the other. Mine's all fish. It's got the big one in front, taking its time, and every little window behind it, and the one who went back. The tails are straight, before you ask.
+
+Ansel's hasn't a single fish in it. It's three people in two boats, all leaning over the same side. He's got your hat just right.
+
+I asked him where the fish were. He said, "I'll remember the fish."
+
+When I was small I thought there must be somebody in there. All those windows lit up. I used to wave.
+
+I expect they thought it was very good manners.
+
+We've had a lantern made for you, with a ferry window in it. The ticket still works, too. Ansel punched it himself, both sides. That means return.
+
+Bea`,
+  },
+];
+const ferryN = () => {
+  const i = FERRY.findIndex((l) => !l.when());
+  return i < 0 ? FERRY.length : i;
+};
+const ITEM = (id) => ({ L: LETTERS, M: NOTES, E: ENDS, F: FERRY })[id[0]][+id.slice(1)],
   NOTE_AT = [6, 11];
 // everything found so far, in reading order
 function found() {
@@ -350,10 +564,12 @@ function found() {
     });
   }
   for (let k = 0; k < 2; k++) if (S.sent >= k + 2) o.push("E" + k);
+  for (let k = 0; k < ferryN(); k++) o.push("F" + k);
   return o;
 }
 const unread = () => found().filter((id) => !S.lr.includes(id)).length;
-const canSend = () => !S.sent && S.letters >= LETTERS.length && S.mus >= NOTE_AT.length && !!S.sp.twin;
+const canSend = () =>
+  !S.sent && S.letters >= LETTERS.length && S.mus >= NOTE_AT.length && !!S.sp.twin;
 const nextLetter = () =>
   S.sent === 1
     ? "E0"
@@ -448,6 +664,81 @@ function doodle(cv, k) {
       P([-58, 29], [-10, 22], [30, 27]);
     }
     c.restore();
+  } else if (k === "ferry" || k === "nine" || k === "windows") {
+    const n = k === "nine" ? 9 : 8;
+    if (k === "ferry") {
+      P([-92, 14], [92, 14], [78, 36], [-78, 36], [-92, 14]);
+      c.strokeRect(-74, -14, 148, 28);
+      c.strokeRect(-20, -30, 40, 16);
+      P([24, -14], [24, -44], [38, -44], [38, -14]);
+      wv(42, -110, 110);
+    } else P([-100, 20], [100, 20]);
+    for (let i = 0; i < n; i++) {
+      const last = n === 9 && i === 8,
+        x =
+          k === "ferry" ? -68 + i * 17.8 : n === 9 ? -98 + i * 20 + (last ? 20 : 0) : -86 + i * 22,
+        y = k === "ferry" ? -8 : last ? -14 : -8,
+        s = k === "ferry" ? 11 : 14;
+      c.strokeRect(x, y, s, s + 2);
+      P([x + s / 2, y], [x + s / 2, y + s + 2]);
+      if (last) P([x - 2, y - 12], [x + 6, y - 22, x + 14, y - 12], [x + 7, y - 13]);
+    }
+    if (k === "windows")
+      for (let i = 0; i < 7; i++) {
+        const x = -68 + i * 22;
+        P([x, 28], [x + 4, 34], [x + 8, 28]);
+      }
+  } else if (k === "steps") {
+    P(
+      [-100, -34],
+      [-60, -34],
+      [-60, -16],
+      [-26, -16],
+      [-26, 2],
+      [8, 2],
+      [8, 20],
+      [42, 20],
+      [42, 40],
+      [100, 40],
+    );
+    P([62, 40], [62, -30], [92, -30]);
+    P([80, -30], [80, -22]);
+    P([68, 0], [73, -4, 73, -12], [74, -22, 80, -22], [86, -22, 87, -12], [87, -4, 92, 0], [68, 0]);
+    O(80, 4, 3, 1);
+    wv(-44, -40, 100);
+  } else if (k === "clock") {
+    O(-46, 0, 36);
+    for (let i = 0; i < 12; i++)
+      O(-46 + Math.sin(i * 0.5236) * 29, -Math.cos(i * 0.5236) * 29, 1.6, 1);
+    P([-46, 0], [-54, -17]);
+    P([-46, 0], [-23, -13]);
+    for (let i = 0; i < 4; i++) {
+      P([14, -27 + i * 18], [54, -27 + i * 18]);
+      P(
+        [70, -27 + i * 18],
+        [84, -32 + i * 18, 94, -27 + i * 18],
+        [84, -21 + i * 18, 70, -27 + i * 18],
+        [63, -32 + i * 18],
+      );
+    }
+  } else if (k === "lampoff") {
+    c.strokeRect(-15, -16, 30, 38);
+    P([-20, 22], [20, 22]);
+    P([-18, -16], [-10, -27], [10, -27], [18, -16]);
+    P([-9, -27], [0, -46, 9, -27]);
+    P([0, 12], [1, 6, -2, 2]);
+    P([-2, -4], [6, -9, 0, -14]);
+    wv(40, -104, 104);
+    for (const x of [-92, -72, -52, 52, 72, 92]) c.strokeRect(x - 5, 22, 9, 10);
+  } else if (k === "crossing") {
+    bt(-46, -26, 0.62, 1);
+    bt(44, -26, 0.62, 2);
+    wv(-14, -112, 112);
+    P([62, 26], [30, 10, 6, 2], [4, 18, -26, 26], [4, 34, 6, 50], [30, 42, 62, 26]);
+    O(47, 23, 1.8, 1);
+    P([-26, 26], [-46, 28, -58, 22]);
+    for (let i = 0; i < 4; i++) c.strokeRect(-106 + i * 13, 8 + (i % 2) * 3, 7, 8);
+    for (let i = 0; i < 4; i++) c.strokeRect(-110 + i * 13, 32 + (i % 2) * 3, 7, 8);
   } else if (k === "lamp") {
     c.strokeRect(-15, -20, 30, 42);
     P([-20, 22], [20, 22]);
@@ -500,4 +791,4 @@ function doodle(cv, k) {
   }
 }
 
-export { ITEM, NOTE_AT, found, unread, canSend, nextLetter, doodle };
+export { ITEM, NOTE_AT, FERRY, ferryN, routeReady, routeHint, found, unread, canSend, nextLetter, doodle };

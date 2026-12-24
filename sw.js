@@ -28,12 +28,15 @@ const FILES = [
   "js/game.js",
   "js/letters.js",
   "js/main.js",
+  "js/relics.js",
   "js/render.js",
   "js/save.js",
   "js/scene.js",
   "js/state.js",
   "js/ui.js",
   "js/util.js",
+  "js/voyage-art.js",
+  "js/voyage.js",
 ];
 
 const HOME = new URL("./", self.location).href;
