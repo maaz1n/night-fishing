@@ -1,0 +1,31 @@
+/* Hosted here rather than on Google Fonts so the installed game has them offline. */
+@font-face {
+  font-family: "Averia Sans Libre";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/averia-sans-libre-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Averia Sans Libre";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/averia-sans-libre-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Averia Serif Libre";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/averia-serif-libre-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Averia Serif Libre";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/averia-serif-libre-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Patrick Hand";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/patrick-hand-400.woff2") format("woff2");
+}
