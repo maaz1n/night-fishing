@@ -1,0 +1,552 @@
+import { WATERS, RAR, FISH, BY, litOf, styleOf, GEAR, LINE, DECOR, WXN } from "./data.js";
+import { S, G, resetSave } from "./state.js";
+import { cloudReady, save, pushCloud, applyPending } from "./save.js";
+import { $, fmt, seen } from "./util.js";
+import { A, buzz } from "./audio.js";
+import { paintInto } from "./fish.js";
+import { ITEM, NOTE_AT, found, unread, canSend, doodle } from "./letters.js";
+import { enterWater, stock } from "./scene.js";
+import { TOP, current } from "./game.js";
+
+/* ---------- Interface ---------- */
+function toast(html) {
+  const d = document.createElement("div");
+  d.className = "toast";
+  d.innerHTML = html;
+  const T = $("toasts");
+  T.append(d);
+  while (T.children.length > 3) T.firstChild.remove();
+  setTimeout(() => (d.style.opacity = 0), 3600);
+  setTimeout(() => d.remove(), 4200);
+}
+const UI = {
+  open: null,
+  say: "",
+  sayT: 0,
+  hintNow: "",
+  shown: 0,
+  tab: 0,
+  back: null,
+  tick(dt) {
+    if (this.sayT > 0) this.sayT -= dt;
+    const n = S.caught,
+      m = G.mode;
+    let h = "";
+    if (this.sayT > 0) h = this.say;
+    else if (m === "idle" && !this.open) h = n < 3 ? "Hold anywhere to lower your line" : "";
+    else if (m === "lower")
+      h = G.end
+        ? LINE[S.up.line] < WATERS[S.loc].floor
+          ? "End of your line"
+          : "Close to the bottom"
+        : n < 3
+          ? "Let go to stop"
+          : "";
+    else if (
+      m === "wait" &&
+      n > 2 &&
+      S.loc &&
+      (S.play[S.loc] || 0) < 3 &&
+      !(G.cur && G.cur.at) &&
+      this.wayHint()
+    )
+      h = this.wayHint();
+    else if (m === "wait")
+      h =
+        n < 3
+          ? G.cur
+            ? G.cur.at
+              ? "A nibble. Wait for it"
+              : "Something is coming to look"
+            : G.end
+              ? "End of your line. Wait for a fish"
+              : "Wait here, or hold to go deeper"
+          : !S.raised && !G.cur && !G.hold
+            ? "Hold Raise to lift the hook a little"
+            : G.end && G.hold
+              ? LINE[S.up.line] < WATERS[S.loc].floor
+                ? "End of your line"
+                : "Close to the bottom"
+              : "";
+    else if (m === "bite") h = "Tap!";
+    else if (m === "reel")
+      h =
+        G.ten > 0.88
+          ? "Too tight, let go!"
+          : G.ten < 0.1 && G.slack > 0.25
+            ? "Too loose, reel in!"
+            : G.ph && (n < 6 || S.moves[G.ph] <= 3)
+              ? {
+                  run: G.hold ? "It is running. Let go" : "Let it run",
+                  rush: G.hold ? "Keep reeling" : "It is swimming at you. Reel!",
+                  dig:
+                    G.ten < 0.45
+                      ? "It is holding on. Pull steadily"
+                      : G.ten > 0.78
+                        ? "A little less"
+                        : "Good. Keep it in the green",
+                  puff: G.hold ? "It has puffed up. Let go" : "Wait for it to shrink",
+                  beat: G.hold ? "It pulls in time. Let go" : "Let it pull, then reel",
+                  twist: "It is twisting. Short taps",
+                }[G.ph]
+              : n < 6
+                ? G.ten > 0.76
+                  ? "Ease off"
+                  : G.hold
+                    ? "Keep it in the green"
+                    : "Hold to reel"
+                : "";
+    if (h !== this.hintNow) {
+      this.hintNow = h;
+      $("hint").textContent = h;
+      $("hint").style.fontSize = m === "bite" ? "32px" : "";
+    }
+    $("nav").classList.toggle("away", m !== "idle");
+    $("bot").classList.toggle("off", !(G.bottle && !G.fading && (m === "idle" || m === "wait")));
+    $("ctl").classList.toggle("away", m !== "wait");
+    $("raise").classList.toggle("on", !!G.up);
+    $("raise").classList.toggle("top", G.hook <= TOP + 0.05);
+    if (this.shown !== S.coins) {
+      const d = S.coins - this.shown;
+      this.shown = Math.abs(d) < 1 ? S.coins : this.shown + d * Math.min(1, dt * 7);
+      if (Math.abs(S.coins - this.shown) < 0.6) this.shown = S.coins;
+      $("coinN").textContent = fmt(this.shown);
+    }
+  },
+  wayHint() {
+    const u = G.rus,
+      d = G.hook;
+    return S.loc === 1
+      ? !u
+        ? ""
+        : Math.abs(u.d - d) < 2.3
+          ? "Beside the rustle. Hold Raise, then let go"
+          : u.d < d
+            ? "A rustle in the reeds above. Raise to it"
+            : "A rustle in the reeds below. Go down to it"
+      : G.cur
+        ? ""
+        : S.loc === 2
+          ? G.still > 0.1
+            ? "Good. Keep still"
+            : "Fish are wary here. Keep the hook still"
+          : S.loc === 3
+            ? Math.abs(current(d)) > 0.35
+              ? "The current has your hook. Bigger fish feed here"
+              : "Look for moving streaks. Fish feed in the current"
+            : d > 7
+              ? "It is dark. Lift the hook to brighten its light"
+              : "";
+  },
+  refresh() {
+    $("place").textContent = WATERS[S.loc].name;
+    const can = Object.keys(GEAR).some(
+      (k) => S.up[k] < GEAR[k].cost.length && S.coins >= GEAR[k].cost[S.up[k]],
+    );
+    document.querySelector("[data-open=shop]").classList.toggle("dot", can);
+    document.querySelector("[data-open=mail]").classList.toggle("dot", unread() > 0 || canSend());
+    const w = WATERS[S.open];
+    document
+      .querySelector("[data-open=map]")
+      .classList.toggle("dot", !!w && seen() >= w.need && S.coins >= w.cost);
+    document.querySelector("[data-open=book]").classList.toggle(
+      "dot",
+      Object.values(S.sp).some((e) => !e.w),
+    );
+    $("prog").textContent = S.caught ? `${seen()} of ${FISH.length} fish in your book` : "";
+  },
+  show(k, a) {
+    if (G.mode !== "idle" || G.fading) return;
+    this.open = k;
+    this.at = performance.now();
+    if (k === "book") this.tab = S.loc;
+    G.hold = false;
+    this.last = document.activeElement;
+    const B = $("body");
+    B.innerHTML = "";
+    B.scrollTop = 0;
+    this[k](B, a);
+    $("sheet").classList.add("on");
+    $("veil").classList.add("on");
+    A.tap();
+    $("bX").focus({ preventScroll: true });
+  },
+  close() {
+    if (!this.open) return;
+    const was = this.open;
+    this.open = null;
+    G.cool = 0.2;
+    $("sheet").classList.remove("on");
+    $("card").classList.remove("on");
+    $("veil").classList.remove("on");
+    if (was === "card") {
+      G.mode = "idle";
+      A.tap();
+    }
+    this.refresh();
+    applyPending();
+    if (document.activeElement) document.activeElement.blur();
+  },
+  re() {
+    if (!this.open) return;
+    const B = $("body"),
+      y = B.scrollTop,
+      k = this.open;
+    B.innerHTML = "";
+    this[k](B);
+    B.scrollTop = y;
+    this.refresh();
+  },
+  card(e) {
+    this.open = "card";
+    this.at = performance.now();
+    const f = e.f,
+      C = $("card"),
+      tags = [];
+    if (e.isNew) tags.push("New in your sketchbook");
+    else if (e.litNew) tags.push("First moonlit sketch of its kind");
+    else if (e.rec) tags.push("Your largest yet");
+    const lines = [];
+    if (e.good && e.wise) lines.push("Steady hand and well read. Paid extra for both.");
+    else if (e.good) lines.push("Steady hand, paid extra.");
+    else if (e.wise) lines.push("You read it well, paid extra.");
+    if (e.bonus) lines.push(`${e.bt}: +${fmt(e.bonus)}`);
+    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags[0]}</p>` : ""}<h2>${f.name}</h2><p class="note">${f.note}</p><dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd>${RAR[f.r]}</dd></div><div><dt>Sketch</dt><dd>+${fmt(e.pay)}</dd></div></dl>${lines.map((l) => `<p style="margin:-6px 0 14px;font-weight:700;font-size:15.500px">${l}</p>`).join("")}<div class="foot"><button class="wide">Let it go</button></div>`;
+    C.classList.add("on");
+    $("veil").classList.add("on");
+    C.querySelector("canvas").style.cssText = f.lit
+      ? "background:#22305f;border-radius:12px 9px 13px 8px;margin-bottom:12px"
+      : "";
+    paintInto(C.querySelector("canvas"), f, true);
+    const t0 = performance.now();
+    C.querySelector("button").onclick = () => {
+      if (performance.now() - t0 < 350) return;
+      const full = !S.full && seen() === FISH.length;
+      this.close();
+      if (full) {
+        S.full = true;
+        save();
+        this.show("full");
+      } else if (G.note) {
+        const id = G.note;
+        G.note = null;
+        this.show("letter", { id, fresh: true });
+      }
+    };
+    this.refresh();
+  },
+  book(B, tab) {
+    if (tab != null) this.tab = tab;
+    $("sh").textContent = "Sketchbook";
+    const tabs = WATERS.slice(0, S.open).map((w, i) => [i, w.name]);
+    if (!tabs.some((t) => t[0] === this.tab)) this.tab = S.loc;
+    let h = `<p class="lead">${seen()} of ${FISH.length} fish sketched. ${S.caught} caught and let go.${S.moonlit ? ` ${FISH.filter((f) => S.sp[f.id] && S.sp[f.id].m).length} seen moonlit.` : ""}</p><div class="tabs">${tabs.map((t) => `<button data-t="${t[0]}" aria-pressed="${t[0] === this.tab}">${t[1]}</button>`).join("")}</div>`;
+    {
+      const L = FISH.filter((f) => f.w === this.tab);
+      h += `<div class="grid">${L.map((f) => {
+        const e = S.sp[f.id];
+        return `<button class="fishb" data-f="${f.id}"><canvas></canvas><b>${e ? f.name : "Not yet seen"}${e && e.m ? '<i class="crescent" role="img" aria-label="Moonlit sketch"></i>' : ""}</b><span>${e ? (e.w ? "" : "New. ") + `${e.best} cm best` : f.r === 3 ? `Rises with ${WXN[WATERS[f.w].legend]}` : `${f.d0} to ${f.d1} m`}</span></button>`;
+      }).join("")}</div>`;
+      B.innerHTML = h;
+      B.querySelectorAll(".fishb").forEach((b) => {
+        const f = BY[b.dataset.f];
+        paintInto(b.querySelector("canvas"), f, !!S.sp[f.id]);
+        b.onclick = () => {
+          A.tap();
+          this.open = "one";
+          this.fid = f.id;
+          $("body").innerHTML = "";
+          $("body").scrollTop = 0;
+          this.one($("body"));
+        };
+      });
+      let ch = false;
+      L.forEach((f) => {
+        const e = S.sp[f.id];
+        if (e && !e.w) {
+          e.w = 1;
+          ch = true;
+        }
+      });
+      if (ch) save();
+    }
+    B.querySelectorAll("[data-t]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          this.tab = +b.dataset.t;
+          A.tap();
+          this.re();
+          const p = $("body").querySelector("[aria-pressed=true]");
+          if (p) p.scrollIntoView({ inline: "center", block: "nearest" });
+        }),
+    );
+  },
+  one(B) {
+    const f = BY[this.fid],
+      e = S.sp[f.id];
+    $("sh").textContent = e ? f.name : "Not yet seen";
+    const st = e ? (e.n >= 10 ? 3 : e.n >= 4 ? 2 : 1) : 0;
+    B.innerHTML = `<canvas style="width:100%;height:170px;display:block"></canvas><p class="letter" style="margin:8px 0 14px">${e ? f.note : f.r === 3 ? `Something large. It rises with ${WXN[WATERS[f.w].legend]}.` : "Only an outline so far."}</p>
+  <div class="row"><h3>Lives at</h3><p>${WATERS[f.w].name}, ${f.d0} to ${f.d1} m</p></div><div class="row"><h3>Kind</h3><p>${RAR[f.r]}</p></div>${e ? `<div class="row"><h3>On the line</h3><p style="grid-column:1/-1">${styleOf(f).t}</p></div><div class="row"><h3>Largest</h3><p>${e.best} cm</p></div><div class="row"><h3>Studies</h3><p>${st} of 3</p><p style="grid-column:1/-1">${e.n >= 10 ? `Caught ${e.n} times. You know this one well.` : `Caught ${e.n} ${e.n === 1 ? "time" : "times"}. Next study at ${e.n < 4 ? 4 : 10}, with a coin bonus.`}</p></div>` : ""}${e && e.m ? `<div class="row" style="display:block"><h3>Moonlit</h3><canvas id="lit" style="width:100%;height:120px;display:block;margin-top:6px;border-radius:9px 7px 10px 6px;background:#22305f"></canvas></div>` : ""}<button class="wide alt" style="margin-top:18px">Back to sketchbook</button>`;
+    paintInto(B.querySelector("canvas"), f, !!e);
+    if (e && e.m) paintInto($("lit"), litOf(f), true);
+    B.querySelector(".wide").onclick = () => {
+      this.open = "book";
+      A.tap();
+      this.re();
+    };
+  },
+  shop(B) {
+    $("sh").textContent = "Gear and boat";
+    let h = `<p class="lead">You have ${fmt(S.coins)} coins.</p>`;
+    for (const k in GEAR) {
+      const g = GEAR[k],
+        l = S.up[k],
+        mx = l >= g.cost.length,
+        c = g.cost[l];
+      h += `<div class="row"><div><h3>${g.name}</h3><p>${g.text(l)}${!mx && g.next ? `, ${g.next(l)}` : ""}</p><div class="pips">${g.cost.map((_, i) => `<i class="${i < l ? "f" : ""}"></i>`).join("")}</div></div><button class="buy" data-k="${k}" ${mx || S.coins < c ? "disabled" : ""} aria-label="${mx ? g.name + " is finished" : "Upgrade " + g.name + " for " + c + " coins"}">${mx ? "Finished" : fmt(c)}</button></div>`;
+    }
+    h +=
+      `<h2 class="sec">For the boat</h2>` +
+      DECOR.filter((d) => !d.gift || S.own.includes(d.id))
+        .map((d) => {
+          const own = S.own.includes(d.id),
+            on = S.wear[d.slot] === d.id;
+          return `<div class="row"><div><h3>${d.name}</h3><p>${d.text}</p></div><button class="buy ${own ? "alt" : ""}" data-d="${d.id}" ${!own && S.coins < d.cost ? "disabled" : ""}>${own ? (on ? "Put away" : "Use") : fmt(d.cost)}</button></div>`;
+        })
+        .join("");
+    B.innerHTML = h;
+    B.querySelectorAll("[data-k]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const k = b.dataset.k,
+            c = GEAR[k].cost[S.up[k]];
+          if (c == null || S.coins < c) return;
+          S.coins -= c;
+          S.up[k]++;
+          save();
+          A.coin();
+          buzz(15);
+          this.re();
+          stock(true);
+        }),
+    );
+    B.querySelectorAll("[data-d]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const d = DECOR.find((q) => q.id === b.dataset.d);
+          if (S.own.includes(d.id)) {
+            S.wear[d.slot] = S.wear[d.slot] === d.id ? null : d.id;
+            A.tap();
+          } else {
+            if (S.coins < d.cost) return;
+            S.coins -= d.cost;
+            S.own.push(d.id);
+            S.wear[d.slot] = d.id;
+            A.coin();
+          }
+          save();
+          this.re();
+        }),
+    );
+  },
+  map(B) {
+    $("sh").textContent = "Waters";
+    B.innerHTML =
+      `<p class="lead">Fill your sketchbook to hear about new places.</p>` +
+      WATERS.map((w, i) => {
+        const n = FISH.filter((f) => f.w === i && S.sp[f.id]).length,
+          op = i < S.open,
+          nx = i === S.open;
+        if (i > S.open)
+          return `<div class="row"><div><h3>${w.name}</h3><p>After ${WATERS[i - 1].name}</p></div></div>`;
+        const ok = seen() >= w.need;
+        return `<div class="row"><div><h3>${w.name}</h3><p>${w.text}</p>${op && w.play ? `<p style="color:var(--ink)">${w.play}</p>` : ""}<p>${op ? `${n} of 8 sketched, ${w.floor} m deep` : ok ? `${w.floor} m deep` : `Needs ${w.need} fish in your book. You have ${seen()}.`}</p></div>${op ? (i === S.loc ? `<button class="buy" disabled>You are here</button>` : `<button class="buy alt" data-g="${i}">Row there</button>`) : `<button class="buy" data-o="${i}" ${ok && S.coins >= w.cost ? "" : "disabled"}>${fmt(w.cost)}</button>`}</div>`;
+      }).join("");
+    const go = (i) => {
+      this.close();
+      G.fading = { to: i, p: 0 };
+    };
+    B.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => go(+b.dataset.g)));
+    B.querySelectorAll("[data-o]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const i = +b.dataset.o,
+            w = WATERS[i];
+          if (S.coins < w.cost || seen() < w.need || i !== S.open) return;
+          S.coins -= w.cost;
+          S.open++;
+          S.loc = i;
+          save();
+          S.loc = i;
+          A.win(2);
+          go(i);
+        }),
+    );
+  },
+  full(B) {
+    $("sh").textContent = "Your book is full";
+    B.innerHTML = `<p class="letter">All forty, drawn from life and let go again.\n\nYour pages hang in the long room by the window, where the lamps are kept low. People stand there longer than they mean to.\n\nThe water is still here whenever you like.</p><button class="wide" style="margin-top:20px">Back to the water</button>`;
+    B.querySelector("button").onclick = () => this.close();
+  },
+  letter(B, o) {
+    if (o) this.lt = o;
+    const { id, fresh } = this.lt,
+      L = ITEM(id),
+      mus = id[0] === "M" || id === "E0",
+      F = found(),
+      nx = F[F.indexOf(id) + 1],
+      g = L.gift && DECOR.find((d) => d.id === L.gift),
+      tf = L.tip && BY[L.tip];
+    $("sh").textContent = L.t;
+    B.innerHTML = `<div class="ltr${mus ? " mus" : ""}"><canvas></canvas><p></p></div>${g ? `<p class="tip"><b>Tucked inside: ${g.name}</b>It is with your boat things, under Gear.</p>` : ""}${tf ? `<p class="tip"><b>Worth remembering</b>${tf.name} rises with ${WXN[WATERS[tf.w].legend]}, at ${tf.d0} to ${tf.d1} m in ${WATERS[tf.w].name}.</p>` : ""}<div class="lfoot">${fresh ? `<button class="wide" data-x="keep">Keep the letter</button>` : `<button class="wide alt" data-x="back">All letters</button>${nx ? `<button class="wide" data-x="next">Next</button>` : ""}`}</div>`;
+    B.querySelector(".ltr p").textContent = L.x;
+    doodle(B.querySelector(".ltr canvas"), L.pic);
+    const read = () => {
+      if (!S.lr.includes(id)) {
+        S.lr.push(id);
+        save();
+      }
+    };
+    if (!fresh) read();
+    B.querySelectorAll("[data-x]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          read();
+          A.tap();
+          if (b.dataset.x === "keep") {
+            this.close();
+            if (id === "L14")
+              toast(
+                S.sp.twin
+                  ? "You have drawn it already. See Letters."
+                  : "Bea has one favour to ask. See Letters.",
+              );
+          } else if (b.dataset.x === "next") {
+            this.at = performance.now();
+            B.innerHTML = "";
+            B.scrollTop = 0;
+            this.letter(B, { id: nx });
+          } else {
+            this.open = "mail";
+            B.innerHTML = "";
+            B.scrollTop = 0;
+            this.mail(B);
+          }
+        }),
+    );
+  },
+  mail(B) {
+    $("sh").textContent = "Letters";
+    const F = found(),
+      N = S.letters,
+      row = (id) =>
+        `<button class="lrow" data-l="${id}">${ITEM(id).t}<span class="${S.lr.includes(id) ? "" : "n"}">${S.lr.includes(id) ? (id[0] === "M" ? "Museum" : "Read") : "New"}</span></button>`;
+    let h = `<p class="lead">${!N ? "Bottles drift past the boat now and then. Pick one up to see what is inside." : S.sent > 2 ? "All the letters, and how they ended." : N < 4 ? `Someone called Bea is writing to a person named A. You have ${N} of 15 letters.` : `Bea is looking for a second moon, and for her brother. You have ${N} of 15 letters.`}</p>`;
+    if (S.sent > 1)
+      h +=
+        `<h2 class="sec" style="margin-top:0">After</h2>` +
+        F.filter((i) => i[0] === "E")
+          .map(row)
+          .join("") +
+        (S.sent === 2 ? '<div class="lrow">One more is on its way</div>' : "");
+    else if (S.sent === 1)
+      h += `<p class="tip" style="margin:0 0 8px"><b>Your parcel is on its way</b>Keep an eye on the water for an answer.</p>`;
+    else if (N >= 15)
+      h += `<div class="tip" style="margin:0 0 8px"><b>For her brother</b>${canSend() ? "You have every letter, and you have drawn the second moon. He should see them." : !S.sp.twin ? "Sketch The Moon's Twin. It rises with falling stars, at 50 to 71 m in The Long Deep." : "Catch one more fish first. The museum has something to tell you."}${canSend() ? '<button class="wide" id="send" style="margin-top:12px">Send them to the museum</button>' : ""}</div>`;
+    WATERS.forEach((w, c) => {
+      if (c >= S.open) {
+        if (c === S.open)
+          h += `<h2 class="sec">${w.name}</h2><div class="lrow">Three more, once you row there</div>`;
+        return;
+      }
+      h += `<h2 class="sec">${w.name}</h2>`;
+      for (let i = c * 3; i < c * 3 + 3; i++) {
+        h += i < N ? row("L" + i) : `<div class="lrow">Still adrift</div>`;
+        NOTE_AT.forEach((n, k) => {
+          if (n === i + 1 && N >= n)
+            h +=
+              S.mus > k
+                ? row("M" + k)
+                : `<div class="lrow">The museum may write after your next catch</div>`;
+        });
+      }
+    });
+    h += `<div class="mcard"><p>The Night Museum buys sketches of fish. All kinds welcome.</p><p>${S.sent > 1 ? "A second moon. Received, with thanks." : "<s>A second moon, if there is such a thing</s>"}</p><p>A., Night Keeper</p></div>`;
+    B.innerHTML = h;
+    B.querySelectorAll("[data-l]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          A.tap();
+          this.open = "letter";
+          this.at = performance.now();
+          B.innerHTML = "";
+          B.scrollTop = 0;
+          this.letter(B, { id: b.dataset.l });
+        }),
+    );
+    const sd = B.querySelector("#send");
+    if (sd)
+      sd.onclick = () => {
+        if (!canSend()) return;
+        S.sent = 1;
+        G.bottle = null;
+        G.bottleT = 20;
+        save();
+        A.win(3);
+        this.re();
+      };
+  },
+  set(B) {
+    $("sh").textContent = "Settings";
+    const row = (k, n, p) =>
+      `<div class="row"><div><h3 id="l-${k}">${n}</h3><p>${p}</p></div><button class="sw" role="switch" aria-labelledby="l-${k}" aria-checked="${!!S[k]}" data-s="${k}"></button></div>`;
+    B.innerHTML =
+      row("sound", "Sound", "Water, fish and music") +
+      row("music", "Music", "A slow tune for each water") +
+      `<div class="row"><h3 id="l-vol">Music volume</h3><input type="range" id="vol" min="5" max="100" value="${Math.round(S.vol * 100)}" aria-labelledby="l-vol"></div>` +
+      row("gentle", "Easy hook", "Fish hook themselves, so there is nothing to time") +
+      row("calm", "Calm line", "The line never snaps and fish never get away") +
+      `<p class="lead" style="margin:16px 0">${cloudReady ? "Your progress is saved to your account." : "Your progress is saved on this device."}</p><p style="margin-bottom:16px"><claude-share></claude-share></p><div id="rs"><button class="wide alt">Start over</button></div>`;
+    B.querySelectorAll("[data-s]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const k = b.dataset.s;
+          S[k] = !S[k];
+          b.setAttribute("aria-checked", S[k]);
+          A.apply();
+          save();
+          A.tap();
+        }),
+    );
+    $("vol").oninput = (e) => {
+      S.vol = e.target.value / 100;
+      A.apply();
+    };
+    $("vol").onchange = () => save();
+    $("rs").firstChild.onclick = () => {
+      $("rs").innerHTML =
+        `<p style="margin-bottom:10px;font-weight:700">This clears your sketchbook, coins and gear. It cannot be undone.</p><button class="wide" id="rY" style="background:#a33d3a">Clear everything</button><button class="wide alt" id="rN" style="margin-top:10px">Keep my progress</button>`;
+      $("rN").onclick = () => this.re();
+      $("rY").onclick = () => {
+        const o = S;
+        resetSave();
+        S.epoch = o.epoch + 1;
+        S.rev = 1;
+        S.sound = o.sound;
+        S.music = o.music;
+        S.vol = o.vol;
+        S.gentle = o.gentle;
+        S.calm = o.calm;
+        save();
+        pushCloud(true);
+        this.close();
+        enterWater(0);
+        this.shown = -1;
+        this.tab = 0;
+      };
+    };
+  },
+};
+
+export { toast, UI };

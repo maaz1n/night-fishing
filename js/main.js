@@ -1,0 +1,219 @@
+import { KEY, S, adopt, G } from "./state.js";
+import {
+  cloud,
+  cloudReady,
+  save,
+  pushCloud,
+  ahead,
+  pullCloud,
+  applyPending,
+  bootCloud,
+} from "./save.js";
+import { $ } from "./util.js";
+import { A } from "./audio.js";
+import { cv, resize, enterWater, stock } from "./scene.js";
+import { press, raiseOn, raiseOff, release, bringUp, step, takeBottle, awayPay } from "./game.js";
+import { render } from "./render.js";
+import { UI } from "./ui.js";
+
+/* ---------- Input and loop ---------- */
+cv.addEventListener("pointerdown", (e) => {
+  if (e.button) return;
+  e.preventDefault();
+  const b = cv.getBoundingClientRect();
+  G.px = e.clientX - b.left;
+  G.py = e.clientY - b.top;
+  A.start();
+  press();
+});
+["pointerup", "pointercancel", "blur"].forEach((n) => addEventListener(n, () => release()));
+addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if (UI.open === "card") $("card").querySelector("button").click();
+    else UI.open ? UI.close() : bringUp();
+    return;
+  }
+  if (
+    (e.code === "Space" || e.key === "Enter") &&
+    !e.repeat &&
+    !UI.open &&
+    G.mode !== "title" &&
+    (e.target === document.body || (G.mode !== "idle" && !e.target.closest?.("#ctl")))
+  ) {
+    e.preventDefault();
+    G.px = null;
+    A.start();
+    press();
+  }
+  if (
+    !e.repeat &&
+    !UI.open &&
+    (e.key === "ArrowUp" || ((e.code === "Space" || e.key === "Enter") && e.target.id === "raise"))
+  )
+    raiseOn();
+  if (
+    (e.code === "Space" || e.key === "ArrowUp") &&
+    !UI.open &&
+    e.target.id !== "up" &&
+    G.mode !== "idle" &&
+    G.mode !== "title"
+  )
+    e.preventDefault();
+  if (e.key === "Tab" && UI.open) {
+    const s = $(UI.open === "card" ? "card" : "sheet"),
+      q = [...s.querySelectorAll("button:not(:disabled)")];
+    if (q.length) {
+      const i = q.indexOf(document.activeElement);
+      e.preventDefault();
+      q[(i + (e.shiftKey ? -1 : 1) + q.length) % q.length].focus();
+    }
+  }
+});
+addEventListener("keyup", (e) => {
+  if (e.code === "Space" || e.key === "Enter") release();
+  if (e.key === "ArrowUp") raiseOff();
+});
+$("raise").addEventListener("pointerdown", (e) => {
+  if (e.button) return;
+  e.preventDefault();
+  A.start();
+  raiseOn();
+});
+$("up").onclick = () => {
+  bringUp();
+  A.tap();
+};
+$("bX").onclick = () => UI.close();
+let veilDown = false,
+  downAt = 0;
+$("veil").addEventListener("pointerdown", () => (veilDown = true));
+addEventListener(
+  "pointerdown",
+  (e) => {
+    downAt = performance.now();
+    if (e.target !== $("veil")) veilDown = false;
+  },
+  true,
+);
+$("veil").onclick = () => {
+  if (veilDown && UI.open !== "card" && UI.open !== "letter") UI.close();
+  veilDown = false;
+};
+$("stage").addEventListener(
+  "click",
+  (e) => {
+    if (UI.open && e.detail && downAt <= UI.at) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  },
+  true,
+);
+$("bot").onclick = () => {
+  A.start();
+  if (!G.bottle || UI.open) return;
+  if (G.mode === "idle") takeBottle();
+  else if (G.mode === "wait") {
+    G.grab = true;
+    bringUp();
+  }
+};
+$("bSet").onclick = () => {
+  A.start();
+  if (G.mode === "idle") UI.show("set");
+  else if (G.mode === "wait") {
+    bringUp();
+  }
+};
+document.querySelectorAll("[data-open]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      A.start();
+      UI.show(b.dataset.open);
+    }),
+);
+$("bGo").onclick = () => {
+  if (G.mode !== "title") return;
+  A.start();
+  G.mode = "idle";
+  G.cool = 0.3;
+  $("title").classList.add("gone");
+  setTimeout(() => ($("title").hidden = true), 650);
+  $("top").style.opacity = 1;
+  $("bGo").blur();
+  awayPay();
+  UI.refresh();
+  applyPending();
+};
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    release();
+    if (G.mode !== "title") {
+      S.last = Date.now();
+      try {
+        localStorage.setItem(KEY, JSON.stringify(S));
+      } catch (e) {}
+    }
+    pushCloud(true);
+    A.ctx && A.ctx.suspend && A.ctx.suspend().catch(() => {});
+  } else {
+    A.ctx && A.ctx.resume().catch(() => {});
+    last = performance.now();
+    if (G.mode !== "title" && hiddenAt) awayPay();
+    pullCloud();
+  }
+});
+function fadeStep(dt) {
+  const f = G.fading;
+  if (!f) return;
+  f.p += dt * 1.6;
+  if (f.p >= 1 && !f.done) {
+    f.done = true;
+    enterWater(f.to);
+    save();
+  }
+  G.fade = f.p < 1 ? f.p : Math.max(0, 2 - f.p);
+  if (f.p >= 2) {
+    G.fading = null;
+    G.fade = 0;
+  }
+}
+let last = performance.now(),
+  auto = true;
+function loop(n) {
+  requestAnimationFrame(loop);
+  if (document.hidden || !auto) return;
+  const dt = Math.min(0.05, (n - last) / 1000);
+  last = n;
+  if (dt <= 0) return;
+  step(dt);
+  fadeStep(dt);
+  render();
+}
+let tries = 0;
+setInterval(() => {
+  if (cloud && !cloudReady && tries++ < 20) pullCloud();
+  pushCloud();
+}, 4000);
+new ResizeObserver(resize).observe($("stage"));
+function start(d) {
+  if (d && d.S && ahead(d.S, S)) adopt(d.S);
+  if (S.loc >= S.open) S.loc = 0;
+  resize();
+  stock(true);
+  UI.shown = -1;
+  UI.tab = S.loc;
+  UI.refresh();
+  if (d && d.playing) {
+    $("bGo").click();
+  }
+  requestAnimationFrame(loop);
+  bootCloud();
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ S, playing: G.mode !== "title" }));
+if (hot && hot.ready) hot.ready(start);
+else start(hot && hot.data);

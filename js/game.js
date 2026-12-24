@@ -1,0 +1,1024 @@
+import { PPM, WATERS, RV, styleOf, POT } from "./data.js";
+import { S, G } from "./state.js";
+import { save, applyPending } from "./save.js";
+import { R, clamp, lerp, pick, fmt, calm } from "./util.js";
+import { A, buzz } from "./audio.js";
+import { mouth } from "./fish.js";
+import { ITEM, NOTE_AT, nextLetter } from "./letters.js";
+import { W, H, SURF, reach, choose, addFish, popN, stock, comeMoonlit, setWx } from "./scene.js";
+import { toast, UI } from "./ui.js";
+
+/* ---------- Rules ---------- */
+const sense = () => 78 + S.up.lure * 17;
+function press() {
+  if (G.hold || UI.open || G.cool > 0 || G.fading) return;
+  G.hold = true;
+  G.holdT = 0;
+  if (G.mode === "idle") {
+    if (G.bottle && G.px != null && Math.hypot(G.px - G.bottle.x, G.py - (SURF - 6)) < 40) {
+      G.hold = false;
+      return takeBottle();
+    }
+    G.mode = "lower";
+    G.grab = false;
+    G.snapped = false;
+    G.hook = 0.4;
+    G.wait = 0;
+    A.plop();
+    splash(G.hk, 3);
+  } else if (G.mode === "bite") setHook();
+}
+const TOP = 1.5;
+/* Each water is fished in its own way: reeds to search, stillness, currents, darkness */
+const bump = (d, a, b) => {
+    const u = (d - a) / (b - a);
+    return u <= 0 || u >= 1 ? 0 : Math.min(1, Math.sin(u * Math.PI) * 1.6);
+  },
+  BANDS = [
+    [6, 14, 1],
+    [20, 29, -1],
+    [34, 43, 1],
+  ];
+const current = (d) =>
+  S.loc === 3 ? BANDS.reduce((v, b) => v + b[2] * bump(d, b[0], b[1]), 0) : 0;
+const stands = () => [W * 0.16, W * 0.88],
+  lampR = () => (95 + S.up.lamp * 26) * (1 + 1.5 * (G.flare || 0));
+const learnt = () => (S.play[S.loc] = (S.play[S.loc] || 0) + 1);
+const inReeds = (o) =>
+  S.loc === 1 &&
+  !o.lit &&
+  !o.legend &&
+  (o.st === "swim" || o.st === "flee") &&
+  stands().some((x) => Math.abs(o.x - x) < 44);
+function better(d, n) {
+  let b = null,
+    v = -1;
+  for (let i = 0; i < n; i++) {
+    const f = choose(d, true);
+    if (!f) continue;
+    const q = f.r + Math.random() * 0.6 + (S.sp[f.id] ? 0 : 0.5);
+    if (q > v) {
+      v = q;
+      b = f;
+    }
+  }
+  return b;
+}
+function waterStep(dt) {
+  G.drift =
+    (G.drift || 0) +
+    (current(G.hook) * Math.min(W * 0.27, 120) - (G.drift || 0)) * Math.min(1, dt * 1.5);
+  if (G.mode === "idle" || G.mode === "title") G.drift = 0;
+  G.hk = G.hx + G.drift;
+  if (G.flare > 0) G.flare = Math.max(0, G.flare - dt / 3.4);
+  if (S.loc === 2) {
+    if (G.mode !== "wait" || Math.abs(G.hook - (G.hookP || 0)) > 0.004) G.still = 0;
+    G.hookP = G.hook;
+  }
+  if (S.loc === 1) {
+    const u = G.rus;
+    if (u) {
+      u.l -= dt;
+      if (Math.random() < dt * 9)
+        G.parts.push({
+          x: stands()[u.k] + R(-20, 20),
+          y: u.d * PPM + R(-14, 14),
+          vx: R(-14, 14),
+          vy: R(-26, -8),
+          l: R(0.6, 1.1),
+          r: R(1, 2.4),
+          k: "b",
+        });
+      if (u.l <= 0) {
+        G.rus = null;
+        G.rusT = R(3, 6);
+      }
+    } else if (
+      (G.mode === "wait" || G.mode === "idle") &&
+      !UI.open &&
+      (G.rusT = (G.rusT == null ? 3 : G.rusT) - dt) <= 0
+    ) {
+      const d =
+        G.mode === "wait"
+          ? clamp(G.hook + R(-4.5, 4.5), 2.2, reach() - 0.4)
+          : R(2.4, Math.min(reach() - 0.4, 13));
+      G.rus = { k: (Math.random() * 2) | 0, d, l: 11 };
+      for (let i = 0; i < 4; i++)
+        A.note(R(700, 1100), { t: i * 0.07, d: 0.05, g: 0.03, type: "triangle" });
+    }
+  }
+}
+// lifting the hook and pausing means something different in each water. true: it has been answered
+function lifted() {
+  if (S.loc === 1 && G.rus && Math.abs(G.rus.d - G.hook) < 2.7 && !(G.cur && G.cur.at)) {
+    const u = G.rus,
+      d = u.d;
+    if (G.cur) {
+      G.cur.st = "swim";
+      G.cur = null;
+    }
+    G.rus = null;
+    G.rusT = R(4, 7);
+    const f = better(d, 2),
+      o = f && addFish(false, d, f);
+    if (o) {
+      o.x = stands()[u.k];
+      o.a = 0.6;
+      o.q = Math.max(o.q, Math.random());
+      o.dir = o.x < G.hk ? 1 : -1;
+      lureIn(o);
+      G.wait = 0;
+      learnt();
+      UI.say = "Out it comes!";
+      UI.sayT = 1.5;
+      G.ring = 1;
+      A.note(520, { to: 880, d: 0.16, g: 0.1, type: "triangle" });
+      for (let i = 0; i < 12; i++)
+        G.parts.push({
+          x: o.x + R(-16, 16),
+          y: d * PPM + R(-16, 16),
+          vx: R(-46, 46),
+          vy: R(-40, 20),
+          l: R(0.5, 1),
+          r: R(1.2, 3),
+          k: "b",
+        });
+    }
+    return true;
+  }
+  if (S.loc === 2) {
+    for (const o of G.fish)
+      if (
+        o.st === "swim" &&
+        !o.legend &&
+        !o.lit &&
+        Math.hypot(o.x - G.hk, (o.d - G.hook) * PPM) < 130
+      ) {
+        o.st = "flee";
+        o.shy = 8.5;
+        o.dir = o.x < G.hk ? -1 : 1;
+      }
+    return true;
+  }
+  if (S.loc === 4 && !(G.jigCd > 0)) {
+    G.flare = 1;
+    if (G.hook > 6) learnt();
+    // the light draws one curious fish in from the dark
+    const d = clamp(G.hook + R(-2.5, 2.5), 2, WATERS[4].floor - 1),
+      f = better(d, 2),
+      o = f && G.hook > 6 && addFish(false, d, f);
+    if (o) {
+      o.x = G.hk + o.dir * -R(130, 190);
+      o.a = 0;
+      o.q = Math.max(o.q, Math.random());
+      if (
+        !G.cur &&
+        !G.fish.some(
+          (z) => (z.lit || z.legend) && Math.hypot(z.x - G.hk, (z.d - G.hook) * PPM) < lampR(),
+        )
+      ) {
+        lureIn(o);
+        G.wait = 0;
+      }
+    }
+  }
+  return false;
+}
+function raiseOn() {
+  if (G.mode !== "wait" || UI.open) return;
+  G.up = true;
+  G.upT = 0;
+  G.lift = 0;
+  if (!S.raised) S.raised = 1;
+}
+function raiseOff() {
+  if (!G.up) return;
+  G.up = false;
+  if (G.mode === "wait" && G.lift > 0.35 && !lifted() && !(G.jigCd > 0)) {
+    G.jig = 2.8;
+    G.jigCd = 4.5;
+    G.ring = 1;
+    A.note(1500, { to: 1900, d: 0.12, g: 0.04 });
+  }
+}
+function release() {
+  raiseOff();
+  G.hold = false;
+  if (G.mode === "lower") {
+    G.mode = "wait";
+    G.hook = Math.max(G.hook, 1.6);
+    G.wait = 0;
+  }
+}
+function setHook() {
+  const o = G.cur;
+  o.st = "hooked";
+  G.mode = "reel";
+  G.ten = 0.32;
+  G.zone = G.zoneT = G.reelT = 0;
+  G.slip = 0;
+  G.tug = 0;
+  G.ph = null;
+  G.phT = 0;
+  G.q = 0;
+  G.pry = 0;
+  G.free = 0;
+  G.swell = 0;
+  G.spin = 0;
+  G.saw = {};
+  G.rd = G.rdT = 0;
+  G.tugT = R(1.1, 1.7);
+  G.sta = 1;
+  G.slack = G.strain = 0;
+  G.side = Math.random() < 0.5 ? -1 : 1;
+  G.snapped = false;
+  G.hookedAt = G.hook;
+  buzz(25);
+  A.note(440, { d: 0.2, g: 0.15, to: 700 });
+}
+const power = (o) => 0.5 + o.f.r * 0.2 + o.q * 0.25 + S.loc * 0.1,
+  grip = () => 1 + S.up.reel * 0.13;
+const snapAt = () =>
+    (0.8 + S.up.reel * 0.08 - (G.cur ? G.cur.f.r * 0.05 : 0)) * (S.caught < 3 ? 1.8 : 1),
+  slackAt = () => (S.caught < 3 ? 3.2 : 2);
+function bringUp() {
+  if (G.mode === "wait" || G.mode === "bite" || G.mode === "lower") {
+    if (G.cur) {
+      G.cur.st = "flee";
+      G.cur.shy = 6;
+      G.cur = null;
+    }
+    G.mode = "raise";
+    G.hold = false;
+  }
+}
+function step(dt) {
+  G.t += dt;
+  if (G.cool > 0) G.cool -= dt;
+  const w = WATERS[S.loc];
+  // weather
+  if (G.mode !== "title") {
+    G.wxT -= dt;
+    if (G.wxT <= 0 && G.mode !== "card" && !UI.open) {
+      if (G.wx !== "clear") setWx("clear");
+      else setWx(Math.random() < 0.4 ? w.legend : pick(["rain", "mist", "meteors", "glow"]));
+    }
+  }
+  G.wxA += ((G.wx === "clear" ? 0 : 1) - G.wxA) * Math.min(1, dt * 0.7);
+  if (G.wx !== "clear") G.wxK = G.wx;
+  if (A.ctx && A.rain)
+    A.rain.gain.setTargetAtTime(
+      G.wxK === "rain" ? G.wxA * 0.05 * (G.cam > 200 ? 0.3 : 1) : 0,
+      A.ctx.currentTime,
+      0.3,
+    );
+  if (
+    S.open > 2 &&
+    (G.mode === "idle" || G.mode === "wait") &&
+    !UI.open &&
+    !G.fading &&
+    (G.moonT -= dt) <= 0 &&
+    !G.fish.some((o) => o.lit || o.legend)
+  )
+    comeMoonlit();
+  // bottle
+  if (G.mode !== "title") {
+    if (!G.bottle) {
+      if (!S.letters && S.caught >= 2 && G.bottleT > 9) G.bottleT = 9;
+      G.bottleT -= dt;
+      if (G.bottleT <= 0) {
+        G.bottle = { x: W + 30, to: R(W * 0.74, W * 0.86) };
+        A.note(1320, { d: 0.5, g: 0.07 });
+        A.note(1760, { t: 0.12, d: 0.7, g: 0.06 });
+      }
+    } else G.bottle.x += (G.bottle.to - G.bottle.x) * Math.min(1, dt * 0.22);
+  }
+  waterStep(dt);
+  // line
+  if (G.hold) G.holdT += dt;
+  const m = G.mode,
+    nibbling = G.cur && G.nibLeft > 0 && G.cur.at;
+  if (m === "lower" || (m === "wait" && G.hold && G.holdT > 0.14 && !nibbling)) {
+    G.hook = Math.min(reach(), G.hook + dt * Math.min(15, 4.2 + G.holdT * 3.2));
+    if (m === "wait") G.wait = 0;
+    G.end = G.hook >= reach() - 0.01;
+  }
+  if (G.jig > 0) G.jig -= dt;
+  if (G.jigCd > 0) G.jigCd -= dt;
+  if (G.ring > 0) G.ring -= dt * 1.1;
+  if (m !== "wait") G.up = false;
+  else if (G.up) {
+    G.upT += dt;
+    const y0 = G.hook;
+    G.hook = Math.max(Math.min(TOP, y0), y0 - dt * Math.min(4.5, 1.5 + G.upT * 1.6));
+    const dy = y0 - G.hook;
+    G.lift += dy;
+    G.end = false;
+    if (dy > 0) {
+      G.tick -= dt;
+      if (G.tick <= 0) {
+        A.tick(0.1);
+        G.tick = 0.16;
+      }
+      const o = G.cur;
+      if (o && o.at) {
+        o.st = "flee";
+        o.shy = 9;
+        o.dir = o.x < G.hk ? -1 : 1;
+        G.cur = null;
+        G.wait = 0;
+        UI.say = "You moved, and it swam off.";
+        UI.sayT = 2.2;
+      } else if (o && Math.hypot(o.x - G.hk, (o.d - G.hook) * PPM) > 240) {
+        o.st = "swim";
+        G.cur = null;
+        G.wait = 0;
+      }
+    }
+  }
+  if (m === "raise") {
+    G.hook -= dt * (14 + G.hook * 1.1);
+    if (G.hook <= 0) {
+      G.hook = 0;
+      G.snapped = false;
+      G.mode = "idle";
+      G.end = false;
+      applyPending();
+      if (G.grab && !UI.open) takeBottle();
+    }
+  }
+  if (m === "wait") {
+    G.wait += dt;
+    hookLogic(dt);
+  }
+  if (m === "bite") {
+    G.biteT -= dt;
+    if (S.gentle && G.biteT < 1.7) {
+      setHook();
+    } else if (G.biteT <= 0) {
+      G.cur.st = "flee";
+      G.cur.shy = 9;
+      G.cur = null;
+      G.mode = "wait";
+      G.wait = 0;
+      UI.say = "It let go. Another will come.";
+      UI.sayT = 2.4;
+    }
+  }
+  if (m === "reel") reel(dt);
+  // fish
+  for (let i = G.fish.length - 1; i >= 0; i--) {
+    const o = G.fish[i];
+    o.p += dt;
+    o.a = Math.min(1, o.a + dt * 0.8);
+    if (o.shy > 0) o.shy -= dt;
+    if (o.lit && o.st === "swim" && (o.life -= dt) <= 0) o.leave = true;
+    if (o.st === "swim") {
+      if (S.loc === 3 && !o.lit && !o.legend) {
+        const q = current(o.d);
+        if (Math.abs(q) > 0.2) {
+          o.dir = Math.sign(q);
+          o.x += q * 36 * dt;
+        }
+      }
+      o.x += o.dir * o.v * dt;
+      o.d += (o.home + Math.sin(o.p * 0.5) * 0.35 - o.d) * Math.min(1, dt);
+      o.rot *= 1 - Math.min(1, dt * 3);
+      const e = o.f.px * 0.7 + 10;
+      if ((o.dir > 0 && o.x > W + e) || (o.dir < 0 && o.x < -e)) {
+        if (o.leave) {
+          G.fish.splice(i, 1);
+          continue;
+        }
+        if (o.legend || o.lit || Math.random() < 0.45) {
+          o.dir *= -1;
+          if (!o.legend && !o.lit) o.home = clamp(o.home + R(-1.5, 1.5), o.f.d0, o.f.d1);
+        } else {
+          G.fish.splice(i, 1);
+          continue;
+        }
+      }
+    } else if (o.st === "flee") {
+      o.x += o.dir * 95 * dt;
+      o.rot *= 1 - Math.min(1, dt * 4);
+      if (o.shy < 7.5) o.st = "swim";
+    } else if (o.st === "come") {
+      const [mx] = mouth(o.f),
+        tx = G.hk - o.dir * mx * o.f.px,
+        ty = G.hook - (mouth(o.f)[1] * o.f.px) / PPM + 0.2;
+      const dx = tx - o.x,
+        dy = (ty - o.d) * PPM,
+        D = Math.hypot(dx, dy);
+      if (!o.at) {
+        if (D < 7) {
+          o.at = true;
+        } else {
+          const sp = Math.min(D * 2.2 + 14, 82 + S.up.lure * 8);
+          if (Math.abs(dx) > 24) o.dir = G.hk > o.x ? 1 : -1;
+          o.x += (dx / D) * sp * dt;
+          o.d += ((dy / D) * sp * dt) / PPM;
+        }
+      } else {
+        o.x += (tx - Math.sin(o.p * 3) * 2 - o.x) * Math.min(1, dt * 6);
+        o.d += (ty - o.d) * Math.min(1, dt * 6);
+      }
+    } else if (o.st === "hooked") {
+      const [a, b] = mouth(o.f),
+        L = o.f.px,
+        vert = o.f.form === "jelly" || o.f.form === "pony";
+      const run = G.tug > 0,
+        k = G.ph,
+        want =
+          k === "twist"
+            ? Math.sin(G.t * 9.5) * 1.25
+            : k === "dig"
+              ? (vert ? 0 : o.dir * 0.5) + Math.sin(G.t * 21) * 0.05
+              : k === "puff"
+                ? Math.sin(G.t * 2.4) * 0.15
+                : k === "rush" && !vert
+                  ? -1.25 * o.dir + Math.sin(G.t * 15) * 0.14
+                  : vert
+                    ? run
+                      ? Math.sin(G.t * 14) * 0.3
+                      : Math.sin(G.t * 3) * 0.1
+                    : run
+                      ? o.dir * 0.75 + Math.sin(G.t * 17) * 0.2
+                      : -0.9 * o.dir + Math.sin(G.t * 4) * (0.06 + 0.16 * G.sta);
+      o.rot += (want - o.rot) * Math.min(1, dt * (k === "twist" ? 12 : 6));
+      const ca = Math.cos(o.rot),
+        sa = Math.sin(o.rot),
+        mx = a * L * o.dir,
+        my = b * L;
+      o.x = G.hk + (G.jx || 0) - (mx * ca - my * sa);
+      o.d = G.hook - (mx * sa + my * ca) / PPM;
+    }
+  }
+  stock(false);
+  if (G.fish.length > popN() + 3 && Math.random() < dt) {
+    const i = G.fish.findIndex(
+      (o) => o.st === "swim" && !o.legend && !o.lit && (o.x < -20 || o.x > W + 20),
+    );
+    if (i >= 0) G.fish.splice(i, 1);
+  }
+  // camera
+  const want =
+    m === "idle" || m === "title" || m === "card"
+      ? 0
+      : clamp(
+          G.hook * PPM + SURF - H * (m === "reel" ? 0.5 : 0.46),
+          0,
+          w.floor * PPM + SURF - H * 0.86,
+        );
+  G.cam += (Math.max(0, want) - G.cam) * Math.min(1, dt * (calm ? 9 : 4.2));
+  // particles
+  for (let i = G.parts.length - 1; i >= 0; i--) {
+    const p = G.parts[i];
+    p.l -= dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += (p.g || 0) * dt;
+    if (p.l <= 0) G.parts.splice(i, 1);
+  }
+  if (G.wxK === "meteors" && G.wx === "meteors" && Math.random() < dt * 0.9)
+    G.meteor.push({ x: R(W * 0.1, W * 1.1), y: R(0, SURF * 0.35), l: 1 });
+  for (let i = G.meteor.length - 1; i >= 0; i--) {
+    const q = G.meteor[i];
+    q.l -= dt * 1.1;
+    q.x -= 170 * dt;
+    q.y += 84 * dt;
+    if (q.l <= 0) G.meteor.splice(i, 1);
+  }
+  A.music();
+  UI.tick(dt);
+}
+function hookLogic(dt) {
+  if (!G.cur && S.loc === 2) {
+    if (G.up || G.wait < 0.4) return;
+    G.still += (dt * (G.wx === "rain" ? 1.3 : 1) * (1 + S.up.lure * 0.07)) / 3.5;
+    if (G.still < 1) return;
+    let b = null,
+      v = -1e9;
+    for (const o of G.fish) {
+      if (o.st !== "swim" || o.shy > 0 || o.leave || o.x < -10 || o.x > W + 10) continue;
+      const D = Math.hypot(o.x - G.hk, (o.d - G.hook) * PPM);
+      if (D > sense() * 2.6) continue;
+      const q =
+        (o.legend ? 20 : 0) +
+        (o.lit ? 12 : 0) +
+        o.f.r * 0.75 +
+        o.q * 1.7 +
+        (S.sp[o.f.id] ? 0 : 1.2) +
+        Math.random() * 1.7 -
+        D / 130;
+      if (q > v) {
+        v = q;
+        b = o;
+      }
+    }
+    if (!b) {
+      const d = clamp(G.hook + R(-0.6, 0.6), 1.2, WATERS[2].floor - 1);
+      b = addFish(false, d, choose(d, true));
+    }
+    if (b) {
+      lureIn(b);
+      G.wait = 0;
+      G.still = 0;
+      learnt();
+    }
+    return;
+  }
+  if (!G.cur) {
+    if (G.up) return;
+    const cu = Math.abs(current(G.hook)),
+      jig = G.jig > 0,
+      s = sense() * (G.wx === "rain" ? 1.25 : 1) * (jig ? 1.3 : 1);
+    let best = null,
+      bd = 1e9;
+    for (const o of G.fish) {
+      if (o.st !== "swim" || o.shy > 0 || o.leave) continue;
+      const D =
+        Math.hypot(o.x - G.hk, (o.d - G.hook) * PPM) *
+        (o.lit || o.legend ? 0.6 : 1) *
+        (G.flare > 0 ? 1 - o.f.r * 0.25 : 1);
+      if (D < s && D < bd && o.x > -10 && o.x < W + 10) {
+        bd = D;
+        best = o;
+      }
+    }
+    const rate =
+      (0.5 + S.up.lure * 0.14) *
+      (G.wx === "rain" ? 1.6 : 1) *
+      (jig ? 2.2 : 1) *
+      (1 + cu * 1.2) *
+      (S.loc === 1 ? (G.rus ? 0.18 : 0.55) : 1);
+    if (best && G.wait > 0.5 && Math.random() < dt * rate * (best.legend || best.lit ? 3 : 1)) {
+      if (jig && (S.jigs || 0) < 3) {
+        S.jigs = (S.jigs || 0) + 1;
+        UI.say = "That caught its eye";
+        UI.sayT = 1.6;
+      }
+      lureIn(best);
+      return;
+    }
+    if (G.wait > (S.loc === 1 ? (G.rus ? 11 : 7) : 5.5) - S.up.lure * 0.5 - cu * 1.8) {
+      let o = null,
+        bd = 1e9;
+      for (const q of G.fish) {
+        if (q.st !== "swim" || q.shy > 0 || q.leave) continue;
+        const dd = Math.abs(q.d - G.hook);
+        if (dd < 5 && q.x > -60 && q.x < W + 60 && dd < bd) {
+          bd = dd;
+          o = q;
+        }
+      }
+      if (!o) {
+        o = addFish(false, clamp(G.hook + R(-0.6, 0.6), 1.2, WATERS[S.loc].floor - 1), null, true);
+      }
+      if (o) lureIn(o);
+    }
+    return;
+  }
+  const o = G.cur;
+  if (!o.at) {
+    if (G.wait > 16) {
+      o.st = "swim";
+      G.cur = null;
+      G.wait = 2;
+    }
+    return;
+  }
+  G.nibT -= dt;
+  if (G.nibT <= 0) {
+    if (G.nibLeft > 0) {
+      G.nibLeft--;
+      G.nib = 1;
+      A.nib();
+      buzz(8);
+      G.nibT = R(0.45, 0.95);
+    } else {
+      G.mode = "bite";
+      G.biteT = 2.3;
+      G.nib = 0;
+      A.bite();
+      buzz([30, 40, 30]);
+    }
+  }
+}
+function lureIn(o) {
+  if (Math.abs(current(G.hook)) > 0.35) {
+    o.q = Math.max(o.q, Math.random());
+    learnt();
+  }
+  o.st = "come";
+  o.at = false;
+  G.cur = o;
+  G.nibLeft = 1 + ((Math.random() * 2.4) | 0);
+  G.nibT = 0.35;
+}
+const nextMove = () => {
+  const F = styleOf(G.cur.f);
+  return F.seq[G.q % F.seq.length];
+};
+function startMove(o, P) {
+  const F = styleOf(o.f),
+    n = F.seq.length,
+    i = G.q % n,
+    k = F.seq[i];
+  G.ph = k;
+  G.q++;
+  G.side = -G.side;
+  G.pry = 0;
+  G.phT =
+    k === "dig"
+      ? 8
+      : F.len * (k === "beat" ? 1 : R(0.85, 1.25) * (0.6 + 0.5 * G.sta)) * (1 + (F.grow || 0) * i) +
+        (k === "run" ? o.f.r * 0.08 : 0);
+  G.tugT = i < n - 1 ? F.in : R(...F.gap) + (F.seq[0] === "beat" ? 0 : (1 - G.sta) * 1.7);
+  if (!G.saw[k]) {
+    G.saw[k] = 1;
+    S.moves[k] = (S.moves[k] || 0) + 1;
+  }
+  buzz(k === "beat" ? 8 : 18);
+  ({
+    run: () => A.note(190, { to: 120, d: 0.25, g: 0.1, type: "triangle" }),
+    rush: () => A.note(260, { to: 560, d: 0.32, g: 0.09, type: "triangle" }),
+    dig: () => A.note(110, { to: 82, d: 0.3, g: 0.16, type: "triangle" }),
+    puff: () => A.note(150, { to: 330, d: 0.45, g: 0.1 }),
+    beat: () => A.note(165, { d: 0.35, g: 0.08 }),
+    twist: () => {
+      A.note(300, { d: 0.09, g: 0.07, type: "triangle" });
+      A.note(360, { t: 0.1, d: 0.09, g: 0.07, type: "triangle" });
+    },
+  })[k]();
+}
+function reel(dt) {
+  // The fish has stamina. While it lasts it keeps making its moves, and each move wants a different answer from the line.
+  const o = G.cur,
+    F = styleOf(o.f),
+    P = power(o),
+    g = grip(),
+    sp =
+      Math.min(
+        1.75 * (1 + S.up.reel * 0.26) * (1 + Math.min(1, G.hookedAt / 60) * 1.3),
+        Math.max(1.2, G.hookedAt / 4.4),
+      ) * (F.pace || 1);
+  G.reelT += dt;
+  if (G.slip > 0) G.slip -= dt;
+  if (G.free > 0) G.free -= dt;
+  if (G.ph) {
+    G.phT -= dt;
+    if (G.phT <= 0) G.ph = null;
+  } else {
+    G.tugT -= dt;
+    if (G.tugT <= 0 && G.sta > 0.06) startMove(o, P);
+  }
+  const k = G.ph;
+  G.tug = k === "run" ? G.phT : 0;
+  const inz = G.ten > 0.45 && G.ten < 0.82,
+    up = Math.max(0.44, ((0.74 * P) / g) * (0.65 + 0.35 * G.sta)),
+    hard = o.f.r * 0.35,
+    tired = 1 + 0.5 * (1 - G.sta),
+    hold = G.hold && G.slip <= 0,
+    ease = (to, v) => {
+      G.ten += (to - G.ten) * Math.min(1, dt * v);
+    };
+  if (hold) {
+    let rise = 1,
+      pace = inz ? 1.5 : 0.6;
+    if (k === "run") {
+      rise = 3.3 + hard;
+      pace = 0.12;
+    } else if (k === "rush") {
+      rise = 0;
+      pace = 1.25;
+      ease(0.66, 3.4);
+    } else if (k === "dig") {
+      rise = 0.85;
+      pace = 0;
+    } else if (k === "puff") {
+      rise = 2.9 + hard;
+      pace = 0.08;
+    } else if (k === "beat") {
+      rise = 2.7 + hard;
+      pace = 0.2;
+    } else if (k === "twist") {
+      rise = 1.9;
+      pace *= 0.75;
+    } else if (G.free > 0) {
+      rise = 0.55;
+      pace *= 1.6;
+    }
+    G.ten += dt * up * rise;
+    G.hook -= dt * sp * pace * tired;
+    G.tick -= dt;
+    if (G.tick <= 0) {
+      A.tick(G.ten);
+      G.tick = pace < 0.3 ? 0.16 : 0.09;
+    }
+  } else if (k === "run") {
+    ease(0.62, 3.4);
+    G.hook += dt * (1.4 + P * 1.3) * (0.4 + 0.6 * G.sta);
+  } else if (k === "rush") {
+    G.ten -= dt * 1.5;
+    G.slack += dt * (G.ten < 0.1 ? 0.5 : 0);
+  } else if (k === "dig") G.ten -= dt * 0.55;
+  else if (k === "puff") ease(0.52, 2.2);
+  else if (k === "beat") {
+    ease(0.55, 3);
+    G.hook += dt * (0.5 + P * 0.5);
+  } else if (k === "twist") {
+    G.ten -= dt * 1.05;
+    G.hook += dt * 0.3;
+  } else {
+    G.ten -= dt * 0.72;
+    G.hook += dt * 0.2;
+  }
+  if (k === "rush") G.hook -= dt * 0.5;
+  if (k === "twist") G.ten += Math.sin(G.t * 13) * dt * 0.9;
+  // steady tension works a digging fish loose, and it comes up easily for a moment
+  if (k === "dig") {
+    if (inz) G.pry += dt / (0.75 + P * 0.4);
+    if (G.pry >= 1) {
+      G.ph = null;
+      G.free = 1.2;
+      G.sta = Math.max(0, G.sta - 0.1);
+      buzz([15, 25, 15]);
+      A.note(330, { to: 520, d: 0.2, g: 0.12, type: "triangle" });
+      for (let i = 0; i < 14; i++)
+        G.parts.push({
+          x: G.hk + R(-24, 24),
+          y: G.hook * PPM + R(10, 34),
+          vx: R(-26, 26),
+          vy: R(-30, -4),
+          l: R(0.7, 1.3),
+          r: R(1.2, 3.2),
+          k: "b",
+        });
+    }
+  }
+  G.ten = clamp(G.ten, 0, 1);
+  G.hook = Math.min(G.hook, WATERS[S.loc].floor - 0.8, G.hookedAt + 7);
+  const well =
+    k === "rush"
+      ? hold
+      : k === "dig"
+        ? inz
+        : k === "twist"
+          ? G.ten > 0.3 && G.ten < 0.82
+          : k
+            ? !hold
+            : inz;
+  if (k && hold && (k === "run" || k === "puff" || k === "beat"))
+    G.phT = Math.min(G.phT + dt * 1.35, 2.6);
+  if (k) {
+    G.rdT += dt;
+    if (well) G.rd += dt;
+  }
+  G.sta = Math.max(
+    0,
+    G.sta -
+      (dt * (k ? (well ? 1.7 : 0.12) : well ? 1 : 0.35) * g * (F.tire || 1)) /
+        (4.2 + o.f.r * 3.4 + o.q * 2.6 + S.loc * 0.8),
+  );
+  G.swell += ((k === "puff" ? 1 : 0) - G.swell) * Math.min(1, dt * 6);
+  G.spin += ((k === "twist" ? 1 : 0) - G.spin) * Math.min(1, dt * 7);
+  // it swims about on the end of the line
+  const jx =
+    k === "run"
+      ? G.side * (34 + P * 16) * F.sway + Math.sin(G.t * 11) * 6
+      : k === "dig"
+        ? Math.sin(G.t * 19) * 2.5
+        : k === "twist"
+          ? Math.sin(G.t * 7.5) * 26
+          : k === "puff"
+            ? Math.sin(G.t * 2.4) * 7
+            : k === "rush"
+              ? G.side * 20
+              : Math.sin(G.t * 1.7) * (8 + 16 * G.sta) * F.sway;
+  G.jx =
+    (G.jx || 0) +
+    (jx - (G.jx || 0)) *
+      Math.min(
+        1,
+        dt * (k === "twist" || k === "dig" ? 7 : k === "run" ? 3.6 * Math.max(1, F.sway) : 2.4),
+      );
+  if (G.reelT > 0.7) {
+    G.zoneT += dt;
+    if (inz) G.zone += dt;
+  }
+  // too tight, too loose
+  const was = G.strain;
+  G.strain =
+    G.ten > 0.88 ? G.strain + dt * (G.ten >= 1 ? 1.35 : 0.75) : Math.max(0, G.strain - dt * 0.34);
+  if (!was && G.strain) {
+    buzz([20, 30, 20]);
+    A.note(1250, { to: 900, d: 0.18, g: 0.07, type: "triangle" });
+  }
+  G.slack = G.ten < 0.1 ? G.slack + dt : Math.max(0, G.slack - dt * 0.7);
+  if (S.calm) {
+    G.slack = Math.min(G.slack, 0.9);
+    if (G.ten >= 1) {
+      G.strain = 0;
+      G.slip = 0.55;
+      G.ten = 0.4;
+      G.hook = Math.min(G.hookedAt + 1, G.hook + 1.4);
+      A.slip();
+      buzz(40);
+      UI.say = "The line slipped. Ease off sooner.";
+      UI.sayT = 1.8;
+      G.zoneT += 0.6;
+    }
+  } else if (G.strain >= snapAt()) return lose(true);
+  else if (G.slack >= slackAt()) return lose(false);
+  if (Math.random() < dt * (k === "run" || k === "rush" ? 22 : k === "twist" ? 16 : 6))
+    G.parts.push({
+      x: G.hk + G.jx + R(-10, 10),
+      y: G.hook * PPM + R(-4, 16),
+      vx: R(-10, 10),
+      vy: R(-40, -16),
+      l: 1.2,
+      r: R(1, 2.8),
+      k: "b",
+    });
+  if (G.hook <= 0.5) land();
+}
+function lose(snap) {
+  const o = G.cur,
+    k = G.ph;
+  G.ph = null;
+  G.free = G.swell = G.spin = 0;
+  o.st = "flee";
+  o.shy = 9.5;
+  o.dir = G.side || 1;
+  G.cur = null;
+  G.hold = false;
+  G.tug = 0;
+  G.wait = 0;
+  G.cool = 0.35;
+  G.jx = 0;
+  if (snap) {
+    G.mode = "raise";
+    G.snapped = true;
+    A.note(900, { to: 140, d: 0.22, g: 0.22, type: "triangle" });
+    buzz([70]);
+    UI.say =
+      "The line snapped. " +
+      ({
+        dig: "Pull gently while it holds on.",
+        puff: "Wait while it is puffed up.",
+        beat: "Let go each time it pulls.",
+        twist: "Use shorter taps.",
+        run: "Let go when it runs.",
+      }[k] || "Ease off before the red.");
+  } else {
+    G.mode = "wait";
+    A.slip();
+    buzz(30);
+    UI.say =
+      k === "rush"
+        ? "It outran your line. Reel when it swims at you."
+        : "It shook the hook loose. Keep the line tight.";
+  }
+  UI.sayT = 3;
+  S.away = (S.away || 0) + 1;
+}
+function splash(x, n) {
+  for (let i = 0; i < n * 4; i++)
+    G.parts.push({
+      x: x + R(-5, 5),
+      y: -2,
+      vx: R(-38, 38),
+      vy: R(-80, -26),
+      g: 210,
+      l: 0.6,
+      r: R(1, 2.4),
+      k: "s",
+    });
+}
+function land() {
+  const o = G.cur,
+    f = o.f;
+  G.fish.splice(G.fish.indexOf(o), 1);
+  G.cur = null;
+  G.jx = 0;
+  G.ph = null;
+  G.hook = 0;
+  G.mode = "card";
+  G.hold = false;
+  G.cool = 0.45;
+  splash(G.hk, 5);
+  const cm = Math.round(lerp(f.c0, f.c1, o.q)),
+    steady = G.zoneT > 0 ? G.zone / G.zoneT : 0,
+    good = steady >= 0.55;
+  let pay =
+    1.12 * RV[f.r] * WATERS[f.w].mult * (0.85 + o.q * 0.6) * (1 + (good ? 0.3 : steady * 0.3));
+  const wise = G.rdT > 0.8 && G.rd / G.rdT >= 0.8;
+  if (wise) pay *= 1.2;
+  if (G.wx === "mist") pay *= 1.2;
+  if (f.lit) pay *= 2;
+  pay = Math.max(1, Math.round(pay));
+  const e = S.sp[f.id],
+    isNew = !e,
+    rec = e && cm > e.best;
+  if (isNew) S.sp[f.id] = { n: 1, best: cm, w: 0 };
+  else {
+    e.n++;
+    if (rec) e.best = cm;
+  }
+  const litNew = f.lit && !S.sp[f.id].m;
+  if (f.lit) {
+    S.sp[f.id].m = (S.sp[f.id].m || 0) + 1;
+    S.moonlit = (S.moonlit || 0) + 1;
+  }
+  const n = S.sp[f.id].n;
+  let bonus = 0,
+    bt = "";
+  const base = RV[f.r] * WATERS[f.w].mult;
+  if (isNew) {
+    bonus = Math.round(base * 1.5);
+    bt = "First sketch";
+  } else if (n === 4) {
+    bonus = Math.round(base * 2.5);
+    bt = "Second study finished";
+  } else if (n === 10) {
+    bonus = Math.round(base * 5);
+    bt = "Third study finished";
+  }
+  S.coins += pay + bonus;
+  S.earned += pay + bonus;
+  S.caught++;
+  if (S.mus < 2 && S.lr.includes("L" + (NOTE_AT[S.mus] - 1))) {
+    G.note = "M" + S.mus;
+    S.mus++;
+  }
+  save();
+  A.win(f.r);
+  buzz(f.r > 1 ? [40, 60, 40, 60, 80] : 35);
+  UI.card({ f, cm, wise, pay, bonus, bt, isNew, rec, good, litNew });
+}
+const val = (w, k) => Math.round((RV[0] * WATERS[w].mult * k) / 5) * 5;
+function takeBottle() {
+  if (!G.bottle) return;
+  G.bottle = null;
+  G.grab = false;
+  A.coin();
+  splash(W * 0.8, 2);
+  const id = nextLetter();
+  if (id) {
+    if (id[0] === "L") {
+      S.letters++;
+      const L = ITEM(id);
+      if (L.gift) {
+        if (!S.own.includes(L.gift)) S.own.push(L.gift);
+      } else {
+        const p = val(S.open - 1, 3);
+        S.coins += p;
+        S.earned += p;
+      }
+    } else S.sent++;
+    G.bottleT = S.sent === 2 ? 45 : nextLetter() ? R(95, 150) : R(200, 300);
+    save();
+    UI.show("letter", { id, fresh: true });
+    UI.refresh();
+  } else {
+    G.bottleT = R(200, 300);
+    const p = val(S.open - 1, 5);
+    S.coins += p;
+    S.earned += p;
+    save();
+    toast(`A bottle with coins inside. <b>+${fmt(p)}</b>`);
+    UI.refresh();
+  }
+}
+function awayPay() {
+  const h = Math.min(8, (Date.now() - S.last) / 36e5),
+    p = Math.floor(h * POT[S.up.pot]);
+  if (S.up.pot && h > 0.08 && p > 0) {
+    S.coins += p;
+    S.earned += p;
+    save();
+    toast(`Your crab pot filled up while you were away. <b>+${fmt(p)}</b>`);
+    UI.refresh();
+  }
+}
+
+export {
+  press,
+  TOP,
+  bump,
+  BANDS,
+  current,
+  stands,
+  lampR,
+  inReeds,
+  raiseOn,
+  raiseOff,
+  release,
+  snapAt,
+  slackAt,
+  bringUp,
+  step,
+  nextMove,
+  takeBottle,
+  awayPay,
+};

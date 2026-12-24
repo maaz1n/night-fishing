@@ -1,0 +1,90 @@
+/* ---------- State ---------- */
+// S: the saved game. G: everything about the current moment on the water.
+const KEY = "night-fishing-save";
+const fresh = () => ({
+  v: 1,
+  epoch: 0,
+  rev: 0,
+  coins: 0,
+  earned: 0,
+  caught: 0,
+  sp: {},
+  up: { line: 0, reel: 0, lure: 0, lamp: 0, pot: 0 },
+  loc: 0,
+  open: 1,
+  own: [],
+  wear: {},
+  letters: 0,
+  moves: {},
+  play: {},
+  lr: [],
+  mus: 0,
+  sent: 0,
+  sound: true,
+  music: true,
+  vol: 0.7,
+  gentle: false,
+  calm: false,
+  last: Date.now(),
+  full: false,
+});
+let S = fresh();
+// other modules cannot reassign S, so clearing the save goes through here
+function resetSave() {
+  S = fresh();
+}
+
+function adopt(o) {
+  if (!o || typeof o !== "object" || o.v !== 1) return false;
+  const f = fresh();
+  S = Object.assign(f, JSON.parse(JSON.stringify(o)));
+  S.up = Object.assign(fresh().up, S.up);
+  delete S.reqs;
+  delete S.reqDone;
+  return true;
+}
+try {
+  const r = localStorage.getItem(KEY);
+  if (r) adopt(JSON.parse(r));
+} catch (e) {}
+
+const G = {
+  mode: "title",
+  t: 0,
+  cam: 0,
+  hook: 0,
+  hx: 200,
+  hv: 0,
+  hold: false,
+  holdT: 0,
+  fish: [],
+  cur: null,
+  wait: 0,
+  biteT: 0,
+  nib: 0,
+  nibT: 0,
+  nibLeft: 0,
+  ten: 0,
+  zone: 0,
+  zoneT: 0,
+  reelT: 0,
+  slip: 0,
+  tugT: 2,
+  tug: 0,
+  tick: 0,
+  hookedAt: 0,
+  parts: [],
+  wx: "clear",
+  wxT: 80,
+  wxA: 0,
+  bottle: null,
+  bottleT: 40,
+  legendDone: false,
+  moonT: 50,
+  meteor: [],
+  fade: 0,
+  cool: 0,
+  plan: null,
+};
+
+export { KEY, S, adopt, G, resetSave };
