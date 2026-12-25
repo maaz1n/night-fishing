@@ -1,5 +1,5 @@
 import { settle } from "./aquarium.js";
-import { PPM, WATERS, CH2, FISH, RV, styleOf, POT, LEVELS } from "./data.js";
+import { PPM, WATERS, CH2, FISH, RV, styleOf, POT, LEVELS, grip, sense, lightRadius } from "./data.js";
 import { S, G } from "./state.js";
 import { save, applyPending } from "./save.js";
 import { R, clamp, lerp, pick, fmt, calm } from "./util.js";
@@ -31,7 +31,6 @@ import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, cross
 
 /* ---------- Rules ---------- */
 const level = () => LEVELS[S.level];
-const sense = () => 78 + S.up.lure * 17;
 function press() {
   if (G.hold || UI.open || G.cool > 0 || G.fading || G.mode === "watch") return;
   G.hold = true;
@@ -73,7 +72,7 @@ function stands() {
   return l;
 }
 const rustling = () => G.rus && stands().find((s) => s.k === G.rus.k),
-  lampR = () => (95 + S.up.lamp * 26) * (1 + 1.5 * (G.flare || 0));
+  lampR = () => lightRadius(S.up.lamp) * (1 + 1.5 * (G.flare || 0));
 const learnt = () => (S.play[S.loc] = (S.play[S.loc] || 0) + 1);
 const inReeds = (o) =>
   S.loc === 1 &&
@@ -352,8 +351,7 @@ function setHook() {
 }
 // how hard fish pull in this water
 const tough = () => WATERS[S.loc].tough ?? S.loc;
-const power = (o) => 0.5 + o.f.r * 0.2 + o.q * 0.25 + tough() * 0.1,
-  grip = () => 1 + S.up.reel * 0.13;
+const power = (o) => 0.5 + o.f.r * 0.2 + o.q * 0.25 + tough() * 0.1;
 const snapAt = () =>
     (0.8 + S.up.reel * 0.08 - (G.cur ? G.cur.f.r * 0.05 : 0)) *
     (S.caught < 3 ? 1.8 : 1) *
@@ -666,7 +664,7 @@ function hookLogic(dt) {
     for (const o of G.fish) {
       if (o.st !== "swim" || o.shy > 0 || o.leave || o.x < -10 || o.x > W + 10) continue;
       const D = Math.hypot(o.x - G.hk, (o.d - G.hook) * PPM);
-      if (D > sense() * 2.6) continue;
+      if (D > sense(S.up.lure) * 2.6) continue;
       const q =
         (o.legend ? 20 : 0) +
         (o.lit ? 12 : 0) +
@@ -696,7 +694,7 @@ function hookLogic(dt) {
     if (G.up) return;
     const cu = Math.abs(current(G.hook)),
       jig = G.jig > 0,
-      s = sense() * (G.wx === "rain" ? 1.25 : 1) * (jig ? 1.3 : 1);
+      s = sense(S.up.lure) * (G.wx === "rain" ? 1.25 : 1) * (jig ? 1.3 : 1);
     let best = null,
       bd = 1e9;
     for (const o of G.fish) {
@@ -852,7 +850,7 @@ function reel(dt) {
   const o = G.cur,
     F = styleOf(o.f),
     P = power(o),
-    g = grip(),
+    g = grip(S.up.reel),
     sp =
       Math.min(
         1.75 * (1 + S.up.reel * 0.26) * (1 + Math.min(1, G.hookedAt / 60) * 1.3),

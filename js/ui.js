@@ -1,3 +1,4 @@
+import { shop, canUpgrade } from "./gear.js";
 import { museum, catchNote, catchActions, chooseTank } from "./museum.js";
 import { HOLD, keep, specimen, unlocked, tankName, newStars, claimable, wanted } from "./aquarium.js";
 import { askShort, askWhere } from "./visitors.js";
@@ -10,30 +11,25 @@ import {
   BY,
   litOf,
   styleOf,
-  GEAR,
   LEVELS,
   LINE,
   DECOR,
-  TOOLS,
   WXN,
 } from "./data.js";
 import { RELICS } from "./relics.js";
 import { S, G, resetSave } from "./state.js";
 import { cloudReady, saveFailed, save, restore, pushCloud, applyPending } from "./save.js";
 import { saveCopy, unpack } from "./backup.js";
-import { $, fmt, seen, seenIn, complete, reunited, onRoute, tapGuard } from "./util.js";
+import { $, fmt, seen, seenIn, complete, reunited, tapGuard } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { paintInto, swimInto } from "./fish.js";
 import { ITEM, NOTE_AT, FERRY, ferryN, found, unread, canSend, doodle } from "./letters.js";
-import { enterWater, stock, floorAt } from "./scene.js";
+import { enterWater, floorAt } from "./scene.js";
 import { TOP, current } from "./game.js";
 import { SIGHT, fare, charted, canPass, wayTip, canCross } from "./voyage.js";
 import { chart, paintRelic } from "./voyage-art.js";
 
 /* ---------- Interface ---------- */
-// what the next upgrade costs. The last two of each are only sold once Moonflower Bay is open
-const steps = (k) => GEAR[k].cost.concat(onRoute() ? GEAR[k].more : []),
-  price = (k) => steps(k)[S.up[k]];
 function toast(html, ms = 3600) {
   const d = document.createElement("div");
   d.className = "toast";
@@ -114,6 +110,7 @@ const UI = {
   },
   tick(dt) {
     if (this.open === "museum") this.visit(performance.now());
+    else if (this.open === "shop") this.gear();
     // Inside the museum the page itself says so.
     else if (!this.open && !["title", "watch", "cross"].includes(G.mode)) {
       const star = newStars();
@@ -328,9 +325,8 @@ const UI = {
   },
   refresh() {
     this.where();
-    const can = Object.keys(GEAR).some((k) => S.coins >= price(k));
     document.querySelector("[data-open=museum]").classList.toggle("dot", S.aquarium.till >= 1);
-    document.querySelector("[data-open=shop]").classList.toggle("dot", can);
+    document.querySelector("[data-open=shop]").classList.toggle("dot", canUpgrade());
     document.querySelector("[data-open=mail]").classList.toggle("dot", unread() > 0 || canSend());
     document.querySelector("[data-open=map]").classList.toggle("dot", canPass(S.open));
     document.querySelector("[data-open=book]").classList.toggle(
@@ -359,6 +355,7 @@ const UI = {
     if (!this.open) return;
     const was = this.open;
     this.visit = null;
+    this.gear = null;
     this.open = null;
     G.cool = 0.2;
     $("sheet").classList.remove("on");
@@ -572,64 +569,7 @@ const UI = {
     };
   },
   shop(B) {
-    $("sh").textContent = "Gear and boat";
-    let h = `<p class="lead">You have ${fmt(S.coins)} coins.</p>`;
-    for (const k in GEAR) {
-      const g = GEAR[k],
-        l = S.up[k],
-        all = steps(k),
-        c = price(k),
-        mx = c == null;
-      h += `<div class="row"><div><h3>${g.name}</h3><p>${g.text(l)}${!mx && g.next ? `, ${g.next(l)}` : ""}</p><div class="pips">${all.map((_, i) => `<i class="${i < l ? "f" : ""}"></i>`).join("")}</div></div><button class="buy" data-k="${k}" ${mx || S.coins < c ? "disabled" : ""} aria-label="${mx ? g.name + " is finished" : "Upgrade " + g.name + " for " + c + " coins"}">${mx ? "Finished" : fmt(c)}</button></div>`;
-    }
-    const item = (d) => {
-      const own = S.own.includes(d.id),
-        on = S.wear[d.slot] === d.id;
-      return `<div class="row"><div><h3>${d.name}</h3><p>${d.text}</p></div><button class="buy ${own ? "alt" : ""}" data-d="${d.id}" ${!own && S.coins < d.cost ? "disabled" : ""}>${own ? (on ? "Put away" : "Use") : fmt(d.cost)}</button></div>`;
-    };
-    if (onRoute())
-      h +=
-        `<h2 class="sec">Lures and tools</h2><p class="lead" style="margin:4px 0 0">They work in every water. Only one lure at a time.</p>` +
-        TOOLS.map(item).join("");
-    h +=
-      `<h2 class="sec">For the boat</h2>` +
-      DECOR.filter((d) => (d.gift ? S.own.includes(d.id) : !d.ch2 || onRoute()))
-        .map(item)
-        .join("");
-    B.innerHTML = h;
-    B.querySelectorAll("[data-k]").forEach(
-      (b) =>
-        (b.onclick = () => {
-          const k = b.dataset.k,
-            c = price(k);
-          if (c == null || S.coins < c) return;
-          S.coins -= c;
-          S.up[k]++;
-          save();
-          A.coin();
-          buzz(35);
-          this.re();
-          stock(true);
-        }),
-    );
-    B.querySelectorAll("[data-d]").forEach(
-      (b) =>
-        (b.onclick = () => {
-          const d = DECOR.concat(TOOLS).find((q) => q.id === b.dataset.d);
-          if (S.own.includes(d.id)) {
-            S.wear[d.slot] = S.wear[d.slot] === d.id ? null : d.id;
-            A.tap();
-          } else {
-            if (S.coins < d.cost) return;
-            S.coins -= d.cost;
-            S.own.push(d.id);
-            S.wear[d.slot] = d.id;
-            A.coin();
-          }
-          save();
-          this.re();
-        }),
-    );
+    this.gear = shop(B, () => this.refresh());
   },
   map(B) {
     $("sh").textContent = "Waters";

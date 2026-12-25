@@ -657,6 +657,262 @@ button:focus-visible {
 .pips i.f {
   background: var(--ink);
 }
+/* Gear keeps the balance and boat in view while the list scrolls. */
+#sh:has(#gear-balance) {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  justify-content: space-between;
+  gap: 10px;
+  margin-right: 12px;
+}
+#gear-balance {
+  font: 700 17px var(--sans);
+}
+.gear-coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.gear-coins i {
+  height: 15px;
+  width: 15px;
+  border-radius: 50%;
+  background: var(--moon);
+  box-shadow: inset -2px -2px #d9b765, 0 0 0 1px #a9763270;
+}
+#body:has(.gear) {
+  padding: 0;
+  overflow: hidden;
+}
+.gear {
+  height: min(660px, 86dvh - 72px);
+  display: flex;
+  flex-direction: column;
+}
+.gear-tabs {
+  margin: 0 20px 6px;
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.gear-tabs button {
+  flex: 1;
+  min-height: 44px;
+  font-weight: 700;
+  background: var(--paper2);
+  border-radius: 18px 16px 19px 15px;
+}
+.gear-tabs button[aria-pressed=true] {
+  color: white;
+  background: var(--ink);
+}
+.gear-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px max(18px, env(safe-area-inset-bottom));
+  scrollbar-width: thin;
+}
+.gear-list > h3 {
+  margin-top: 16px;
+  font-size: 21px;
+}
+.gear-list > .lead {
+  margin: 2px 0 0;
+  font-size: 15px;
+}
+.gear-list .row:last-child {
+  border: none;
+}
+.gear .upgrade {
+  grid-template-columns: 50px 1fr auto;
+  column-gap: 12px;
+}
+.upgrade svg {
+  width: 100%;
+}
+.gear .pips {
+  margin: 6px 0;
+  gap: 3px;
+}
+.gear .pips i {
+  width: 14px;
+}
+.pips .later {
+  background: none;
+  border: 1px dashed #8795ac;
+}
+.gear-stat {
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+}
+.gear-stat b, .gear-state {
+  color: var(--good);
+}
+.gear .buy {
+  padding: 10px;
+  line-height: 1.25;
+}
+.gear-state {
+  font-size: 15px;
+}
+.upgrade .gear-state {
+  max-width: 88px;
+  text-align: center;
+}
+.improved svg {
+  animation: improve 450ms ease-out;
+}
+@keyframes improve {
+  45% { transform: translateY(-4px) rotate(-8deg) scale(1.1); }
+}
+.boat-preview {
+  position: relative;
+  overflow: hidden;
+  margin: 6px 20px 0;
+  height: clamp(112px, 21dvh, 190px);
+  min-width: 0;
+  flex: none;
+  border-radius: 14px 18px 15px 11px;
+}
+.boat-preview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.boat-preview span {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  padding: 2px 7px;
+  border-radius: 9px;
+  background: #141c3dcc;
+  color: var(--moon);
+  font-size: 14px;
+}
+.boat-choice {
+  margin: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 86px;
+  flex: none;
+  padding: 8px 0;
+}
+.boat-choice p {
+  color: var(--soft);
+  font-size: 15px;
+}
+.boat-choice .buy {
+  flex: none;
+  min-width: 96px;
+}
+.gear .slots {
+  border-bottom: 1px solid #a9bbca;
+  gap: 0;
+  margin-bottom: 4px;
+}
+.gear .slots button {
+  flex: 1 auto;
+  font-size: 15px;
+  border-radius: 0;
+  color: var(--soft);
+  background: none;
+}
+.gear .slots [aria-pressed=true] {
+  color: var(--ink);
+  box-shadow: inset 0 -3px var(--ink);
+}
+.boat-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 12px;
+  color: var(--soft);
+  border-radius: 12px 10px 13px 11px;
+}
+.boat-option[aria-pressed=true] {
+  background: var(--paper2);
+}
+.boat-option span:first-of-type {
+  flex: 1;
+  font-weight: 700;
+  color: var(--ink);
+}
+.boat-option > i {
+  width: 18px;
+  height: 18px;
+  border-radius: 45% 50%;
+  border: 2px solid #1d2a4f55;
+}
+.boat-option small {
+  display: inline-block;
+  color: #80522d;
+}
+@media (max-width: 369px) {
+  .gear .upgrade {
+    grid-template-columns: 36px 1fr auto;
+    column-gap: 7px;
+  }
+  .gear .buy {
+    min-width: 74px;
+    font-size: 15px;
+    padding: 10px 6px;
+  }
+  .gear .slots button {
+    font-size: 14px;
+  }
+}
+@media (max-height: 620px) {
+  .boat-preview { height: 95px; }
+  .boat-choice { min-height: 72px; }
+}
+@media (max-height: 500px) and (min-width: 540px) {
+  .gear:has(.boat-preview) {
+    display: grid;
+    grid-template-columns: 46% 54%;
+    grid-template-rows: auto 44px 1fr auto;
+  }
+  .gear:has(.boat-preview) > .gear-tabs:first-child {
+    grid-column: 1 / -1;
+  }
+  .boat-preview {
+    grid-row: 2 / 4;
+    height: auto;
+    margin-right: 0;
+  }
+  .boat-choice {
+    grid-row: 4;
+    margin-right: 0;
+  }
+  .boat-choice p {
+    display: none;
+  }
+  .gear .slots {
+    margin: 0 12px;
+  }
+  .gear .slots button {
+    font-size: 14px;
+  }
+  .slots + .gear-list {
+    grid-column: 2;
+    grid-row: 3 / 5;
+    padding: 4px 12px;
+  }
+}
+@media (max-height: 500px) and (max-width: 539px) {
+  .gear:has(.boat-preview) {
+    overflow-y: auto;
+  }
+  .gear:has(.boat-preview) .gear-list {
+    overflow-y: visible;
+  }
+}
 .bar {
   height: 8px;
   border-radius: 4px;

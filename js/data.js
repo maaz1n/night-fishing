@@ -1818,14 +1818,17 @@ const tone = (a, b, t) => {
   );
 };
 const styleOf = (f) => FIGHT[f.relic ? "haul" : STYLE[f.id] || "steady"];
-// more: two further upgrades, sold once Moonflower Bay is open
+// Base values shared by the upgrade comparisons and fishing rules, before temporary bonuses.
+const grip = (level) => 1 + level * 0.13,
+  sense = (level) => 78 + level * 17,
+  lightRadius = (level) => 95 + level * 26;
+// more: two further upgrades, sold once Moonflower Bay is open or Bea writes
 const GEAR = {
   line: {
     name: "Line",
     cost: [40, 220, 850, 2600, 7000],
     more: [9000, 15000],
-    text: (l) => `Reaches ${LINE[l]} m`,
-    next: (l) => `next ${LINE[l + 1]} m`,
+    text: () => "Reach deeper water",
   },
   reel: {
     name: "Reel",
@@ -1844,7 +1847,7 @@ const GEAR = {
       ][l],
   },
   lure: {
-    name: "Lure",
+    name: "Attraction",
     cost: [35, 200, 750, 2400, 6500],
     more: [8500, 14000],
     text: (l) =>
@@ -1879,10 +1882,7 @@ const GEAR = {
     name: "Crab pot",
     cost: [150, 650, 2200, 7000],
     more: [14000, 24000],
-    text: (l) =>
-      l
-        ? `Earns ${POT[l]} coins an hour while you are away, up to 8 hours`
-        : "Earns coins while you are away",
+    text: () => "Earns while away, up to 8 hours",
   },
 };
 // bite: seconds to tap. pull: how fast the line tightens. give: how long it lasts when too tight
@@ -2010,21 +2010,21 @@ const TOOLS = [
     slot: "bait",
     name: "Herring spoon",
     cost: 2500,
-    text: "Lure. Everything bites sooner.",
+    text: "Everything bites sooner.",
   },
   {
     id: "rag",
     slot: "bait",
     name: "Rag shrimp",
     cost: 3500,
-    text: "Lure. Crabs, turtles, octopuses and other odd creatures come far more often.",
+    text: "Crabs, turtles, octopuses and other odd creatures come far more often.",
   },
   {
     id: "spinner",
     slot: "bait",
     name: "Moon spinner",
     cost: 6000,
-    text: "Lure. Moonlit fish visit twice as often.",
+    text: "Moonlit fish visit twice as often.",
   },
   {
     id: "sounder",
@@ -2064,6 +2064,9 @@ export {
   litOf,
   styleOf,
   GEAR,
+  grip,
+  sense,
+  lightRadius,
   LEVELS,
   LINE,
   POT,

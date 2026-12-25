@@ -839,10 +839,8 @@ function oar(c, st, col) {
   c.stroke();
   c.globalAlpha = 1;
 }
-function boat(c, sy, t) {
-  const s = US,
-    bx = G.hx - 78 * s,
-    by = sy + Math.sin(t * 1.1) * 1.8,
+function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
+  const by = sy + Math.sin(t * 1.1) * 1.8,
     ro = Math.sin(t * 0.8) * 0.018 - G.vx * 0.35 + (G.mode === "reel" ? 0.03 + G.ten * 0.045 : 0);
   const dip = G.mode === "reel" ? G.ten * 0.5 : G.mode === "bite" ? 0.3 : 0;
   const tip = [lerp(88, 85, G.oar), lerp(-52 + dip * 22, -70, G.oar)],
@@ -850,13 +848,13 @@ function boat(c, sy, t) {
     si = Math.sin(ro),
     out = [bx + (tip[0] * co - tip[1] * si) * s, by + (tip[0] * si + tip[1] * co) * s];
   if (by < -130 || by > H + 60) return out;
-  const lc = LAMP[S.wear.lamp || "amber"],
+  const lc = LAMP[wear.lamp || "amber"],
     pt = {
       midnight: ["#f4d586", "#365085"],
       red: ["#a8433f", "#7d2f35"],
       teal: ["#2f8a8c", "#1f6170"],
       aurora: [mix("#3f9a86", "#5f7fc4", 0.5 + 0.5 * Math.sin(t * 0.4)), "#4a3f86"],
-    }[S.wear.paint] || ["#8a5f4a", "#643f38"];
+    }[wear.paint] || ["#8a5f4a", "#643f38"];
   c.save();
   c.translate(bx, by);
   c.rotate(ro);
@@ -870,7 +868,7 @@ function boat(c, sy, t) {
   c.fillStyle = lg;
   c.fillRect(-170, -170, 250, 250);
   // trim behind
-  if (S.wear.trim === "tree") {
+  if (wear.trim === "tree") {
     c.fillStyle = "#b5654a";
     c.fillRect(-31, -21, 13, 11);
     c.fillStyle = "#5a3d33";
@@ -912,14 +910,14 @@ function boat(c, sy, t) {
   c.fillStyle = `rgb(${lc})`;
   c.globalAlpha = 1 - G.dim * 0.8;
   c.beginPath();
-  c.roundRect(-49, -55, 10, 16, S.wear.lamp === "pane" ? 1 : 3);
+  c.roundRect(-49, -55, 10, 16, wear.lamp === "pane" ? 1 : 3);
   c.fill();
   c.fillStyle = "#fffbe8";
   c.beginPath();
   c.ellipse(-44, -46, 2.2, 4.2, 0, 0, TAU);
   c.fill();
   c.globalAlpha = 1;
-  if (S.wear.lamp === "pane") {
+  if (wear.lamp === "pane") {
     c.lineWidth = 1.2;
     c.strokeRect(-49, -55, 10, 16);
     c.beginPath();
@@ -928,7 +926,7 @@ function boat(c, sy, t) {
     c.moveTo(-49, -47);
     c.lineTo(-39, -47);
     c.stroke();
-  } else if (S.wear.lamp === "flower") {
+  } else if (wear.lamp === "flower") {
     c.fillStyle = "#d98cb8";
     for (let i = -2; i <= 2; i++) {
       c.beginPath();
@@ -999,7 +997,7 @@ function boat(c, sy, t) {
   c.quadraticCurveTo(...put([70, -46 + dip * 2], [71, -52]), tip[0], tip[1]);
   c.stroke();
   // friend
-  if (S.wear.friend === "cat") {
+  if (wear.friend === "cat") {
     c.fillStyle = "#e29a52";
     c.strokeStyle = "#e29a52";
     c.beginPath();
@@ -1027,7 +1025,7 @@ function boat(c, sy, t) {
     c.ellipse(55.5, -27, 0.9, bl, 0, 0, TAU);
     c.fill();
   }
-  if (S.wear.friend === "duck") {
+  if (wear.friend === "duck") {
     c.fillStyle = "#e8edf5";
     c.beginPath();
     c.ellipse(48, -14, 10, 6.5, -0.1, 0, TAU);
@@ -1052,7 +1050,7 @@ function boat(c, sy, t) {
     c.arc(56.5, -24.5 + Math.sin(t * 1.7) * 0.8, 1, 0, TAU);
     c.fill();
   }
-  if (S.wear.friend === "owl") {
+  if (wear.friend === "owl") {
     // it looks round when something rare is about
     const rare = G.fish.some((o) => o.f.r > 1 || o.lit),
       hx = rare ? 3.4 : Math.sin(t * 0.4) > 0.8 ? -2.6 : 0,
@@ -1146,7 +1144,7 @@ function boat(c, sy, t) {
   const hand = put([30, -21], at);
   arm(sh, -27, hand[0], hand[1], (4 + st.x * 3) * G.oar, "#2f3f6e");
   c.restore();
-  if (S.wear.trim === "bell") {
+  if (wear.trim === "bell") {
     c.strokeStyle = "#3a2a35";
     c.lineWidth = 2.4;
     c.beginPath();
@@ -1162,7 +1160,7 @@ function boat(c, sy, t) {
     drawRelic(c, "r_bell");
     c.restore();
   }
-  if (S.wear.trim === "flag") {
+  if (wear.trim === "flag") {
     c.strokeStyle = "#3a2a35";
     c.lineWidth = 2.2;
     c.beginPath();
@@ -1186,7 +1184,7 @@ function boat(c, sy, t) {
     c.arc(-69, -80 + f1 * 0.6, 3.6, 0, TAU);
     c.fill();
   }
-  if (S.wear.trim === "bunting") {
+  if (wear.trim === "bunting") {
     c.strokeStyle = "#1a1d3888";
     c.lineWidth = 1;
     c.beginPath();
@@ -1320,4 +1318,45 @@ function weather(c, sy, t, off) {
   c.globalAlpha = 1;
 }
 
-export { render };
+// Preview the same boat on the current water without changing the saved decorations.
+function previewBoat(canvas, wear, t) {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  if (canvas.width !== Math.round(w * DPR) || canvas.height !== Math.round(h * DPR)) {
+    canvas.width = Math.round(w * DPR);
+    canvas.height = Math.round(h * DPR);
+  } else if (calm && canvas.dataset.drawn) return;
+  if (calm) canvas.dataset.drawn = "1";
+  const c = canvas.getContext("2d"),
+    y = h * 0.77,
+    scale = Math.min(w / 205, h / (wear.trim === "flag" ? 138 : 105)),
+    water = WATERS[S.loc];
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const sky = c.createLinearGradient(0, 0, 0, y);
+  sky.addColorStop(0, water.sky[0]);
+  sky.addColorStop(0.58, water.sky[1]);
+  sky.addColorStop(1, water.sky[2]);
+  c.fillStyle = sky;
+  c.fillRect(0, 0, w, h);
+  c.fillStyle = "#fff7db";
+  for (let i = 0; i < 38; i++) {
+    c.globalAlpha = 0.5 + 0.35 * Math.sin(t + i * 19);
+    c.fillRect((i * 73.3) % w, (i * 37.2) % (y * 0.7), 1.4, 1.4);
+  }
+  c.globalAlpha = 1;
+  c.beginPath();
+  c.arc(w * 0.87, y * 0.28, h * 0.087, 0, TAU);
+  c.fill();
+  c.drawImage(shore, -w * 0.25, 0, w * 1.5, y + 2);
+  c.fillStyle = water.water[0];
+  c.fillRect(0, y, w, h - y);
+  boat(c, y, t, wear, scale, w / 2);
+  c.fillStyle = "#f9efcb66";
+  for (let i = 0; i < 22; i++) {
+    const x = (i * 61.7) % w, v = (i * 0.38) % 1;
+    if (Math.abs(x - w / 2) < 70 * scale && v < 0.55) continue;
+    c.fillRect(x + Math.sin(t + i) * 4, y + 2 + v * (h - y - 3), 5 + (i % 4) * 3, 1.3);
+  }
+}
+
+export { render, previewBoat, LAMP };
