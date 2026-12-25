@@ -180,7 +180,7 @@ export function paintTank(
   };
   c.save();
   c.translate(-left, 0);
-  paintScene(c, sceneOf(tank), w, h, t, scale, seen);
+  paintScene(c, sceneOf(tank), w, h, t, scale, seen, left, view);
   tank.decor.forEach((n, slot) => {
     const own = rng(900 + n);
     if (n === FIREFLIES) {

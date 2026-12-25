@@ -96,6 +96,21 @@ test("a scene several screens wide keeps its size and draws cleanly", () => {
     }
 });
 
+test("a window onto a wide scene skips the plants outside it", () => {
+  for (let habitat = 0; habitat < WATERS.length; habitat++) {
+    const name = sceneOf({ habitat }),
+      calls = (left, view) => {
+        const c = canvas(780, 1688).getContext();
+        paintScene(c, name, 1755, 844, 7, 2, 390, left, view);
+        const first = c.calls;
+        paintScene(c, name, 1755, 844, 7, 2, 390, left, view);
+        assert.equal(c.depth, 0, name);
+        return c.calls - first;
+      };
+    assert.ok(calls(700, 390) < calls(0, 1755), name);
+  }
+});
+
 test("the gallery shows the same tank as fullscreen, zoomed out", async () => {
   globalThis.devicePixelRatio = 2;
   const { paintTank, fishAt } = await import("../js/aquarium-art.js");

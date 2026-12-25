@@ -38,6 +38,7 @@ const FILES = [
   "js/scene.js",
   "js/state.js",
   "js/swim.js",
+  "js/tank-brush.js",
   "js/tank-scenes.js",
   "js/turn.js",
   "js/ui.js",

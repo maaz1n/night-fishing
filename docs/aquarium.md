@@ -46,22 +46,25 @@ Tap a swimming fish or select it in **Fish** to open a small sheet with its name
 
 ## Scenery
 
-`js/tank-scenes.js` draws what stands behind the fish, one scene for each water. The names are the waters', so a scene should be recognisable at a glance, though it need not copy the fishing screen.
+`js/tank-scenes.js` draws what stands behind the fish, one scene for each water, with the brushes in `js/tank-brush.js`. The names are the waters', so a scene should be recognisable at a glance, though it need not copy the fishing screen.
 
-| Water          | Scene                                              | What moves                         |
-| -------------- | -------------------------------------------------- | ---------------------------------- |
-| Lantern Cove   | Under the pier, with an anchor                     | Lanterns swing                     |
-| Reed Marsh     | Reeds, willow roots and the underside of lily pads | Fireflies above the surface        |
-| Glass Lake     | Drowned pines and pale boulders                    | Moonlight ripples on the lake bed  |
-| Ember Reef     | A reef wall falling away, and five kinds of coral  | Sea fans lean                      |
-| The Long Deep  | A trench, whale bones and vents                    | Smoke and glowing specks           |
-| Moonflower Bay | Flowering vines                                    | Blooms open and close, petals fall |
-| Sunken City    | Towers, a bridge and paving                        | Lamps flicker                      |
-| Aurora Sound   | Ice overhead and dark rock                         | A ribbon of aurora                 |
+| Water          | Scene                                                                | What moves                                    |
+| -------------- | -------------------------------------------------------------------- | --------------------------------------------- |
+| Lantern Cove   | Under the pier, with moored boats, an anchor and a crab pot          | Lanterns swing                                |
+| Reed Marsh     | Reeds, willow roots, a mossy log and the underside of lily pads      | Fireflies above the surface, pads and milfoil |
+| Glass Lake     | A flooded valley: drowned pines, a fence and a village far off       | Moonlight ripples on the lake bed             |
+| Ember Reef     | A reef wall falling away, pinnacles beyond and many kinds of coral   | Sea fans lean, anemones wave                  |
+| The Long Deep  | A trench, whale bones and vents                                      | Smoke, sea pens and glowing specks            |
+| Moonflower Bay | A drowned garden with flowering vines, a colonnade and the moon      | Blooms open and close, petals fall            |
+| Sunken City    | Towers, a bridge, paving and things left behind                      | Lamps flicker                                 |
+| Aurora Sound   | Ice overhead, icebergs and dark rock                                 | Two ribbons of aurora, anemones, ice crystals |
 
+- Light comes from the upper left. The furthest things are out of focus, and haze lies between one distance and the next.
+- A phone in fullscreen shows only a slice of a scene, so every stretch of it needs something to look at.
+- Moonlight ripples over the sand in every water but the Long Deep.
 - The fish stay the brightest things in the tank, and nothing is drawn in front of them. Scenery further off is hazier.
 - Things are placed by a share of the width and sized by the smaller side, so nothing stretches in fullscreen. In an exhibit several screens wide they grow a little to fill it.
-- Parts that stand still are painted once for each canvas and size. Only light, plants and specks are drawn every frame.
+- Parts that stand still are painted once for each canvas and size. Only light, plants and specks are drawn every frame. Plants outside the part on the screen are skipped.
 - Ornaments stand on the sand at 27%, 50% and 74% of the width. Keep tall scenery on the floor away from those places.
 
 ## Tickets
