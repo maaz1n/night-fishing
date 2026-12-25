@@ -95,10 +95,13 @@ function better(d, n) {
   return b;
 }
 /* ----- rowing ----- */
-const ROW = 0.11; // of the whole run in a second
+const ROW = 0.11, // of the whole run in a second
+  TURN = Math.PI * 2;
 function rowStep(dt) {
   const go = G.mode === "idle" && !UI.open && !G.fading ? G.row : 0;
-  G.vx += (go * ROW - G.vx) * Math.min(1, dt * 2.6);
+  // each pull gives the boat a little push
+  G.vx += (go * ROW * (1 + 0.25 * Math.sin(G.stk)) - G.vx) * Math.min(1, dt * 2.6);
+  oars(go, dt);
   const was = G.at;
   G.at = clamp(was + G.vx * dt, 0, 1);
   if (G.at === was) {
@@ -117,13 +120,35 @@ function rowStep(dt) {
   if (G.hang) G.hang.d = Math.min(G.hang.d, Math.max(1.6, floorAt(G.hx - 112 * US) - 1.5));
   if (G.relic) G.relic.d = Math.min(G.relic.d, reach() - 0.6);
   if (G.win && Math.abs(houseX(G.win.n) - G.hx) > W * 1.3) G.win.l = 0;
-  if (!go) return;
-  S.rowed += Math.abs(G.at - was);
-  if ((G.stroke = (G.stroke || 0) - dt) <= 0) {
-    G.stroke = 1.1;
-    splash(G.hx - (78 + go * 30) * US, 1);
-    A.note(210, { to: 130, d: 0.16, g: 0.03, type: "triangle" });
+  if (go) S.rowed += Math.abs(G.at - was);
+}
+// Where the oar is in its stroke, from the rowlock and with the rower facing right. The blade goes
+// through the water in the first half and comes back over it in the second.
+const LOCK = [28, -12];
+function stroke() {
+  const x = -Math.cos(G.stk),
+    y = Math.sin(G.stk);
+  return { x, blade: [x * 21, 28 + (y > 0 ? y * 3 : y * 17)], hand: [x * -9, -13 - Math.min(0, y) * 4] };
+}
+function oars(go, dt) {
+  // a rower sits with their back to where they are going, and turns to the bow again to fish
+  G.oar += ((go ? 1 : 0) - G.oar) * Math.min(1, dt * 8);
+  G.face += ((go > 0 ? -1 : 1) - G.face) * Math.min(1, dt * 11);
+  if (!go) {
+    // ready to dip the blades when they next set off
+    if (G.oar < 0.05) G.stk = 5.6;
+    return;
   }
+  const was = G.stk;
+  G.stk += dt * 5.2;
+  const blade = G.hx - (78 - 13 + go * (LOCK[0] - 13 + stroke().blade[0])) * US;
+  if (was < TURN && G.stk >= TURN) {
+    G.stk -= TURN;
+    splash(blade, 1);
+    A.note(210, { to: 130, d: 0.16, g: 0.03, type: "triangle" });
+  } else if (was < Math.PI && G.stk >= Math.PI)
+    // the ring it leaves behind
+    G.parts.push({ x: blade, y: 3, vx: 0, vy: 0, l: 1.4, r: 0, k: "o" });
 }
 // The slope rises on the shore side, so the hook and the fish on it are kept out of the rock
 function clear(x, dx) {
@@ -1191,6 +1216,8 @@ export {
   setHook,
   press,
   TOP,
+  LOCK,
+  stroke,
   bump,
   BANDS,
   current,

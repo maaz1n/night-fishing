@@ -264,3 +264,36 @@ test("finds and the hanging lantern come up with the sea bed as the boat rows in
   assert.equal(G.at, 0);
   assert.ok(G.relic.d < scene.reach() && G.hang.d < scene.floorAt(G.hx));
 });
+
+test("the rower puts the rod down for the oars, sits facing back, and picks it up again to fish", () => {
+  for (const way of [-1, 1]) {
+    start();
+    assert.equal(G.oar, 0);
+    G.row = way;
+    tick(1);
+    assert.ok(G.oar > 0.95);
+    assert.ok(G.face * way < -0.95);
+    // the blade is under water while it is pulled, and clear of it on the way back
+    let pulled = 0, back = 0, last = game.stroke();
+    tick(2.6, () => {
+      const s = game.stroke(), y = game.LOCK[1] + s.blade[1];
+      if (s.x > last.x) {
+        pulled++;
+        assert.ok(y > 8, `${y}`);
+      } else if (Math.abs(s.x) < 0.5) {
+        back++;
+        assert.ok(y < 4, `${y}`);
+      }
+      last = s;
+      render();
+    });
+    assert.ok(pulled > 20 && back > 8);
+    // straight into a cast
+    G.row = 0;
+    G.cool = 0;
+    game.press();
+    tick(0.7);
+    assert.equal(G.mode, "lower");
+    assert.ok(G.oar < 0.05 && G.face > 0.95);
+  }
+});

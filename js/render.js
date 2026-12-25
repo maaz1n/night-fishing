@@ -1,6 +1,6 @@
 import { PPM, WATERS, CH2, styleOf } from "./data.js";
 import { S, G } from "./state.js";
-import { clamp, lerp, TAU, mix } from "./util.js";
+import { clamp, lerp, TAU, mix, calm } from "./util.js";
 import { drawFish } from "./fish.js";
 import { drawRelic } from "./relics.js";
 import {
@@ -19,7 +19,7 @@ import {
   adrift,
   floorAt,
 } from "./scene.js";
-import { bump, BANDS, stands, lampR, inReeds, snapAt, slackAt, nextMove } from "./game.js";
+import { LOCK, stroke, bump, BANDS, stands, lampR, inReeds, snapAt, slackAt, nextMove } from "./game.js";
 import { HANG } from "./voyage.js";
 import {
   wayBack,
@@ -375,6 +375,16 @@ function render() {
     surface(c, sy, t, w, off);
   }
   for (const p of G.parts) {
+    if (p.k === "o") {
+      const u = 1 - p.l / 1.4;
+      c.globalAlpha = (1 - u) * 0.5;
+      c.strokeStyle = "#e8efff";
+      c.lineWidth = 1.3;
+      c.beginPath();
+      c.ellipse(p.x, sy + p.y, 5 + u * 20, 1.2 + u * 3.4, 0, 0, TAU);
+      c.stroke();
+      continue;
+    }
     c.globalAlpha = clamp(p.l * 1.4, 0, 0.8);
     c.beginPath();
     c.arc(p.x, sy + p.y, p.r, 0, TAU);
@@ -792,13 +802,34 @@ function plant(c, w, d, x, by, t) {
     c.fill();
   }
 }
+// an oar turning in its rowlock
+function oar(c, st, col) {
+  const [x, y] = LOCK,
+    bx = x + st.blade[0],
+    by = y + st.blade[1];
+  c.globalAlpha = clamp(G.oar * 1.4, 0, 1);
+  c.strokeStyle = col;
+  c.lineCap = "round";
+  c.lineWidth = 2.8;
+  c.beginPath();
+  c.moveTo(x + st.hand[0], y + st.hand[1]);
+  c.lineTo(x, y);
+  c.lineTo(bx, by);
+  c.stroke();
+  c.lineWidth = 6.5;
+  c.beginPath();
+  c.moveTo(lerp(x, bx, 0.74), lerp(y, by, 0.74));
+  c.lineTo(bx, by);
+  c.stroke();
+  c.globalAlpha = 1;
+}
 function boat(c, sy, t) {
   const s = US,
     bx = G.hx - 78 * s,
     by = sy + Math.sin(t * 1.1) * 1.8,
     ro = Math.sin(t * 0.8) * 0.018 - G.vx * 0.35 + (G.mode === "reel" ? 0.03 + G.ten * 0.045 : 0);
   const dip = G.mode === "reel" ? G.ten * 0.5 : G.mode === "bite" ? 0.3 : 0;
-  const tip = [88, -52 + dip * 22],
+  const tip = [lerp(88, 85, G.oar), lerp(-52 + dip * 22, -70, G.oar)],
     co = Math.cos(ro),
     si = Math.sin(ro),
     out = [bx + (tip[0] * co - tip[1] * si) * s, by + (tip[0] * si + tip[1] * co) * s];
@@ -889,7 +920,27 @@ function boat(c, sy, t) {
       c.fill();
     }
   }
-  // person
+  // the oar on the far side, and the person, who leans into each pull
+  const seat = (k = G.face) => {
+      c.translate(13, 0);
+      c.scale(k, 1);
+      c.translate(-13, 0);
+    },
+    st = stroke(),
+    lean = calm ? 0 : -st.x * 0.17 * G.oar;
+  if (G.oar > 0.03) {
+    c.save();
+    seat();
+    c.translate(-4, -4);
+    oar(c, st, "#96704d");
+    c.restore();
+  }
+  c.save();
+  // the arms swing right across as they turn round, but nobody is that thin from the front
+  seat((G.face < 0 ? -1 : 1) * Math.max(0.86, Math.abs(G.face)));
+  c.translate(13, -8);
+  c.rotate(lean);
+  c.translate(-13, 8);
   c.fillStyle = "#2f3f6e";
   c.beginPath();
   c.moveTo(1, -8);
@@ -915,28 +966,22 @@ function boat(c, sy, t) {
   c.moveTo(6, -46);
   c.quadraticCurveTo(14, -59, 22, -46);
   c.fill();
-  // rod
+  c.restore();
+  // the rod, in hand or stood in its holder at the bow
+  const put = (a, b) => [lerp(a[0], b[0], G.oar), lerp(a[1], b[1], G.oar)],
+    butt = put([20, -17], [59, -12]),
+    grip = put([44, -29], [65, -34]);
   c.strokeStyle = "#6b4836";
   c.lineWidth = 2.6;
   c.beginPath();
-  c.moveTo(20, -17);
-  c.lineTo(44, -29);
+  c.moveTo(...butt);
+  c.lineTo(...grip);
   c.stroke();
   c.lineWidth = 1.6;
   c.beginPath();
-  c.moveTo(44, -29);
-  c.quadraticCurveTo(70, -46 + dip * 2, tip[0], tip[1]);
+  c.moveTo(...grip);
+  c.quadraticCurveTo(...put([70, -46 + dip * 2], [71, -52]), tip[0], tip[1]);
   c.stroke();
-  c.strokeStyle = "#2f3f6e";
-  c.lineWidth = 6;
-  c.beginPath();
-  c.moveTo(17, -27);
-  c.lineTo(30, -21);
-  c.stroke();
-  c.fillStyle = "#e3b08f";
-  c.beginPath();
-  c.arc(31, -22, 3.3, 0, TAU);
-  c.fill();
   // friend
   if (S.wear.friend === "cat") {
     c.fillStyle = "#e29a52";
@@ -1057,27 +1102,34 @@ function boat(c, sy, t) {
   c.moveTo(-66, -13);
   c.quadraticCurveTo(0, -6, 70, -17);
   c.stroke();
-  // the oar is only out while the boat is being rowed
-  const pull = clamp(Math.abs(G.vx) * 14, 0, 1);
-  if (pull > 0.05) {
-    const u = t * 5.7 * Math.sign(G.vx),
-      ox = 6 + Math.cos(u) * 20,
-      oy = 15 + Math.sin(u) * 6;
-    c.globalAlpha = pull;
-    c.strokeStyle = "#c79a68";
-    c.lineCap = "round";
-    c.lineWidth = 3;
-    c.beginPath();
-    c.moveTo(22, -21);
-    c.lineTo(ox, oy);
-    c.stroke();
-    c.lineWidth = 7;
-    c.beginPath();
-    c.moveTo(lerp(22, ox, 0.78), lerp(-21, oy, 0.78));
-    c.lineTo(ox, oy);
-    c.stroke();
+  // the near oar, over the side, and the arms
+  c.save();
+  seat();
+  oar(c, st, "#c79a68");
+  const at = [LOCK[0] + st.hand[0], LOCK[1] + st.hand[1]],
+    arm = (sx, sy, hx, hy, bend, sleeve) => {
+      c.strokeStyle = sleeve;
+      c.lineWidth = 6;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(sx, sy);
+      c.quadraticCurveTo((sx + hx) / 2, (sy + hy) / 2 + bend, hx, hy);
+      c.stroke();
+      c.fillStyle = "#e3b08f";
+      c.beginPath();
+      c.arc(hx + 1, hy - 1, 3.3, 0, TAU);
+      c.fill();
+    },
+    // the shoulder goes with the lean
+    sh = 17 + Math.sin(lean) * 19;
+  if (G.oar > 0.03) {
+    c.globalAlpha = G.oar;
+    arm(sh + 1, -29, at[0] - 4, at[1] - 4, 5 + st.x * 2, "#26345d");
     c.globalAlpha = 1;
   }
+  const hand = put([30, -21], at);
+  arm(sh, -27, hand[0], hand[1], (4 + st.x * 3) * G.oar, "#2f3f6e");
+  c.restore();
   if (S.wear.trim === "bell") {
     c.strokeStyle = "#3a2a35";
     c.lineWidth = 2.4;

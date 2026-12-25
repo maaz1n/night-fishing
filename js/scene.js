@@ -73,7 +73,8 @@ const shallow = (x) => clamp((0.46 - floorAt(x) / WATERS[S.loc].floor) / 0.25, 0
   farOut = (x) => clamp((floorAt(x) / WATERS[S.loc].floor - 0.46) / 0.43, 0, 1);
 function moor() {
   G.at = START;
-  G.vx = G.row = 0;
+  G.vx = G.row = G.oar = G.stk = 0;
+  G.face = 1;
 }
 // Put a fish this far to one side of the hook, where there is water for it
 function beside(o, gap) {

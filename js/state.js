@@ -109,6 +109,9 @@ const G = {
   at: 0.5,
   vx: 0,
   row: 0,
+  oar: 0, // 0 with the rod in hand, 1 with the oars
+  face: 1, // which way the rower sits, 1 for the bow
+  stk: 0, // how far through a stroke
   hv: 0,
   hold: false,
   holdT: 0,
