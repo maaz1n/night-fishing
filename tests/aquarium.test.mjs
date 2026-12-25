@@ -42,6 +42,8 @@ const {
   owned,
   residents,
   destinations,
+  availableHomes,
+  bestHome,
   forecast,
   advice,
   setOf,
@@ -88,6 +90,8 @@ test("old saves start with an empty tank and unlock on sketch three", () => {
   sketch(3);
   assert.ok(unlocked());
   assert.equal(S.aquarium.fish.length, 0);
+  assert.deepEqual(S.aquarium.hints, []);
+  S.aquarium.hints.push("gallery");
   assert.equal(S.coins, 9);
   assert.equal(capacity(0), 3);
   const fish = caught("perch", 0.97, true);
@@ -95,6 +99,7 @@ test("old saves start with an empty tank and unlock on sketch three", () => {
   assert.ok(keep(fish, 0));
   assert.ok(adopt(JSON.parse(JSON.stringify(S))));
   assert.deepEqual(S.aquarium.fish, [fish]);
+  assert.deepEqual(S.aquarium.hints, ["gallery"]);
   resetSave();
   S = state.S;
   assert.equal(S.aquarium.fish.length, 0);
@@ -435,12 +440,41 @@ test("copies count across tanks, the most valuable first, and storage does not c
   close(stats(0).points, (2 * 1.15) / 2);
 });
 
+test("quick keep uses a unique best exhibit and leaves ties to the picker", () => {
+  const fish = caught("goby");
+  assert.equal(bestHome(fish).i, 0);
+  sketch(5);
+  assert.ok(expand(1));
+  assert.ok(upgrade("hold"));
+  assert.equal(bestHome(fish), undefined);
+  assert.ok(keep(caught("perch"), 1));
+  const options = availableHomes(fish);
+  assert.deepEqual(options.map(({ i }) => i), [1, 0, HOLD]);
+  assert.deepEqual(bestHome(fish), options[0]);
+  assert.ok(keep(fish, options[0].i));
+  assert.equal(keep(fish, 0), false);
+  assert.equal(residents(1).length, 2);
+});
+
+test("quick keep never replaces a resident or sends a catch to holding", () => {
+  const fish = caught("perch");
+  for (let n = 0; n < 3; n++) assert.ok(keep(caught("sprat"), 0));
+  assert.equal(bestHome(fish), undefined);
+  assert.deepEqual(availableHomes(fish), []);
+  assert.ok(upgrade("hold"));
+  assert.equal(bestHome(fish), undefined);
+  assert.deepEqual(availableHomes(fish).map(({ i }) => i), [HOLD]);
+  assert.equal(residents(0).length, 3);
+  assert.equal(fish.uid, undefined);
+});
+
 test("forecasts match what then happens, and announce a finished set", () => {
   museumOf([["perch"], [], waterOf(1).slice(1)]);
   scenery(2, 1);
   const last = caught("minnow");
   const { gain, set } = forecast([[last, 2]]);
   assert.equal(set, 1);
+  assert.deepEqual(bestHome(last), { i: 2, change: { gain, set } });
   const before = rate();
   keep(last, 2);
   close(rate() - before, gain);
@@ -500,6 +534,31 @@ test("arranging never loses a fish, a coin of income or a favourite's place, and
   }
   const some = new Map([...arrange(1).homes].slice(1));
   assert.equal(settleInto(some), null, "someone has no home");
+});
+
+test("arranging reports the change in the rate on screen, whichever tanks are fed", () => {
+  const signs = new Set();
+  for (const homes of [
+    [["perch"], ["master"]],
+    [["sprat"], ["perch", "master"]],
+    [["goby"], ["flound"]],
+  ])
+    for (const fed of [[], [0], [1], [0, 1]]) {
+      resetSave();
+      S = state.S;
+      museumOf(homes);
+      const lasting = arrange().gain;
+      for (const i of fed) assert.ok(feed(i));
+      const before = Math.round(rate()),
+        plan = arrange();
+      close(plan.gain, lasting);
+      assert.ok(plan.gain > 0);
+      assert.ok(settleInto(plan.homes));
+      assert.equal(plan.liveGain, Math.round(rate()) - before);
+      if (!fed.length) assert.ok(plan.liveGain >= 0);
+      signs.add(Math.sign(plan.liveGain));
+    }
+  assert.ok(signs.has(1) && signs.has(-1), "food can hide a lasting gain");
 });
 
 test("two requests stay open, need a new catch, pay once and bring presents", () => {

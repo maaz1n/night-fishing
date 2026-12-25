@@ -22,6 +22,7 @@ const fresh = () => ({
     visitors: 0,
     today: 0,
     front: 0, // the exhibit shown first
+    hints: [], // museum introductions already seen
     asks: [], // the two open requests, how many have been met, and what visitors have brought
     asked: 0,
     askTurn: 0,

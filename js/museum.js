@@ -38,6 +38,8 @@ import {
   stats,
   rate,
   forecast,
+  availableHomes,
+  bestHome,
   setOf,
   advice,
   arrange,
@@ -103,8 +105,8 @@ function page(el, html, actions, guarded = false) {
   );
 }
 function controls(actions) {
-  return (text, action, style = "buy", disabled = false) =>
-    `<button class="${style}" data-act="${actions.push(action) - 1}" ${disabled ? "disabled" : ""}>${text}</button>`;
+  return (text, action, style = "buy", disabled = false, attrs = "") =>
+    `<button class="${style}" data-act="${actions.push(action) - 1}" ${attrs} ${disabled ? "disabled" : ""}>${text}</button>`;
 }
 
 const orders = {
@@ -118,7 +120,7 @@ const orders = {
 };
 // Only scroll the open sheet. Scrolling the whole stage can hide the title and close button.
 function showResidents(root) {
-  const sheet = root.closest("#card, #body");
+  const sheet = root.closest("dialog, #card, #body");
   sheet.scrollTop += root.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 6;
 }
 // `change` gives the forecast for choosing a fish, when choosing one changes the income.
@@ -143,6 +145,11 @@ function residentList(root, fish, list, select, change) {
     grid = root.querySelector(".resident-grid"),
     pages = root.querySelector(".resident-pages"),
     [prev, next] = pages.querySelectorAll("button");
+  if (fish.length <= 4) {
+    root.querySelector(".resident-tools").hidden = true;
+    list.query = "";
+    list.sort = change ? "gain" : "oldest";
+  }
   input.value = list.query;
   sort.value = list.sort;
   function render() {
@@ -190,7 +197,15 @@ function residentList(root, fish, list, select, change) {
   render();
 }
 
-export function catchNote(p) {
+function firstTime(key, saveChanges) {
+  const { hints } = S.aquarium;
+  if (hints.includes(key)) return false;
+  hints.push(key);
+  saveChanges();
+  return true;
+}
+
+export function catchNote(p, saveChanges) {
   if (!unlocked()) return lead(`Sketch ${3 - discovered()} more species to open the aquarium.`);
   const f = BY[p.id],
     desk = level("desk"),
@@ -198,16 +213,30 @@ export function catchNote(p) {
       .filter((q) => q.id === p.id)
       .sort((a, b) => appeal(b) - appeal(a) || b.cm - a.cm);
   const lines = [];
-  // Until the first resident moves in
-  const opening = S.aquarium.serial
-    ? ""
-    : '<p class="new">The aquarium is open</p>' +
-      lead("Keep this fish to welcome your first visitors. You’re paid either way.");
-  if (same.length)
-    lines.push(`Best one you keep: ${same[0].cm} cm, ${appeal(same[0])} appeal`);
+  const opening =
+    S.aquarium.serial || !firstTime("opening", saveChanges)
+      ? ""
+      : '<p class="new">The aquarium is open</p>' +
+        lead("Keep a fish to welcome visitors. You’re paid either way.");
+  if (same.length) lines.push(`Best one you keep: ${same[0].cm} cm, ${appeal(same[0])} appeal`);
   if (desk) lines.push(`Size range: ${f.c0}–${f.c1} cm`);
   if (desk >= 2) lines.push(`Prefers ${WATERS[f.w].name} scenery`);
   return opening + (lines.length ? lead(lines.join("<br>")) : "");
+}
+export function catchActions(p) {
+  if (!unlocked())
+    return '<div class="foot"><button class="wide">Release and keep fishing</button></div>';
+  const best = bestHome(p);
+  const release = '<button class="wide alt">Release fish</button>';
+  if (!best)
+    return `<div class="foot">${release}<button class="wide" id="chooseHome">Keep in aquarium<small>${appeal(p)} appeal</small></button></div>`;
+  const quick = `<button class="wide" data-keep="${best.i}">Keep in ${tankName(best.i)}<small>${appeal(p)} appeal · ${effect(best.change)}</small></button>`;
+  const single = destinations().length === 1;
+  if (single && !residents(best.i).some((q) => q.id === p.id))
+    return `<div class="foot">${release}${quick}</div>`;
+  return `<div class="foot quick-keep">${release}
+    <button class="wide alt" id="chooseHome">${single ? "Replace…" : "Choose another tank"}</button>
+    ${quick}</div>`;
 }
 export function chooseTank(el, p, finish, back, replace) {
   const actions = [],
@@ -224,17 +253,16 @@ export function chooseTank(el, p, finish, back, replace) {
     ]);
   if (replace) {
     html +=
-      lead(`Release ${name(replace)} from ${tankName(replace.tank)}? You won’t be paid again, and this cannot be undone.`) +
+      lead(
+        `Release ${name(replace)} from ${tankName(replace.tank)}? You won’t be paid again, and this cannot be undone.`,
+      ) +
       lead(info(replace) + "<br>" + effect(trading(replace))) +
       btn("Release and replace", () => place(replace.tank, replace), "wide danger") +
       btn("Keep my resident", () => chooseTank(el, p, finish, back), "wide alt");
   } else {
-    html += lead("Choose a home. Your sketch payment stays the same.");
+    html += lead("Choose a home.");
     // Put every available home before the list of possible replacements.
-    const available = destinations()
-      .filter(room)
-      .map((i) => ({ i, change: forecast([[p, i]]) }))
-      .sort((x, y) => (x.i === HOLD) - (y.i === HOLD) || y.change.gain - x.change.gain);
+    const available = availableHomes(p);
     for (const { i, change } of available)
       html += row(
         tankName(i),
@@ -301,7 +329,7 @@ export function museum(el, saveChanges, openSketch, start) {
     btn,
     scene,
     update,
-    at = null, // the exhibit in the middle of the gallery
+    at = start, // the exhibit in the middle of the gallery
     lastSecond = -1;
   const lifeOf = (i) => {
     if (!lives.has(i)) lives.set(i, newLife());
@@ -314,10 +342,10 @@ export function museum(el, saveChanges, openSketch, start) {
     scene = null;
     update = null;
   }
-  function show(html, scroll = 0, guarded = false) {
+  function show(html, scroll = 0) {
     const star = html.includes("watching") ? "" : newStars();
     if (star) html = `<p role="status" class="star">${star}</p>` + html;
-    page(el, `<div class="museum">${html}</div>`, actions, guarded);
+    page(el, `<div class="museum">${html}</div>`, actions);
     el.scrollTop = star ? 0 : scroll;
     if (star) {
       saveChanges();
@@ -360,6 +388,86 @@ export function museum(el, saveChanges, openSketch, start) {
   const says = (i) => `<q class="says" data-says="${i}" aria-hidden="true"></q>`;
 
   /* ---------- The gallery ---------- */
+  // Hints live in the save so returning players can go straight to the controls.
+  const intro = (key, text) => (firstTime(key, saveChanges) ? lead(text) : "");
+
+  // Short tasks stay over the current view (including fullscreen and filtered lists).
+  function panel(title, content, guarded = false) {
+    let dialog = el.querySelector("dialog");
+    if (!dialog) {
+      dialog = document.createElement("dialog");
+      dialog.className = "museum-panel";
+      dialog.setAttribute("aria-labelledby", "panelTitle");
+      el.querySelector(".museum").append(dialog);
+      dialog.showModal();
+      // Let the native modal handle Escape and Tab inside the game's sheet.
+      dialog.onkeydown = (e) => e.stopPropagation();
+      dialog.onclick = (e) => {
+        if (e.target === dialog) dialog.close();
+      };
+      dialog.onclose = () => {
+        if (!el.contains(dialog)) return;
+        dialog.remove();
+        for (const life of lives.values()) life.pick = 0;
+        if (dialog.dataset.changed && !el.querySelector(".watching")) {
+          if (el.querySelector(".residents"))
+            return fishList(+dialog.dataset.changed, el.scrollTop);
+          return home();
+        }
+        update?.();
+      };
+    }
+    const acts = [],
+      b = controls(acts);
+    page(
+      dialog,
+      `<div class="panel-body"><div class="panel-title"><h3 id="panelTitle">${title}</h3>` +
+        b("×", () => dialog.close(), "x", false, 'aria-label="Close details"') +
+        "</div>" +
+        content(b) +
+        "</div>",
+      acts,
+      guarded,
+    );
+    dialog.querySelector(".x").focus({ preventScroll: true });
+    return dialog;
+  }
+
+  // The gallery and fullscreen share the same swimming fish and tap targets.
+  function liveTank(cv, i) {
+    const life = lifeOf(i),
+      talk = chatter(i),
+      people = crowd(i);
+    let swimmers = [];
+    life.pick = 0;
+    cv.onclick = (e) => {
+      if (at !== i) return;
+      const box = cv.getBoundingClientRect(),
+        x = e.clientX - box.left,
+        y = e.clientY - box.top,
+        p = fishAt(swimmers, x, y);
+      if (p) {
+        A.tap();
+        greet(life, p, x / box.width);
+        resident(p);
+      } else if (residents(i).length) {
+        dropFood(life, x / box.width, y / box.height);
+        A.plop();
+        if (feed(i)) saveChanges();
+        update?.();
+      }
+    };
+    return (time) => {
+      swimmers = paintTank(cv, a.tanks[i], residents(i), time, { life, people });
+      if (i === at) talk(time);
+    };
+  }
+
+  function visit(i) {
+    if (i === HOLD) return fishList(HOLD);
+    at = i;
+    home();
+  }
   function home(message = "", undo = null) {
     reset("Night Museum");
     if (!unlocked()) {
@@ -371,33 +479,47 @@ export function museum(el, saveChanges, openSketch, start) {
     }
     const front = owned(a.front) ? a.front : 0,
       list = [front, ...onShow().filter((i) => i !== front)];
-    if (!list.includes(at))
-      at = residents(front).length ? front : (list.find((i) => residents(i).length) ?? front);
+    if (!list.includes(at)) at = front;
+    const rank = a.rank,
+      waiting = openAsks().filter(answered).length + requests.filter((_, n) => ready(n)).length;
     let html =
-      `<div class="gallery${list.length > 1 ? "" : " single"}">` +
+      btn(`${"★".repeat(rank)} ${ranks[rank - 1]} ›`, reputation, "rating") +
+      '<div class="viewfinder"><div class="gallery">' +
       list
         .map(
           (i) =>
-            `<div class="exhibit" data-tank="${i}">` +
-            btn(`<canvas></canvas>${says(i)}`, () => tank(i), "tank").replace(
-              "<button",
-              `<button aria-label="Visit ${tankName(i)}"`,
-            ) +
-            `<div class="plate"><h3>${tankName(i)}</h3><p>${occupancy(i)} fish · <span data-rate="${i}"></span> coins/h</p></div></div>`,
+            `<div class="tank exhibit" data-tank="${i}"><canvas role="img" aria-label="${tankName(i)}, ${residents(i).length} fish"></canvas>${says(i)}</div>`,
         )
         .join("") +
+      "</div>" +
+      btn(
+        '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 7V2H7 M13 2H18V7 M18 13V18H13 M7 18H2V13"/></svg>',
+        () => watch(at),
+        "over fullscreen",
+        false,
+        'aria-label="Fullscreen"',
+      ) +
       "</div>";
     if (list.length > 1)
       html += `<div class="dots">${list
         .map((i) =>
-          btn("<i></i>", () => slide(i), "dot-button").replace(
-            "<button",
-            `<button aria-label="${tankName(i)}" data-dot="${i}"`,
+          btn(
+            "<i></i>",
+            () => slide(i),
+            "dot-button",
+            false,
+            `aria-label="${tankName(i)}" data-dot="${i}"`,
           ),
         )
         .join("")}</div>`;
     html +=
-      `<div class="till"><div><b id="rank"></b><p id="visits"></p><p id="income"></p></div>` +
+      '<div class="current-tank"></div>' +
+      '<div class="museum-nav">' +
+      btn("Fish", () => fishList(at), "buy alt") +
+      btn("Decorate", () => decorate(at), "buy alt") +
+      "</div>" +
+      '<div class="till">' +
+      btn('<b id="income"></b> ›<p id="visits"></p>', () => earnings(at), "total") +
       btn(
         "Collect",
         () => {
@@ -408,70 +530,57 @@ export function museum(el, saveChanges, openSketch, start) {
         },
         "buy collect",
       ) +
-      `</div>`;
+      "</div>";
     if (message)
       html += `<div class="receipt"><p role="status">${message}</p>${undo ? btn("Undo", undo, "buy alt") : ""}</div>`;
-    const asks = openAsks(),
-      waiting = asks.filter(answered).length + requests.filter((_, n) => ready(n)).length;
+    const canFeed = a.fish.some((p) => p.tank !== HOLD),
+      canArrange = level("desk") === 3 && a.fish.length > 1;
+    if (canFeed || canArrange) {
+      html +=
+        '<div class="museum-nav">' +
+        (canFeed
+          ? btn(
+              "Feed all",
+              () => {
+                const unfed = hungry();
+                if (!feedAll()) return;
+                for (const i of unfed) dropFood(lifeOf(i));
+                saveChanges();
+                A.plop();
+                update();
+              },
+              "buy alt feed",
+            )
+          : "") +
+        (canArrange ? btn("Arrange", organise, "buy alt") : "") +
+        "</div>";
+    }
     html +=
-      `<div class="museum-nav">` +
-      btn("Expand", build, "buy alt") +
+      '<div class="museum-nav">' +
       btn("Upgrades", () => shop(), "buy alt") +
       btn(
         waiting
-          ? `Visitors<i class="count" aria-label="${waiting} to claim">${waiting}</i>`
-          : "Visitors",
+          ? `Requests<i class="count" aria-label="${waiting} to claim">${waiting}</i>`
+          : "Requests",
         () => visitors(),
         "buy alt",
       ) +
       "</div>";
-    if (!a.fish.length)
-      html += lead(
-        "Your Little Tank is ready. Choose Keep on a catch to welcome your first visitors.",
+    if (!a.fish.length) html += intro("welcome", "Keep your next catch here to welcome visitors.");
+    else
+      html += intro(
+        "gallery",
+        "Tap a fish to meet it or the water to feed this tank. Feeding brings 10% more visitors for an hour.",
       );
-    if (a.rank === 1)
-      html += lead(
-        `Display three different species at once to open visitor requests. Best so far · ${a.record}/3.`,
-      );
-    if (hungry().length)
-      html += row(
-        "Feeding time",
-        "10% more visitors for an hour",
-        btn(
-          hungry().length > 1 ? "Feed all" : "Feed",
-          () => {
-            const unfed = hungry();
-            feedAll();
-            for (const i of unfed) dropFood(lifeOf(i));
-            saveChanges();
-            A.plop();
-            home(
-              unfed.length > 1 ? "Everyone has been fed." : `${tankName(unfed[0])} has been fed.`,
-            );
-          },
-          "buy alt",
-        ),
-      );
-    if (level("desk") === 3 && a.fish.length > 1)
-      html += row(
-        "Arrange the museum",
-        "Find everyone a better home. Favourites stay put",
-        btn("Arrange", organise, "buy alt"),
-      );
-    if (owned(HOLD))
-      html += row(
-        tankName(HOLD),
-        `${occupancy(HOLD)} fish · Off display`,
-        btn("Visit", () => tank(HOLD), "buy alt"),
-      );
-    html += lead(
-      `Tickets accumulate for up to ${offlineHours()} hours away. Collect them to spend on fishing or the museum.`,
-    );
+    html += '<div class="suggestion"></div>';
     show(html);
 
     const gallery = el.querySelector(".gallery"),
       cards = [...gallery.children],
-      dots = el.querySelectorAll("[data-dot]");
+      dots = el.querySelectorAll("[data-dot]"),
+      collectButton = el.querySelector(".collect"),
+      feedButton = el.querySelector(".feed"),
+      paint = cards.map((card, n) => liveTank(card.querySelector("canvas"), list[n]));
     const middle = (card) => card.offsetLeft - (gallery.clientWidth - card.offsetWidth) / 2;
     function slide(i) {
       gallery.scrollTo({
@@ -479,58 +588,85 @@ export function museum(el, saveChanges, openSketch, start) {
         behavior: calm ? "auto" : "smooth",
       });
     }
-    function mark() {
+    function summary() {
+      const i = at,
+        acts = [],
+        b = controls(acts),
+        { water, count } = setOf(i);
+      dots.forEach((d) => d.setAttribute("aria-current", String(+d.dataset.dot === i)));
+      const pinLabel = front === i ? "Shown first" : "Show first";
+      const pin =
+        list.length > 1
+          ? b(
+              front === i ? "★" : "☆",
+              () => {
+                a.front = i;
+                saveChanges();
+                A.tap();
+                home();
+              },
+              "pin",
+              front === i,
+              `aria-label="${pinLabel}" title="${pinLabel}"`,
+            )
+          : "";
+      page(
+        el.querySelector(".current-tank"),
+        `<div class="plate"><h3>${tankName(i)}</h3>${pin}</div>` +
+          b(
+            `${occupancy(i)} fish · <span id="tankRate"></span> ›`,
+            () => earnings(i),
+            "tank-rate",
+          ) +
+          b(`${WATERS[water].name} · ${count}/8 ›`, () => shelf(i), "progress"),
+        acts,
+      );
+      const tips = [];
+      page(el.querySelector(".suggestion"), tip(i, controls(tips)), tips);
+      update();
+    }
+    gallery.scrollLeft = middle(cards[list.indexOf(at)]);
+    gallery.onscroll = () => {
+      if (!el.contains(gallery)) return;
       const near = cards.reduce((x, y) =>
         Math.abs(middle(y) - gallery.scrollLeft) < Math.abs(middle(x) - gallery.scrollLeft) ? y : x,
       );
+      if (at === +near.dataset.tank) return;
       at = +near.dataset.tank;
-      dots.forEach((d) => d.setAttribute("aria-current", String(+d.dataset.dot === at)));
-    }
-    gallery.scrollLeft = middle(cards[list.indexOf(at)]);
-    gallery.onscroll = mark;
-    mark();
-    const talk = new Map(list.map((i) => [i, chatter(i)])),
-      people = new Map(list.map((i) => [i, crowd(i)]));
-    // Nobody is being looked at from out here.
-    for (const i of list) lifeOf(i).pick = 0;
-    let frame = 0,
-      was = null;
+      summary();
+    };
+    // Only a sliver of each neighbour is visible between swipes.
+    let previousLeft,
+      frame = 0;
     scene = (time) => {
       const left = gallery.scrollLeft,
-        // The neighbours peeking in at the edges can move more slowly, unless they are sliding by.
-        everyone = left !== was || frame++ % 5 === 0;
-      was = left;
-      for (const card of cards) {
-        // Only the exhibits in view are alive.
+        moving = left !== previousLeft;
+      previousLeft = left;
+      frame++;
+      cards.forEach((card, n) => {
+        if (!moving && frame % 5 && list[n] !== at) return;
         if (
-          card.offsetLeft > left + gallery.clientWidth ||
-          card.offsetLeft + card.offsetWidth < left
+          card.offsetLeft < left + gallery.clientWidth &&
+          card.offsetLeft + card.offsetWidth > left
         )
-          continue;
-        const i = +card.dataset.tank;
-        if (i !== at && !everyone) continue;
-        paintTank(card.querySelector("canvas"), a.tanks[i], residents(i), time, {
-          life: lifeOf(i),
-          people: people.get(i),
-        });
-        if (i === at) talk.get(i)(time);
-      }
+          paint[n](time);
+      });
     };
-    scene(performance.now() / 1000);
-    const collectButton = el.querySelector(".collect"),
-      rank = a.rank;
     update = () => {
-      if (rank !== a.rank) return home();
-      $("rank").textContent = "★".repeat(a.rank) + " " + ranks[a.rank - 1];
+      if (rank !== a.rank && !el.querySelector("dialog")) return home();
       $("visits").textContent = fmt(Math.floor(a.today)) + " visitors today";
       $("income").textContent = fmt(rate()) + " coins/h";
-      el.querySelectorAll("[data-rate]").forEach(
-        (x) => (x.textContent = fmt(stats(+x.dataset.rate).rate)),
-      );
+      const current = stats(at);
+      $("tankRate").textContent = fmt(current.rate) + " coins/h" + (current.fed ? " · Fed" : "");
       collectButton.disabled = a.till < 1;
       collectButton.textContent = "Collect " + fmt(Math.floor(a.till));
+      if (feedButton) {
+        feedButton.disabled = !hungry().length;
+        feedButton.textContent = feedButton.disabled ? "All fed" : "Feed all";
+      }
     };
-    update();
+    summary();
+    scene(performance.now() / 1000);
   }
   function organise() {
     const plan = arrange();
@@ -539,17 +675,42 @@ export function museum(el, saveChanges, openSketch, start) {
     if (!old) return home("The museum has changed. Try again.");
     saveChanges();
     A.win(1);
-    home(`Rearranged for ${fmt(plan.gain)} more coins an hour.`, () => {
+    let receipt = `Rearranged · ${effect({ gain: plan.liveGain, set: null })} now`;
+    // Leaving a fed tank can cancel out the gain for now, so say what it is without food.
+    if (plan.liveGain <= 0 && Object.values(a.tanks).some((t) => t.fed > Date.now()))
+      receipt += `<br>${effect({ gain: plan.gain, set: null })} once feeding wears off`;
+    home(receipt, () => {
       const done = settleInto(old);
       saveChanges();
       home(done ? "Everyone is back where they were." : "The museum has changed since then.");
     });
   }
-  function build() {
-    reset("Expand");
+  function tabs(options, active) {
+    return (
+      '<div class="tabs">' +
+      options
+        .map(([label, action], n) =>
+          btn(label, action, "", false, `aria-pressed="${n === active}"`),
+        )
+        .join("") +
+      "</div>"
+    );
+  }
+  const shopTabs = (active) =>
+    back() +
+    tabs(
+      [
+        ["Tanks", () => shop()],
+        ["Facilities", () => facilities()],
+      ],
+      active,
+    ) +
+    wallet();
+
+  function shop() {
+    reset("Upgrades");
     show(
-      back() +
-        wallet() +
+      shopTabs(0) +
         exhibits
           .map(({ name, size, cost }, i) => {
             const reason = requirement(i);
@@ -557,13 +718,13 @@ export function museum(el, saveChanges, openSketch, start) {
               name,
               `${owned(i) ? capacity(i) : size + 2 * level("space")} places${reason ? " · " + reason : ""}`,
               owned(i)
-                ? btn("Visit", () => tank(i), "buy alt")
+                ? btn("Visit", () => visit(i), "buy alt")
                 : btn(
                     fmt(cost),
                     () =>
                       commit(
                         () => expand(i),
-                        () => tank(i),
+                        () => visit(i),
                       ),
                     "buy",
                     !!reason || cost > S.coins,
@@ -573,12 +734,12 @@ export function museum(el, saveChanges, openSketch, start) {
           .join(""),
     );
   }
-  function shop(scroll = 0) {
+  function facilities(scroll = 0) {
     reset("Upgrades");
     show(
-      back() +
-        wallet() +
-        lead(
+      shopTabs(1) +
+        intro(
+          "facilities",
           `Each visitor pays ${ticket().toFixed(2)} coins. Each upgrade adds its effect per level.`,
         ) +
         Object.entries(upgrades)
@@ -594,7 +755,7 @@ export function museum(el, saveChanges, openSketch, start) {
                   const y = el.scrollTop;
                   commit(
                     () => upgrade(k),
-                    () => shop(y),
+                    () => facilities(y),
                   );
                 },
                 "buy",
@@ -608,24 +769,40 @@ export function museum(el, saveChanges, openSketch, start) {
   }
 
   /* ---------- Requests ---------- */
+  function reputation() {
+    panel(`${"★".repeat(a.rank)} ${ranks[a.rank - 1]}`, () => {
+      if (a.rank === 5)
+        return lead("Your gilded hull is in Gear. A crown of stars awaits in every tank.");
+      const [sp, v, r] = nextRank[a.rank];
+      return (
+        lead(`Next star · ${ranks[a.rank]}`) +
+        row(
+          "Species on display",
+          "Most at once, excluding holding tanks",
+          `<b>${a.record}/${sp}</b>`,
+        ) +
+        (v ? row("Lifetime visitors", "", `<b>${fmt(Math.floor(a.visitors))}/${fmt(v)}</b>`) : "") +
+        (r ? row("Requests met", "", `<b>${requestsMet()}/${r}</b>`) : "") +
+        lead(
+          "Two stars open the gift shop and requests. Three unlock fireflies, four unlock premium frames and five bring museum and boat decorations.",
+        )
+      );
+    });
+  }
   function visitors(message = "", scroll = 0) {
-    reset("Visitors");
-    let html = back() + `<h3>${"★".repeat(a.rank)} ${ranks[a.rank - 1]}</h3>`;
+    reset("Requests");
+    let html = back();
     if (message) html += `<p role="status" class="receipt">${message}</p>`;
     if (a.rank === 1) {
-      html += lead(
-        `Next star · Display three different species at once. Best so far · ${a.record}/3. Fish in holding tanks don't count.`,
+      html +=
+        lead("Requests open at two stars.") + btn("View star progress", reputation, "buy alt");
+    } else {
+      html += intro(
+        "requests",
+        "Visitors ask for new catches. Standing requests use any fish in one exhibit. Neither expires.",
       );
-    } else if (a.rank < 5) {
-      const [sp, v, r] = nextRank[a.rank];
-      html += lead(
-        `Next star · ${a.record}/${sp} species on display at once (best), <span id="visitorProgress">${fmt(Math.floor(a.visitors))}</span>/${fmt(v)} visitors and ${Math.min(requestsMet(), r)}/${r} requests.`,
-      );
-    } else html += lead("Your gilded hull is in Gear. A crown of stars awaits in every tank.");
-    const asks = openAsks();
-    if (asks.length) {
-      html += "<h3>At the door</h3>" + lead("There is no hurry. They will come back tomorrow.");
-      asks.forEach((ask, k) => {
+      const groups = { ready: [], door: [], standing: [], done: [] };
+      openAsks().forEach((ask, k) => {
         const gift =
             ask.gift === "place"
               ? "an extra place"
@@ -633,187 +810,149 @@ export function museum(el, saveChanges, openSketch, start) {
                 ? ornaments[ask.gift].toLowerCase()
                 : "",
           met = answered(ask);
-        html +=
-          `<div class="ask"><h3>${askTitle(ask)}</h3><p class="quote">“${askLine(ask)}”<br><span>${askFrom(ask)}</span></p><p>${askGoal(ask)}</p><p><b>${fmt(ask.pay)} coins${gift ? ` and ${gift}` : ""}</b></p><div class="ask-foot">` +
-          btn(
-            met ? "Claim" : "Waiting",
-            () => {
-              if (!claimAsk(k)) return visitors();
-              saveChanges();
-              A.coin();
-              visitors(
-                `${askFrom(ask)} left ${fmt(ask.pay)} coins${ask.gift === "place" ? ". One exhibit has an extra place" : gift ? ` and brought ${gift} for your tanks` : ""}.`,
-              );
-            },
-            "buy",
-            !met,
-          ) +
-          btn(
-            "Ask somebody else",
-            () => {
-              const y = el.scrollTop;
-              commit(
-                () => passAsk(k),
-                () => visitors("", y),
-              );
-            },
-            "buy alt",
-          ) +
-          "</div></div>";
+        groups[met ? "ready" : "door"].push(
+          `<div class="ask"><h3>${askTitle(ask)}</h3><p class="quote">“${askLine(ask)}”<br><span>${askFrom(ask)}</span></p><p>${askGoal(ask)}</p><p><b>${fmt(ask.pay)} coins${gift ? " and " + gift : ""}</b></p><div class="ask-foot">` +
+            (met
+              ? btn("Claim", () => {
+                  if (!claimAsk(k)) return visitors();
+                  saveChanges();
+                  A.coin();
+                  visitors(
+                    `${askFrom(ask)} left ${fmt(ask.pay)} coins${ask.gift === "place" ? ". One exhibit has an extra place" : gift ? " and brought " + gift + " for your tanks" : ""}.`,
+                  );
+                })
+              : btn(
+                  "Ask somebody else",
+                  () => {
+                    const y = el.scrollTop;
+                    commit(
+                      () => passAsk(k),
+                      () => visitors("", y),
+                    );
+                  },
+                  "buy alt",
+                )) +
+            "</div></div>",
+        );
       });
-      saveChanges();
-    }
-    if (a.rank >= 2) {
-      html +=
-        "<h3>Standing requests</h3>" +
-        lead("Arrange the fish in one exhibit, then collect your reward. Requests never expire.");
-      const order = requests
-        .map((_, n) => n)
-        .sort((x, y) => a.done.includes(x) - a.done.includes(y));
-      for (const n of order) {
-        const [title, desc, pay] = requests[n],
+      requests.forEach(([title, desc, pay], n) => {
+        const met = ready(n),
           done = a.done.includes(n);
-        html += row(
-          title,
-          desc + ` · ${fmt(pay)} coins and ${ornaments[n + 1].toLowerCase()}`,
-          btn(
-            done ? "Done" : ready(n) ? "Claim" : "Waiting",
-            () =>
-              commit(
-                () => claim(n),
-                () => visitors(),
-              ),
-            "buy",
-            !ready(n),
+        groups[done ? "done" : met ? "ready" : "standing"].push(
+          row(
+            title,
+            `${desc}<br>${fmt(pay)} coins and ${ornaments[n + 1].toLowerCase()}`,
+            met
+              ? btn("Claim", () =>
+                  commit(
+                    () => claim(n),
+                    () =>
+                      visitors(`Claimed ${fmt(pay)} coins and ${ornaments[n + 1].toLowerCase()}.`),
+                  ),
+                )
+              : "",
           ),
         );
-      }
+      });
+      for (const [key, heading] of [
+        ["ready", "Ready to claim"],
+        ["door", "At the door"],
+        ["standing", "Standing requests"],
+      ])
+        if (groups[key].length)
+          html += `<h3 class="requests-heading">${heading}</h3>` + groups[key].join("");
+      if (groups.done.length)
+        html += `<details><summary>Completed · ${groups.done.length}</summary>${groups.done.join("")}</details>`;
+      saveChanges();
     }
-    html += lead(
-      "Two stars open the gift shop and requests. Three unlock fireflies, four unlock premium exhibits and five bring museum and boat decorations.",
-    );
     show(html, scroll);
     const rank = a.rank;
     update = () => {
-      if (rank !== a.rank) return visitors();
-      const progress = $("visitorProgress");
-      if (progress) progress.textContent = fmt(Math.floor(a.visitors));
+      if (rank !== a.rank && !el.querySelector("dialog")) visitors();
     };
   }
 
-  /* ---------- One exhibit ---------- */
-  const HINT = "Tap a fish to meet it, or the water to drop some food.";
-  // A live tank that answers taps: a fish shows its placard, the water gets food.
-  function liven(i) {
-    const cv = el.querySelector(".tank canvas"),
-      card = el.querySelector(".placard"),
-      life = lifeOf(i),
-      talk = chatter(i),
-      people = crowd(i);
-    let swimmers = [];
-    life.pick = 0;
-    scene = (time) => {
-      swimmers = paintTank(cv, a.tanks[i], residents(i), time, { life, people });
-      talk(time);
-    };
-    scene(performance.now() / 1000);
-    function meet(p) {
-      life.pick = p ? p.uid : 0;
-      card.hidden = false;
-      card.classList.toggle("met", !!p);
-      if (!p) return void (card.innerHTML = HINT);
-      const acts = [],
-        b = controls(acts);
-      const html =
-        `${picture(p)}<div><h3>${name(p)}</h3><p>${p.name ? displayName(p) + " · " : ""}${p.cm} cm · ${quality(p)} · ${p.personality}</p><p class="note">${BY[p.id].note}</p></div><div class="placard-foot">` +
-        b(
-          p.fav ? "♥ Favourite" : "♡ Favourite",
-          () => {
-            p.fav = !p.fav;
-            saveChanges();
-            A.tap();
-            meet(p);
-          },
-          "buy alt",
-        ) +
-        b("More", () => detail(p), "buy alt") +
-        "</div>";
-      card.innerHTML = html;
-      paintMinis(card);
-      card.querySelectorAll("[data-act]").forEach((x) => (x.onclick = acts[+x.dataset.act]));
-    }
-    cv.onclick = (e) => {
-      const box = cv.getBoundingClientRect(),
-        x = e.clientX - box.left,
-        y = e.clientY - box.top,
-        p = fishAt(swimmers, x, y);
-      if (p) {
-        A.tap();
-        greet(life, p, x / box.width);
-        meet(p);
-      } else if (residents(i).length) {
-        // The hint has been understood, so clear the view.
-        card.hidden = card.parentElement.classList.contains("watching") && !life.pick;
-        dropFood(life, x / box.width, y / box.height);
-        A.plop();
-        if (feed(i)) saveChanges();
-        update?.();
-      }
-    };
-  }
   function watch(i) {
     reset(tankName(i));
     show(
-      `<div class="tank watching"><canvas role="img" aria-label="${tankName(i)}"></canvas>${says(i)}${btn("‹ Back", () => tank(i), "over")}<div class="placard" aria-live="polite">${HINT}</div></div>`,
+      `<div class="tank watching"><canvas role="img" aria-label="${tankName(i)}"></canvas>${says(i)}${btn("‹ Back", () => home(), "over")}</div>`,
     );
-    liven(i);
+    scene = liveTank(el.querySelector(".watching canvas"), i);
+    scene(performance.now() / 1000);
     el.querySelector(".over").focus();
   }
-  // Eight outlines for the water this exhibit is closest to completing
-  function shelf(i) {
-    const { water, members, count } = setOf(i);
-    return (
-      `<h3>${WATERS[water].name} · ${count}/8</h3><div class="shelf">` +
-      members
-        .map(({ f, here, elsewhere }) => {
-          const seen = !!S.sp[f.id],
-            where = here
-              ? "Here"
-              : elsewhere
-                ? tankName(elsewhere.tank)
-                : seen
-                  ? "Not kept"
-                  : "Not yet seen";
-          return btn(
-            `${mini(f.id, false, here)}<b>${seen ? f.name : "?"}</b><span>${where}</span>`,
-            () => openSketch(f.id, i),
-            "kind" + (here ? " here" : ""),
-          );
-        })
-        .join("") +
-      "</div>"
+  function earnings(i) {
+    const current = stats(i),
+      left = Math.ceil((a.tanks[i].fed - Date.now()) / 60000);
+    panel(
+      "Ticket income",
+      () =>
+        row(
+          "Night Museum",
+          `${ticket().toFixed(2)} coins per visitor · Up to ${offlineHours()} hours away`,
+          `<b>${fmt(rate())} coins/h</b>`,
+        ) +
+        row(
+          tankName(i),
+          `${fmt(current.visitors)} visitors/h`,
+          `<b>${fmt(current.rate)} coins/h</b>`,
+        ) +
+        lead(
+          `${current.base.toFixed(1)} points` +
+            current.bonuses
+              .map(
+                ([k, n, count]) =>
+                  `<br>${k} · +${n}% for ${count === current.fish.length ? "everyone" : count + " of " + current.fish.length}`,
+              )
+              .join("") +
+            (left > 0 ? `<br>Fed · 10% more visitors for ${left} min` : ""),
+        ) +
+        "<details><summary>How appeal works</summary>" +
+        lead(
+          "Common fish are worth 2 points, uncommon 5, rare 12 and legends 20. Moonlit fish are worth double, and trophies half as much again. Each point brings one visitor an hour.",
+        ) +
+        lead(
+          "Bonuses go only to the fish that qualify. A second fish of the same kind anywhere in the museum earns half, a third a third. Small schooling fish earn in full up to three.",
+        ) +
+        "</details>",
     );
   }
+
+  function shelf(i) {
+    const { water, members, count } = setOf(i);
+    panel(
+      `${WATERS[water].name} · ${count}/8`,
+      (b) =>
+        '<div class="shelf">' +
+        members
+          .map(({ f, here, elsewhere }) => {
+            const seen = !!S.sp[f.id],
+              where = here
+                ? "Here"
+                : elsewhere
+                  ? tankName(elsewhere.tank)
+                  : seen
+                    ? "Not kept"
+                    : "Not yet seen";
+            return b(
+              `${mini(f.id, false, here)}<b>${seen ? f.name : "?"}</b><span>${where}</span>`,
+              () => openSketch(f.id, i),
+              "kind" + (here ? " here" : ""),
+            );
+          })
+          .join("") +
+        "</div>" +
+        lead("A complete set earns 40% more."),
+    );
+  }
+
   // One thing worth doing, with the button that does it.
-  function tip(i) {
-    const t = a.tanks[i],
-      best = advice(i);
-    if (!best)
-      return a.rank >= 4 && !t.premium && S.coins >= premiumCost
-        ? row(
-            "Premium frame",
-            "25% more appeal for everyone here",
-            btn(fmt(premiumCost), () =>
-              commit(
-                () => promote(i),
-                () => tank(i),
-              ),
-            ),
-          )
-        : "";
+  function tip(i, btn) {
+    const best = advice(i);
+    if (!best) return "";
     if (best.kind === "set")
       return `<p class="lead tip-line">${best.left === 1 ? "One more kind completes" : `${best.left} more kinds complete`} ${WATERS[best.w].name}. A complete set earns 40% more.</p>`;
-    const again = () => tank(i, el.scrollTop);
+    const again = () => visit(i);
     if (best.kind === "scenery")
       return row(
         `Try ${WATERS[best.w].name} scenery`,
@@ -831,131 +970,192 @@ export function museum(el, saveChanges, openSketch, start) {
       picture(best.p),
     );
   }
-  function tank(i, scroll = 0) {
-    reset(tankName(i));
-    if (i !== HOLD) at = i;
-    const fish = residents(i),
-      t = a.tanks[i];
+  function fishList(i, scroll = 0) {
+    reset("Fish");
+    const fish = residents(i);
     let html = back();
-    if (t && fish.length > 4)
-      html += btn(
-        "Manage fish ↓",
-        () => {
-          const root = el.querySelector(".residents");
-          showResidents(root);
-          root.querySelector("select").focus({ preventScroll: true });
-        },
-        "back jump",
+    if (owned(HOLD))
+      html += tabs(
+        [
+          [tankName(at), () => fishList(at)],
+          ["Holding", () => fishList(HOLD)],
+        ],
+        i === HOLD ? 1 : 0,
       );
-    if (t) {
-      html +=
-        `<div class="tank"><canvas role="img" aria-label="${tankName(i)}, ${fish.length} fish"></canvas>${says(i)}${btn("Watch", () => watch(i), "over")}</div>` +
-        `<div class="placard" aria-live="polite">${fish.length ? HINT : "Keep your next catch here or move a fish from another tank."}</div>` +
-        `<div class="till"><div><b id="tankRate"></b><p id="fed"></p></div>` +
-        btn(
-          "Feed",
+    html += `<h3>${tankName(i)} · ${occupancy(i)}</h3>`;
+    if (i === HOLD)
+      html += intro(
+        "holding",
+        "Fish in holding earn no tickets and don’t count toward requests or stars.",
+      );
+    if (fish.length) html += '<div class="residents"></div>';
+    else
+      html += lead(
+        i === HOLD
+          ? "Nobody in holding."
+          : "Keep your next catch here or move a fish from another tank.",
+      );
+    show(html);
+    if (!fish.length) return;
+    if (!lists.has(i)) lists.set(i, { sort: "oldest", query: "", page: 0 });
+    residentList(el.querySelector(".residents"), fish, lists.get(i), resident);
+    el.scrollTop = scroll;
+  }
+
+  function resident(p) {
+    panel(
+      name(p),
+      (b) =>
+        `<div class="placard">${picture(p)}<div><p>${p.name ? displayName(p) + " · " : ""}${info(p)}</p><p class="note">${BY[p.id].note}</p></div>` +
+        b(
+          p.fav ? "♥" : "♡",
           () => {
-            if (!feed(i)) return;
-            dropFood(lifeOf(i));
-            saveChanges();
-            A.plop();
-            update();
-          },
-          "buy feed",
-        ) +
-        "</div>" +
-        tip(i) +
-        shelf(i);
-    } else html += lead("Fish here earn no tickets. Move them to an exhibit when you have space.");
-    html += `<h3 class="sec-title">Residents · ${occupancy(i)}</h3>`;
-    if (!fish.length)
-      html += lead(t ? "Nobody lives here yet." : "Keep a catch here when your exhibits are full.");
-    else html += '<div class="residents"></div>';
-    if (t) {
-      const front = (owned(a.front) ? a.front : 0) === i;
-      html +=
-        '<div class="museum-nav tank-nav">' +
-        btn("Scenery", () => decorate(i), "buy alt") +
-        btn(
-          front ? "Shown first" : "Show first",
-          () => {
-            a.front = i;
+            p.fav = !p.fav;
+            el.querySelector("dialog").dataset.changed = p.tank;
             saveChanges();
             A.tap();
-            tank(i, el.scrollTop);
+            resident(p);
           },
-          "buy alt",
-          front,
+          "heart",
+          false,
+          `aria-label="Favourite" aria-pressed="${!!p.fav}"`,
         ) +
         "</div>" +
-        '<details><summary>What this exhibit earns</summary><div id="sums"></div>' +
+        '<div class="museum-nav">' +
+        b("Rename", () => rename(p), "buy alt") +
+        b("Move", () => relocate(p), "buy alt") +
+        "</div>" +
+        b("More details ›", () => detail(p), "more"),
+    );
+  }
+  const backToFish = (p, b) => b("‹ " + name(p), () => resident(p), "back");
+  function rename(p) {
+    const dialog = panel(
+      "Rename",
+      (b) =>
+        backToFish(p, b) +
+        '<div class="naming"><input aria-label="Fish name" placeholder="Give me a name" maxlength="24" autocomplete="off">' +
+        b("Done", () => resident(p)) +
+        "</div>",
+    );
+    const input = dialog.querySelector("input");
+    input.value = p.name;
+    input.oninput = () => {
+      p.name = input.value.trim().slice(0, 24);
+      dialog.dataset.changed = p.tank;
+      saveChanges();
+    };
+    input.onkeydown = (e) => {
+      if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        resident(p);
+      }
+    };
+    input.focus();
+    input.select();
+  }
+  function detail(p) {
+    panel(
+      "Resident",
+      (b) =>
+        backToFish(p, b) +
+        `<h3>${displayName(p)}</h3>` +
+        lead(info(p)) +
         lead(
-          "Common fish are worth 2 points, uncommon 5, rare 12 and legends 20. Moonlit fish are worth double, and trophies half as much again. Each point brings one visitor an hour.",
+          `${p.personality} · ${WATERS[BY[p.id].w].name} · ${WXN[p.weather] || "clear skies"} · ${new Date(p.caught).toLocaleDateString()}`,
         ) +
         lead(
-          "Bonuses go only to the fish that qualify, so a newcomer never costs the others theirs. A second fish of the same kind anywhere in the museum earns half, a third a third. Small schooling fish earn in full up to three.",
+          `${fmt(Math.floor(p.visitors))} visitors attracted · ${fmt(Math.floor(p.earned))} coins earned`,
         ) +
-        "</details>";
-      if (a.rank >= 4 && !t.premium)
-        html += row(
-          "Premium exhibit",
-          "Gilded frame and 25% more appeal · " + fmt(S.coins) + " coins available",
-          btn(
-            fmt(premiumCost),
-            () =>
-              commit(
-                () => promote(i),
-                () => tank(i),
-              ),
-            "buy",
-            S.coins < premiumCost,
-          ),
-        );
-    }
-    show(html);
-    if (fish.length) {
-      if (!lists.has(i)) lists.set(i, { sort: "oldest", query: "", page: 0 });
-      const list = lists.get(i);
-      residentList(el.querySelector(".residents"), fish, list, (p) => {
-        list.scroll = el.scrollTop;
-        detail(p);
-      });
-    }
-    el.scrollTop = scroll;
-    if (t) {
-      liven(i);
-      const b = el.querySelector(".feed");
-      update = () => {
-        const left = Math.ceil((t.fed - Date.now()) / 60000),
-          current = stats(i);
-        $("tankRate").textContent = fmt(current.rate) + " coins/h";
-        $("fed").textContent =
-          fmt(current.visitors) + " visitors an hour" + (left > 0 ? ` · Fed, ${left} min` : "");
-        $("sums").innerHTML = lead(
-          `${current.base.toFixed(1)} points` +
-            current.bonuses
-              .map(
-                ([k, n, count]) =>
-                  `<br>${k} · +${n}% for ${count === fish.length ? "everyone" : `${count} of ${fish.length}`}`,
+        (p.fav ? lead("Visitors notice favourites, and Arrange leaves them in place.") : "") +
+        b("Release…", () => confirmRelease(p), "wide alt"),
+    );
+  }
+  function confirmRelease(p) {
+    const i = p.tank,
+      fromList = !!el.querySelector(".residents"),
+      scroll = el.scrollTop;
+    panel(
+      "Release this fish?",
+      (b) =>
+        lead(
+          `Release ${name(p)} back into ${WATERS[BY[p.id].w].name}? You won’t be paid again, and this cannot be undone.`,
+        ) +
+        b(
+          "Release for good",
+          () =>
+            commit(
+              () => move(p, null),
+              () => (fromList ? fishList(i, scroll) : home()),
+            ),
+          "wide danger",
+        ) +
+        b("Keep this fish", () => resident(p), "wide alt"),
+      true,
+    );
+  }
+  function relocate(p) {
+    const others = destinations().filter((d) => d !== p.tank);
+    panel(
+      "Move fish",
+      (b) =>
+        backToFish(p, b) +
+        (others.length
+          ? others
+              .map((dest) =>
+                row(
+                  tankName(dest),
+                  `${occupancy(dest)} · ${room(dest) ? effect(forecast([[p, dest]])) : "Full"}`,
+                  room(dest)
+                    ? b("Move", () =>
+                        commit(
+                          () => move(p, dest),
+                          () => visit(dest),
+                        ),
+                      )
+                    : b("Swap…", () => trade(p, dest), "buy alt"),
+                ),
               )
-              .join("") +
-            (left > 0 ? "<br>Fed · 10% more visitors" : ""),
-        );
-        b.disabled = left > 0 || !fish.length;
-        b.textContent = left > 0 ? "Fed" : "Feed";
-      };
-      update();
-    }
+              .join("")
+          : lead("Add another tank to move this fish.") + b("Upgrades", () => shop(), "buy alt")),
+    );
+  }
+  function trade(p, dest) {
+    const dialog = panel(
+      "Swap",
+      (b) =>
+        b("‹ Move fish", () => relocate(p), "back") +
+        lead(`Choose a fish from ${tankName(dest)} to trade places with ${name(p)}.`) +
+        '<div class="residents"></div>',
+    );
+    residentList(
+      dialog.querySelector(".residents"),
+      residents(dest),
+      { sort: "gain", query: "", page: 0 },
+      (q) =>
+        commit(
+          () => swap(p, q),
+          () => visit(dest),
+        ),
+      (q) =>
+        forecast([
+          [p, dest],
+          [q, p.tank],
+        ]),
+    );
   }
   function decorate(i, scroll = 0) {
-    reset("Scenery");
+    reset("Decorate");
     const t = a.tanks[i],
       owned = ornamentsOwned(),
       before = rate();
     const choice = (attr, n, label, on, act) =>
-      btn(`<canvas></canvas><b>${label}</b>`, act, "swatch").replace(
-        "<button",
-        `<button aria-pressed="${on}" data-${attr}="${n}"`,
+      btn(
+        `<canvas></canvas><b>${label}</b>`,
+        act,
+        "swatch",
+        false,
+        `aria-pressed="${on}" data-${attr}="${n}"`,
       );
     const redo = (note) => {
       const y = el.scrollTop;
@@ -965,9 +1165,11 @@ export function museum(el, saveChanges, openSketch, start) {
       $("sceneNote").innerHTML = note;
     };
     show(
-      btn("‹ Exhibit", () => tank(i), "back") +
+      back() +
         '<div class="tank preview"><canvas></canvas></div>' +
-        `<p class="lead" id="sceneNote" role="status">Fish from the water you choose earn 15% more.</p>` +
+        '<div id="sceneNote" role="status">' +
+        intro("decor", "Fish from the water you choose earn 15% more.") +
+        "</div>" +
         '<div class="swatches">' +
         WATERS.slice(0, S.open)
           .map((w, n) =>
@@ -977,11 +1179,12 @@ export function museum(el, saveChanges, openSketch, start) {
           )
           .join("") +
         "</div><h3>Ornaments</h3>" +
-        lead(
-          owned.length
-            ? `Choose up to ${MAX_ORNAMENTS}. They are only for looking at.`
-            : "Earn decorations through requests and stars.",
-        ) +
+        (owned.length
+          ? intro(
+              "ornaments",
+              `Choose up to ${MAX_ORNAMENTS} ornaments. They only change how the tank looks.`,
+            )
+          : lead("Earn decorations through requests and stars.")) +
         '<div class="swatches">' +
         owned
           .map((n) =>
@@ -991,7 +1194,27 @@ export function museum(el, saveChanges, openSketch, start) {
             }),
           )
           .join("") +
-        "</div>",
+        "</div>" +
+        (a.rank >= 4
+          ? row(
+              "Premium frame",
+              t.premium
+                ? "Gilded · 25% more appeal"
+                : `25% more appeal · ${fmt(S.coins)} coins available`,
+              t.premium
+                ? "Owned"
+                : btn(
+                    fmt(premiumCost),
+                    () =>
+                      commit(
+                        () => promote(i),
+                        () => decorate(i, el.scrollTop),
+                      ),
+                    "buy",
+                    S.coins < premiumCost,
+                  ),
+            )
+          : ""),
       scroll,
     );
     const cv = el.querySelector(".preview canvas"),
@@ -1018,101 +1241,7 @@ export function museum(el, saveChanges, openSketch, start) {
       paintOrnament(c, n, small.clientWidth / 2, ground, 0, () => 0.5, WATERS[t.habitat].water[2]);
     });
   }
-  function detail(p, confirm = false) {
-    const i = p.tank;
-    reset("Resident");
-    const go = () => tank(i, lists.get(i)?.scroll || 0);
-    let html =
-      btn("‹ " + tankName(i), go, "back") +
-      `<canvas class="portrait"></canvas><h3>${displayName(p)}</h3>` +
-      lead(info(p));
-    if (confirm) {
-      html +=
-        lead(`Release ${name(p)} back into ${WATERS[BY[p.id].w].name}? You won’t be paid again, and this cannot be undone.`) +
-        btn("Release for good", () => commit(() => move(p, null), go), "wide danger") +
-        btn("Keep this fish", () => detail(p), "wide alt");
-    } else {
-      html +=
-        `<p class="note">${BY[p.id].note}</p>` +
-        `<div class="naming"><input id="nickname" aria-label="Fish name" placeholder="Give me a name" maxlength="24" autocomplete="off">` +
-        btn("Rename", () => detail(p)) +
-        "</div>" +
-        lead(
-          `${p.personality} · ${WATERS[BY[p.id].w].name} · ${WXN[p.weather] || "clear skies"} · ${new Date(p.caught).toLocaleDateString()}`,
-        ) +
-        lead(
-          `${fmt(Math.floor(p.visitors))} visitors attracted · ${fmt(Math.floor(p.earned))} coins earned`,
-        ) +
-        row(
-          p.fav ? "♥ Favourite" : "Favourite",
-          "Visitors notice favourites, and arranging never moves them",
-          btn(
-            p.fav ? "Remove" : "Add",
-            () => {
-              p.fav = !p.fav;
-              saveChanges();
-              A.tap();
-              detail(p);
-            },
-            "buy alt",
-          ),
-        );
-      for (const dest of destinations().filter((d) => d !== i))
-        html += row(
-          tankName(dest),
-          `${occupancy(dest)} · ${room(dest) ? effect(forecast([[p, dest]])) : "Full"}`,
-          room(dest)
-            ? btn("Move", () =>
-                commit(
-                  () => move(p, dest),
-                  () => tank(dest),
-                ),
-              )
-            : btn("Swap…", () => trade(p, dest), "buy alt"),
-        );
-      html += btn("Release…", () => detail(p, true), "wide alt");
-    }
-    show(html, 0, confirm);
-    if (!confirm) {
-      // Save while typing, so moving the fish or going back keeps the name.
-      const input = $("nickname");
-      input.value = p.name;
-      input.oninput = () => {
-        p.name = input.value.trim().slice(0, 24);
-        saveChanges();
-      };
-      input.onkeydown = (e) => {
-        if (e.key === "Enter" && !e.isComposing) detail(p);
-      };
-    }
-    paintInto(el.querySelector(".portrait"), p.lit ? litOf(BY[p.id]) : BY[p.id], true);
-  }
-  function trade(p, dest) {
-    reset("Swap");
-    show(
-      btn("‹ " + name(p), () => detail(p), "back") +
-        lead(info(p)) +
-        lead(`Choose a fish from ${tankName(dest)} to trade places with ${name(p)}.`) +
-        '<div class="residents"></div>',
-    );
-    residentList(
-      el.querySelector(".residents"),
-      residents(dest),
-      { sort: "gain", query: "", page: 0 },
-      (q) =>
-        commit(
-          () => swap(p, q),
-          () => tank(dest),
-        ),
-      (q) =>
-        forecast([
-          [p, dest],
-          [q, p.tank],
-        ]),
-    );
-  }
-  if (start !== undefined && owned(start)) tank(start);
-  else home();
+  home();
   let lastPaint = 0;
   return (now) => {
     if (scene && now - lastPaint > (calm ? 1000 : 33)) {

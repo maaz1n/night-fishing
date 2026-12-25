@@ -278,6 +278,26 @@ export function forecast(changes) {
     set: done && kindsFrom(now, tank, w) < 8 ? w : null,
   };
 }
+// Keep the picker and the catch shortcut in the same order. Holding is always last.
+export function availableHomes(p) {
+  return destinations()
+    .filter(room)
+    .map((i) => ({ i, change: forecast([[p, i]]) }))
+    .sort((x, y) => (x.i === HOLD) - (y.i === HOLD) || y.change.gain - x.change.gain);
+}
+export function bestHome(p) {
+  const [first, second] = availableHomes(p);
+  if (!first || first.i === HOLD) return;
+  // A difference smaller than the displayed precision looks like a tie.
+  if (
+    second &&
+    second.i !== HOLD &&
+    Math.round(first.change.gain) === Math.round(second.change.gain)
+  )
+    return;
+  return first;
+}
+
 // The water an exhibit is closest to completing, and where its eight kinds are now.
 export function setOf(i) {
   const fish = residents(i),
@@ -399,7 +419,15 @@ export function arrange(limit = 80) {
         } else [p.tank, q.tank] = [q.tank, p.tank];
       }
   }
-  return { gain: now - before, homes: new Map(layout.map((p) => [p.uid, p.tank])) };
+  // Keep temporary feeding out of the search, but compare the two displayed rates
+  // at the same instant so the receipt matches the change players see.
+  const at = Date.now(),
+    displayed = (fish) => Math.round(rate(fish, a.tanks, at));
+  return {
+    gain: now - before,
+    liveGain: displayed(layout) - displayed(a.fish),
+    homes: new Map(layout.map((p) => [p.uid, p.tank])),
+  };
 }
 // Put everyone where a list of homes says, and return the old homes so it can be undone.
 export function settleInto(homes) {

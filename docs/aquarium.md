@@ -2,23 +2,27 @@
 
 Sketch three different species to open the Little Tank. The third sketch counts immediately. Older saves use the same rule and start with an empty aquarium. Only a new catch can become a resident.
 
-The museum buys a sketch of every catch as it lands, so **Release fish** and **Keep in aquarium** pay the same. The card shows the total, including any bonus for a first sketch or finished study, with the reasons for extra pay on one line below. The fish’s note shows on the first catch and stays in the sketchbook. Its appeal is on the **Keep in aquarium** button. Releasing a resident later pays nothing.
+The museum buys a sketch of every catch as it lands, so **Release fish** and **Keep in aquarium** pay the same. The card shows the total, including any bonus for a first sketch or finished study, with the reasons for extra pay on one line below. The fish’s note shows on the first catch and stays in the sketchbook. The keep button shows its appeal. Releasing a resident later pays nothing.
 
-**Keep in aquarium** opens the destination picker. The sketch, payment, study and story credit are already recorded. Back returns to the catch card. Replacing a resident releases it permanently after confirmation. Every choice shows what it would do to the whole museum's income, and says when it completes a set. The best home comes first. A fish keeps its size, name, personality, moonlight, catch date, weather and lifetime statistics when moved. Holding tanks earn nothing and do not count toward requests or reputation.
+When one exhibit with space offers the highest increase in coins per hour, the catch card offers **Keep in [tank name]**. The shortcut never replaces a fish or sends one to holding. **Choose another tank** opens the full picker. With just one tank, **Replace…** appears only if a resident of the same species can be replaced. If the top exhibits tie at the displayed precision or all exhibits are full, **Keep in aquarium** opens the picker directly.
+
+The sketch, payment, study and story credit are already recorded. Back returns to the catch card. Replacing a resident releases it permanently after confirmation. Every choice shows what it would do to the whole museum's income, and says when it completes a set. The best home comes first. A fish keeps its size, name, personality, moonlight, catch date, weather and lifetime statistics when moved. Holding tanks earn nothing and do not count toward requests or reputation.
 
 When all destinations are full, **Buy & keep** purchases the next holding tank upgrade and puts the catch in one of its four new spaces. The three levels cost 150, 900 and 5,000 coins, the same as in the museum shop. All existing residents stay where they are.
 
-Tap a resident to manage it. **Move** takes it to a tank with space. **Swap** trades places with a fish in a full one, including the holding tanks. Search by species or nickname and sort by catch order, name, appeal, length or quality, or by the best change to income when choosing whom to replace or swap. Each tank remembers its search, sort and page during a museum visit.
+Tap a swimming fish or select it in **Fish** to open a small sheet with its name, heart, **Rename**, **Move** and **More details**. The details include catch history, lifetime earnings and a confirmed release option. Open **Fish → Holding** to manage off-display fish. **Move** takes it to a tank with space. **Swap** trades places with a fish in a full one, including the holding tanks. For lists of five or more fish, search by species or nickname and sort by catch order, name, appeal, length or quality, or by the best change to income when choosing whom to replace or swap. Each tank remembers its search, sort and page during a museum visit.
 
 ## Looking around
 
-- The museum opens on a gallery of live exhibits. Swipe or use the dots. **Show first** in an exhibit puts it at the front.
-- Tap a fish in an exhibit to read its placard, or the water to drop food there. **Watch** fills the screen.
+- Swipe between live tanks or tap the dots. The star beside a tank’s name puts it first. Tap the museum rating for progress toward the next star, or either hourly income for a ticket breakdown.
+- Tap the water to feed the current tank. The fullscreen icon enlarges it and keeps fish and water taps active.
+- **Upgrades** groups new exhibits under **Tanks** and museum improvements under **Facilities**. **Decorate** holds scenery, ornaments and the premium frame.
+- **Requests** puts claimable rewards first. Completed standing requests are folded away. Introductory hints are remembered in the save.
 - Favourites get a heart, are mentioned more by visitors and are never moved by **Arrange**.
-- Each exhibit shows the eight kinds of the water it is closest to completing. Outlines are missing, and open the sketchbook. The sketchbook says what is on display and where.
+- Tap the water name and count to see the eight kinds in the closest set. Outlines mark missing species. Tap a species to open the sketchbook. The sketchbook says what is on display and where.
 - An exhibit suggests the one change that would help it most: scenery, a fish in the holding tanks, or the kinds missing from a set.
 - Up to three ornaments fit in an exhibit, and only change how it looks. A fourth replaces the oldest.
-- The third level of the research desk opens **Arrange**, which finds everyone a better home. It never releases a fish or lowers income, and can be undone until you leave the page.
+- The third level of the research desk opens **Arrange**, which improves income without counting temporary feeding bonuses. The receipt shows the change in the displayed hourly rate, including feeding. If feeding makes that rate stay level or drop, it also shows the gain once feeding wears off. Arrange never releases a fish and can be undone until you leave the page.
 
 ## Swimming
 
@@ -26,7 +30,7 @@ Tap a resident to manage it. **Move** takes it to a tank with space. **Swap** tr
 
 - Each fish picks a place with room around it, swims there, slows down and rests. It steers around the others and stays behind the glass. Tails and legs keep time with the speed.
 - `STYLES` sets how each kind moves. Rays glide, jellyfish pulse up and sink, squid and nautilus jet backwards, and the octopus hovers. The crab, flounder and goby stay on the sand. Two or more of the same schooling species travel together.
-- Fish keep their places when others arrive or leave, and while going between the gallery, an exhibit and **Watch**.
+- Fish keep their places when others arrive or leave, and while going between the gallery and fullscreen.
 - Fish lean into a climb or a dive, brake and whip round to turn, and beat their tails wider and faster at speed. At rest they paddle with their fins, blink and breathe. Crabs, jellyfish and octopuses face the glass and never turn round.
 - `drawFish` takes these as an optional pose. Without one it draws the fish as fishing and the sketchbook show it.
 - A handful of food is fourteen pieces. Each fish swims to a piece of its own and bites it, up to four times a handful and less in a full exhibit. The crab, flounder and goby wait for what sinks. Leftovers fade from the sand. This is only for show: feeding gives the same bonus whether or not anything is eaten.

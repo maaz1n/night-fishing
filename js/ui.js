@@ -1,5 +1,5 @@
-import { museum, catchNote, chooseTank } from "./museum.js";
-import { HOLD, appeal, specimen, unlocked, tankName, newStars } from "./aquarium.js";
+import { museum, catchNote, catchActions, chooseTank } from "./museum.js";
+import { HOLD, keep, specimen, unlocked, tankName, newStars } from "./aquarium.js";
 import {
   WATERS,
   CH2,
@@ -324,7 +324,7 @@ const UI = {
     ]
       .filter(Boolean)
       .join(", ");
-    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags[0]}</p>` : ""}<h2>${f.name}</h2>${e.isNew ? `<p class="note">${f.note}</p>` : ""}<dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd class="kind${f.r}">${RAR[f.r]}</dd></div><div><dt>You earned</dt><dd class="earned">+${fmt(e.pay + e.bonus)}</dd></div></dl>${extra ? `<p class="extra">${extra[0].toUpperCase() + extra.slice(1)}</p>` : ""}${S.caught === 1 ? '<p class="lead">The Night Museum buys your sketches, so the fish can swim home.</p>' : ""}${catchNote(p)}<div class="foot">${unlocked() ? `<button class="wide alt">Release fish</button><button class="wide" id="keepFish">Keep in aquarium<small>${appeal(p)} appeal</small></button>` : '<button class="wide">Release and keep fishing</button>'}</div>`;
+    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags[0]}</p>` : ""}<h2>${f.name}</h2>${e.isNew ? `<p class="note">${f.note}</p>` : ""}<dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd class="kind${f.r}">${RAR[f.r]}</dd></div><div><dt>You earned</dt><dd class="earned">+${fmt(e.pay + e.bonus)}</dd></div></dl>${extra ? `<p class="extra">${extra[0].toUpperCase() + extra.slice(1)}</p>` : ""}${S.caught === 1 ? '<p class="lead">The Night Museum buys your sketches, so the fish can swim home.</p>' : ""}${catchNote(p, save)}${catchActions(p)}`;
     C.scrollTop = 0;
     C.classList.add("on");
     $("veil").classList.add("on");
@@ -353,7 +353,13 @@ const UI = {
       if (ready()) finish();
     };
     if (unlocked()) {
-      C.querySelector("#keepFish").onclick = () => {
+      const kept = (i) => {
+        this.cancelCatch = null;
+        save();
+        finish();
+        toast(`Moved to <b>${tankName(i)}</b>`);
+      };
+      const choose = () => {
         if (!ready()) return;
         const original = [...C.children];
         const back = () => {
@@ -363,12 +369,16 @@ const UI = {
           this.cancelCatch = null;
         };
         this.cancelCatch = back;
-        chooseTank(C, p, (i) => {
-          this.cancelCatch = null;
-          save();
-          finish();
-          toast(`Moved to <b>${tankName(i)}</b>`);
-        }, back);
+        chooseTank(C, p, kept, back);
+      };
+      const picker = C.querySelector("#chooseHome"),
+        quick = C.querySelector("[data-keep]");
+      if (picker) picker.onclick = choose;
+      if (quick) quick.onclick = () => {
+        if (!ready()) return;
+        const i = +quick.dataset.keep;
+        if (keep(p, i)) kept(i);
+        else choose();
       };
     }
     this.refresh();

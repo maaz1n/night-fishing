@@ -828,8 +828,7 @@ div.lrow {
 #card .foot,
 .till,
 .naming,
-.museum-nav,
-.scenery {
+.museum-nav {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -838,6 +837,22 @@ div.lrow {
   flex: 1;
   padding-inline: 4px;
   font-size: clamp(15px, 4.7vw, 18px);
+}
+#card .foot.quick-keep {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+}
+#card .quick-keep [data-keep] {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+#card .quick-keep .alt {
+  font-size: 15px;
+  padding: 8px 4px;
+  min-height: 44px;
+}
+#card [data-keep] .gain {
+  color: var(--moon);
 }
 #card .replace-title {
   margin-top: 18px;
@@ -890,8 +905,7 @@ div.lrow {
   margin-bottom: 6px;
   font-weight: 700;
 }
-.tank,
-.portrait {
+.tank {
   display: block;
   overflow: hidden;
   width: 100%;
@@ -915,8 +929,7 @@ div.lrow {
   color: var(--moon);
   background: #0b1130b8;
 }
-.sheet .over:focus-visible,
-.sheet .tank:focus-visible {
+.sheet .over:focus-visible {
   outline-color: var(--moon);
   outline-offset: -4px;
 }
@@ -940,6 +953,21 @@ div.lrow {
 .says.on {
   opacity: 1;
 }
+.rating {
+  display: block;
+  margin: -10px 0 6px;
+  color: var(--soft);
+  min-height: 38px;
+}
+.viewfinder {
+  position: relative;
+}
+.fullscreen {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+}
 .gallery {
   display: flex;
   gap: 10px;
@@ -955,16 +983,61 @@ div.lrow {
   display: none;
 }
 .exhibit {
-  flex: 0 0 90%;
+  flex: 0 0 100%;
   scroll-snap-align: center;
 }
-.gallery.single .exhibit {
-  flex-basis: 100%;
+.exhibit canvas {
+  cursor: pointer;
 }
 .plate {
-  padding: 8px 4px 0;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
 }
-.plate p,
+.current-tank {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 8px;
+  margin: 2px 0 9px;
+}
+.viewfinder + .current-tank {
+  margin-top: 10px;
+}
+.plate h3 {
+  font-size: 20px;
+}
+.pin,
+.heart {
+  font-size: 26px;
+  color: var(--ink);
+  min-width: 40px;
+  min-height: 40px;
+}
+.pin:disabled {
+  cursor: default;
+}
+.progress,
+.tank-rate {
+  font-size: 14px;
+  text-align: left;
+  min-height: 36px;
+  color: var(--soft);
+}
+.tank-rate {
+  display: block;
+  margin-top: -4px;
+}
+.progress {
+  max-width: 40vw;
+  text-align: right;
+  color: var(--good);
+  margin-top: -4px;
+  font-weight: 700;
+}
+.total {
+  text-align: left;
+}
 .placard p,
 .ask p {
   font-size: 15px;
@@ -1018,40 +1091,55 @@ div.lrow {
 .loss {
   color: #973d39;
 }
-.placard {
-  margin-top: 10px;
-  font-size: 15px;
-  color: var(--soft);
-}
-.placard.met {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: 8px 12px;
-  background: var(--paper2);
-  border-radius: 15px 12px 17px 13px;
-  padding: 11px 13px;
-}
-.museum .placard h3 {
+.museum-panel {
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100%, 620px);
+  max-width: 100%;
+  max-height: 85dvh;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 24px 20px 0 0;
   color: var(--ink);
-  font-size: 18px;
-}
-.museum .note {
-  font-family: var(--serif);
-  font-size: 15.5px;
-  color: var(--ink);
-  margin: 3px 0 0;
-}
-.museum > .note {
-  margin-bottom: 14px;
-}
-.placard-foot {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 8px;
-}
-.placard-foot .buy {
-  flex: 1;
   background: var(--paper);
+  overscroll-behavior: contain;
+}
+.museum-panel::backdrop {
+  background: #0b113070;
+}
+.panel-body {
+  padding: 12px 20px calc(18px + env(safe-area-inset-bottom));
+}
+.panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.panel-title h3 {
+  font-size: 23px;
+}
+.panel-title .x {
+  flex-shrink: 0;
+}
+.placard {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0 16px;
+}
+.placard .note {
+  font-family: var(--serif);
+  color: var(--ink);
+  margin-top: 4px;
+}
+.more {
+  width: 100%;
+  min-height: 44px;
+  color: var(--soft);
 }
 .shelf {
   display: grid;
@@ -1090,8 +1178,8 @@ div.lrow {
 .museum .row + h3 {
   margin-top: 18px;
 }
-.tank-nav {
-  margin-top: 18px;
+.requests-heading {
+  margin: 14px 0 10px;
 }
 .count {
   display: inline-grid;
@@ -1190,27 +1278,14 @@ div.lrow {
   right: auto;
   left: 12px;
 }
-.watching .placard {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: calc(12px + env(safe-area-inset-bottom));
-  max-width: 420px;
-  margin: 0 auto;
-}
-.watching .placard:not(.met) {
-  color: #eef3ff;
-  text-align: center;
-  background: #0b1130b8;
-  border-radius: 16px;
-  padding: 8px 12px;
-}
 .watching .says {
   bottom: 30%;
 }
 .till {
   justify-content: space-between;
-  margin: 14px 0;
+  margin: 10px 0;
+  padding-top: 10px;
+  border-top: 1.5px dashed #9fb1c4;
 }
 .till p,
 .museum details,
@@ -1233,13 +1308,11 @@ div.lrow {
   padding-inline: 3px;
   flex: 1;
 }
-.scenery {
-  flex-wrap: wrap;
-  margin-bottom: 16px;
+.residents {
+  margin-top: 12px;
 }
-.portrait {
-  height: 124px;
-  margin-bottom: 14px;
+#sceneNote:not(:empty) {
+  margin-bottom: 12px;
 }
 .naming {
   margin-bottom: 12px;
@@ -1258,12 +1331,6 @@ div.lrow {
   border-radius: 12px;
   user-select: text;
   -webkit-user-select: text;
-}
-.museum .jump {
-  float: right;
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .resident-tools,
 .resident-pages {
@@ -1330,6 +1397,29 @@ div.lrow {
   gap: 10px;
   color: var(--good);
   margin-bottom: 12px;
+}
+@media (max-height: 720px) {
+  #sheet:has(.viewfinder) {
+    max-height: 96%;
+  }
+  #sheet:has(.viewfinder) header {
+    padding-block: 5px 0;
+  }
+  .rating {
+    margin: -4px 0 4px;
+    min-height: 32px;
+  }
+  .viewfinder .tank {
+    height: clamp(115px, 23vh, 165px);
+  }
+  .current-tank,
+  .museum-nav {
+    margin-bottom: 6px;
+  }
+  .till {
+    margin: 6px 0;
+    padding-top: 6px;
+  }
 }
 @media (max-width: 350px) {
   #nav {
