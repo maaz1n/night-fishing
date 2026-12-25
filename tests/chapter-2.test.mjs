@@ -270,6 +270,19 @@ test(`${runs} seeded 55 m playthroughs from the invitation through the final let
   }
 });
 
+test("the ferry route can be finished on Easy and Hard", () => {
+  for (const level of ["easy", "hard"])
+    for (let seed = 1; seed <= 3; seed++) {
+      start(seed).level = level;
+      for (const w of [5, 6, 7]) {
+        sail(w);
+        fishStop(w);
+      }
+      assert.equal(state.S.level, level);
+      assert.ok(voyage.canCross());
+    }
+});
+
 // Record the fish positions sent to canvas, including which way they face.
 function positions(paint) {
   const points = [];

@@ -1,5 +1,5 @@
 import { settle } from "./aquarium.js";
-import { PPM, WATERS, CH2, FISH, RV, styleOf, POT } from "./data.js";
+import { PPM, WATERS, CH2, FISH, RV, styleOf, POT, LEVELS } from "./data.js";
 import { S, G } from "./state.js";
 import { save, applyPending } from "./save.js";
 import { R, clamp, lerp, pick, fmt, calm } from "./util.js";
@@ -11,6 +11,7 @@ import { toast, UI } from "./ui.js";
 import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep } from "./voyage.js";
 
 /* ---------- Rules ---------- */
+const level = () => LEVELS[S.level];
 const sense = () => 78 + S.up.lure * 17;
 function press() {
   if (G.hold || UI.open || G.cool > 0 || G.fading || G.mode === "watch") return;
@@ -244,8 +245,10 @@ const tough = () => WATERS[S.loc].tough ?? S.loc;
 const power = (o) => 0.5 + o.f.r * 0.2 + o.q * 0.25 + tough() * 0.1,
   grip = () => 1 + S.up.reel * 0.13;
 const snapAt = () =>
-    (0.8 + S.up.reel * 0.08 - (G.cur ? G.cur.f.r * 0.05 : 0)) * (S.caught < 3 ? 1.8 : 1),
-  slackAt = () => (S.caught < 3 ? 3.2 : 2);
+    (0.8 + S.up.reel * 0.08 - (G.cur ? G.cur.f.r * 0.05 : 0)) *
+    (S.caught < 3 ? 1.8 : 1) *
+    level().give,
+  slackAt = () => (S.caught < 3 ? 3.2 : 2) * level().give;
 function bringUp() {
   if (G.mode === "wait" || G.mode === "bite" || G.mode === "lower") {
     if (G.cur) {
@@ -371,7 +374,7 @@ function step(dt) {
   }
   if (m === "bite") {
     G.biteT -= dt;
-    if (S.gentle && G.biteT < 1.7) {
+    if (S.gentle && G.biteT < level().bite - 0.6) {
       setHook();
     } else if (G.biteT <= 0) {
       G.cur.st = "flee";
@@ -635,7 +638,7 @@ function hookLogic(dt) {
     } else {
       G.mode = "bite";
       UI.sayT = 0;
-      G.biteT = 2.3;
+      G.biteT = level().bite;
       G.nib = 0;
       A.bite();
       buzz([30, 40, 30]);
@@ -727,7 +730,7 @@ function reel(dt) {
   const k = G.ph;
   G.tug = k === "run" ? G.phT : 0;
   const inz = G.ten > 0.45 && G.ten < 0.82,
-    up = Math.max(0.44, ((0.74 * P) / g) * (0.65 + 0.35 * G.sta)),
+    up = Math.max(0.44, ((0.74 * P) / g) * (0.65 + 0.35 * G.sta)) * level().pull,
     hard = o.f.r * 0.35,
     tired = 1 + 0.5 * (1 - G.sta),
     hold = G.hold && G.slip <= 0,
@@ -837,7 +840,7 @@ function reel(dt) {
     0,
     G.sta -
       (dt * (k ? (well ? 1.7 : 0.12) : well ? 1 : 0.35) * g * (F.tire || 1)) /
-        (4.2 + o.f.r * 3.4 + o.q * 2.6 + tough() * 0.8),
+        ((4.2 + o.f.r * 3.4 + o.q * 2.6 + tough() * 0.8) * level().stamina),
   );
   G.swell += ((k === "puff" ? 1 : 0) - G.swell) * Math.min(1, dt * 6);
   G.spin += ((k === "twist" ? 1 : 0) - G.spin) * Math.min(1, dt * 7);

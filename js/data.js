@@ -1747,6 +1747,34 @@ const GEAR = {
         : "Earns coins while you are away",
   },
 };
+// bite: seconds to tap. pull: how fast the line tightens. give: how long it lasts when too tight
+// or too loose. stamina: how long fish take to tire. Coins are the same at every level.
+const LEVELS = {
+  easy: {
+    name: "Easy",
+    text: "More time to tap, and a more forgiving line",
+    bite: 3,
+    pull: 0.85,
+    give: 1.4,
+    stamina: 0.85,
+  },
+  normal: {
+    name: "Normal",
+    text: "The usual bites, fish and line",
+    bite: 2.3,
+    pull: 1,
+    give: 1,
+    stamina: 1,
+  },
+  hard: {
+    name: "Hard",
+    text: "Quick bites, stronger fish and a line that snaps sooner",
+    bite: 1.5,
+    pull: 1.2,
+    give: 0.75,
+    stamina: 1.2,
+  },
+};
 const LINE = [10, 18, 28, 40, 55, 75, 92, 110],
   POT = [0, 40, 130, 350, 900, 1700, 3000];
 const DECOR = [
@@ -1884,6 +1912,7 @@ export {
   litOf,
   styleOf,
   GEAR,
+  LEVELS,
   LINE,
   POT,
   DECOR,
