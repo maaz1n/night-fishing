@@ -293,7 +293,8 @@ const WATERS = [
 const CH2 = 5;
 const RAR = ["Common", "Uncommon", "Rare", "Legend"],
   RW = [60, 24, 7, 0],
-  RV = [8, 15, 34, 140];
+  RV = [8, 15, 34, 140],
+  TROPHY = 0.95; // how far up its size range a trophy is
 // id, water, name, form, depth from, to, rarity, cm from, to, on-screen length, look, note
 const F = (id, w, name, form, d0, d1, r, c0, c1, px, o, note) => ({
   id,
@@ -1990,6 +1991,17 @@ const DECOR = [
     gift: 1,
     text: "The museum had it cast for you, for bringing up the ferry's things.",
   },
+  // One for every water, for finishing its pages in the sketchbook
+  ...[
+    ["Harbour glass", "Warm as a lit window on the quay."],
+    ["Firefly glass", "Yellow-green, and best among reeds."],
+    ["Lake glass", "Clear blue, and very still."],
+    ["Ember glass", "Red as the reef at its warmest."],
+    ["Deep glass", "The last blue before the dark."],
+    ["Petal glass", "Violet, like a flower about to open."],
+    ["City glass", "Sea-green, from a window nobody shut."],
+    ["Aurora glass", "Green, and not only green."],
+  ].map(([name, text], w) => ({ id: "glass" + w, slot: "lamp", name, gift: 1, book: w, text })),
 ];
 // Tools for the ferry route. One bait at a time; the rest can all be used together.
 const TOOLS = [
@@ -2046,6 +2058,7 @@ export {
   RAR,
   RW,
   RV,
+  TROPHY,
   FISH,
   BY,
   litOf,

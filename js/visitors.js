@@ -99,6 +99,29 @@ export function answers(a, fish) {
     match = fish.filter((p) => def.is(a, p));
   return (def.count ? match.length : kinds(match)) >= a.n && match.some((p) => p.uid > a.after);
 }
+// How near a group of fish comes to it: the ones that count, and one more for a new catch
+export function headway(a, fish) {
+  const def = asks[a.t],
+    match = fish.filter((p) => def.is(a, p));
+  return Math.min(a.n, def.count ? match.length : kinds(match)) + match.some((p) => p.uid > a.after);
+}
+// The likeliest fish of a kind to suit a request
+export const couldBe = (a, f) => ({
+  id: f.id,
+  cm: a.t === "small" ? f.c0 : f.c1,
+  grade: 3,
+  personality: a.mood,
+});
+// The request in a few words, and where to look, for the label on the water
+export const askShort = (a) =>
+  a.t === "one" ? BY[a.id].name : `${words[a.n]} ${asks[a.t].what(a)}`;
+export function askWhere(a, near, w) {
+  if (a.t === "mood") return "Any kind of fish";
+  const here = near.filter((f) => f.w === w);
+  if (a.id && here.length)
+    return `Here, ${here[0].d0} to ${here[0].d1} m${a.grade ? ". Fine or better" : ""}`;
+  return here.length ? "Some live here" : near.length ? `Try ${WATERS[near[0].w].name}` : "";
+}
 // Only ask for species already sketched, and for groups the largest exhibit can hold.
 export function newAsk({ known, open, bea, room, after, avoid = [] }) {
   const mine = FISH.filter((f) => known(f.id)),

@@ -1,0 +1,289 @@
+// Finishing the sketchbook, and the museum's requests on the water.
+import assert from "node:assert/strict";
+import test, { beforeEach } from "node:test";
+
+let saved;
+const noop = () => {};
+const canvas = new Proxy({}, { get: (o, k) => o[k] ?? (() => canvas) });
+const elements = new Map();
+function element(id) {
+  if (!elements.has(id)) {
+    const on = new Set();
+    elements.set(id, {
+      style: {}, children: [], dataset: {},
+      classList: {
+        toggle: (k, v) => (v ? on.add(k) : on.delete(k)), add: (k) => on.add(k),
+        remove: (k) => on.delete(k), contains: (k) => on.has(k),
+      },
+      append: noop, remove: noop, replaceChildren: noop, focus: noop, getContext: () => canvas,
+      getBoundingClientRect: () => ({ width: 390, height: 800 }),
+      querySelector: element, querySelectorAll: (q) => [element(q + "1"), element(q + "2")],
+      addEventListener: noop, scrollBy: noop, closest: () => null, offsetLeft: 0, clientWidth: 390,
+    });
+  }
+  return elements.get(id);
+}
+Object.assign(globalThis, {
+  document: { getElementById: element, createElement: element, querySelector: element },
+  matchMedia: () => ({ matches: false }),
+  devicePixelRatio: 1, setTimeout: noop, requestAnimationFrame: noop,
+});
+Object.defineProperty(globalThis, "localStorage", {
+  value: { getItem: () => null, setItem: (_, value) => { saved = JSON.parse(value); } },
+});
+
+const state = await import("../js/state.js");
+const { G } = state;
+const { UI } = await import("../js/ui.js");
+const game = await import("../js/game.js");
+const scene = await import("../js/scene.js");
+const aquarium = await import("../js/aquarium.js");
+const { askShort, askWhere } = await import("../js/visitors.js");
+const mastery = await import("../js/mastery.js");
+const { FISH, BY, WATERS, litOf } = await import("../js/data.js");
+const { rng } = await import("../js/util.js");
+const { readFileSync } = await import("node:fs");
+const initial = structuredClone(G);
+let S;
+
+beforeEach(() => {
+  Math.random = rng(5);
+  state.resetSave();
+  S = state.S;
+  Object.assign(G, structuredClone(initial), { mode: "idle", note: null, fading: null });
+  Object.assign(UI, { open: null, sayT: 0, wish: "", wishAt: null, leafed: null });
+  Object.assign(S, { caught: 50, rowed: 1, raised: 1, sound: false, music: false });
+  scene.resize();
+  scene.enterWater(0, true);
+});
+const page = (f, more = {}) => (S.sp[f.id] = { n: 10, best: f.c1, m: f.r < 3 ? 1 : 0, w: 1, ...more });
+const fill = (w) => FISH.filter((f) => f.w === w).forEach((f) => page(f));
+const tick = (n = 1) => { while (n--) game.step(1 / 30); };
+function land(f, q) {
+  UI.open = null;
+  G.mode = "reel";
+  G.cur = { f, q, x: 0, d: 0 };
+  G.fish = [G.cur];
+  Object.assign(G, { hook: 0.4, hookedAt: 5, ten: 0.6, sta: 0, reelT: 1, ph: null, tugT: 9, strain: 0, slack: 0 });
+  tick();
+  assert.equal(G.mode, "card");
+}
+
+test("each mark is earned on its own terms", () => {
+  const f = BY.perch;
+  assert.deepEqual(mastery.marksOf(f), ["studied", "trophy", "moonlit"]);
+  assert.deepEqual(mastery.marksOf(BY.master), ["studied", "trophy"]);
+  const marks = () => mastery.marksOf(f).filter((k) => mastery.has(f, k));
+  assert.deepEqual(marks(), []);
+  S.sp.perch = { n: 9, best: mastery.trophyCm(f) - 1 };
+  assert.deepEqual(marks(), []);
+  S.sp.perch.n = 10;
+  assert.deepEqual(marks(), ["studied"]);
+  S.sp.perch.best++;
+  assert.deepEqual(marks(), ["studied", "trophy"]);
+  S.sp.perch.m = 1;
+  assert.deepEqual(marks(), ["studied", "trophy", "moonlit"]);
+});
+
+test("a trophy at the museum is always a trophy in the book, and every kind can have one", () => {
+  for (const f of FISH) {
+    const cm = Math.round(f.c0 + (f.c1 - f.c0) * 0.95);
+    assert.equal(aquarium.specimen(f, cm, 0.95, "clear").grade, 3);
+    assert.ok(cm >= mastery.trophyCm(f) && mastery.trophyCm(f) <= f.c1, f.id);
+  }
+});
+
+test("landing a trophy says so once", () => {
+  const cards = [], real = UI.card;
+  UI.card = (e) => cards.push(e);
+  try {
+    land(BY.perch, 0.5);
+    land(BY.perch, 0.99);
+    land(BY.perch, 0.99);
+    land(litOf(BY.perch), 0.2);
+  } finally {
+    UI.card = real;
+  }
+  assert.deepEqual(cards.map((e) => e.trophy), [false, true, false, false]);
+  assert.ok(mastery.has(BY.perch, "moonlit"));
+});
+
+test("big ones turn up more often after the second study, until there is a trophy", () => {
+  const f = BY.bream;
+  scene.enterWater(0, true);
+  G.at = 1;
+  const share = () => {
+    let big = 0, all = 0;
+    for (let i = 0; i < 4000; i++) {
+      G.fish = [];
+      const o = scene.addFish(false, 10, f);
+      if (!o) continue;
+      all++;
+      big += o.q >= 0.95;
+    }
+    assert.ok(all > 3000);
+    return big / all;
+  };
+  S.sp.bream = { n: 3, best: 30 };
+  const before = share();
+  S.sp.bream.n = 4;
+  const helped = share();
+  S.sp.bream.best = mastery.trophyCm(f);
+  const after = share();
+  assert.ok(before < 0.06 && after < 0.06, `${before} ${after}`);
+  assert.ok(helped > 0.17 && helped < 0.29, `${helped}`);
+});
+
+test("a finished water is rewarded once, and one mark short is not enough", () => {
+  fill(0);
+  S.sp.goby.m = 0;
+  tick();
+  assert.equal(UI.open, null);
+  assert.deepEqual(S.finished, []);
+  S.sp.goby.m = 1;
+  S.rev++;
+  const { coins, glass } = mastery.prize(0);
+  tick();
+  assert.equal(UI.open, "bound");
+  assert.ok(element("body").innerHTML.includes("all but the Harbour Master by moonlight"));
+  assert.deepEqual(S.finished, [0]);
+  assert.equal(S.coins, coins);
+  assert.ok(S.own.includes(glass.id));
+  assert.deepEqual(saved.finished, [0]);
+  UI.open = null;
+  S.rev++;
+  tick(5);
+  assert.equal(UI.open, null);
+  assert.equal(S.coins, coins);
+  assert.equal(mastery.reward(0), false);
+});
+
+test("an older save is rewarded for what it had already done, one water at a time", () => {
+  fill(0);
+  fill(1);
+  const old = JSON.parse(JSON.stringify(S));
+  delete old.finished;
+  assert.ok(state.adopt(old));
+  S = state.S;
+  assert.deepEqual(S.finished, []);
+  tick();
+  assert.deepEqual(S.finished, [0]);
+  UI.open = null;
+  tick(3);
+  assert.deepEqual(S.finished, [0, 1]);
+  UI.open = null;
+  tick(3);
+  assert.equal(UI.open, null);
+});
+
+test("every water has a glass of its own that the lantern can show", () => {
+  const render = readFileSync(new URL("../js/render.js", import.meta.url), "utf8"),
+    seen = new Set();
+  WATERS.forEach((_, w) => {
+    const { coins, glass } = mastery.prize(w);
+    assert.ok(Number.isInteger(coins) && coins > 0);
+    assert.equal(glass.slot, "lamp");
+    const colour = render.match(new RegExp(`\\b${glass.id}: "([\\d,]+)"`))?.[1];
+    assert.ok(colour && !seen.has(colour), glass.id);
+    seen.add(colour);
+  });
+});
+
+/* ----- requests ----- */
+const wish = (more) => ({ t: "one", id: "perch", n: 1, grade: 0, who: "s", line: 0, pay: 50, after: 0, gift: 0, ...more });
+function museum(...asks) {
+  for (const f of FISH.filter((f) => f.w < 2)) S.sp[f.id] = { n: 1, best: f.c0, w: 1 };
+  S.open = 2;
+  Object.assign(S.aquarium, { rank: 2, told: 2, asks });
+}
+const catchOf = (id, more) => ({ ...aquarium.specimen(BY[id], BY[id].c0, 0.1, "clear"), ...more });
+
+test("the water shows the request it can help with", () => {
+  museum(wish({ id: "tea" }), wish({ id: "perch", grade: 1 }));
+  let w = aquarium.wanted(0);
+  assert.equal(w.ask.id, "perch");
+  assert.equal(askShort(w.ask), "Lantern Perch");
+  assert.equal(askWhere(w.ask, w.kinds, 0), "Here, 2 to 10 m. Fine or better");
+  w = aquarium.wanted(1);
+  assert.equal(w.ask.id, "tea");
+  // Neither is from here, so it says where to go.
+  w = aquarium.wanted(4);
+  assert.equal(askWhere(w.ask, w.kinds, 4), "Try Reed Marsh");
+});
+
+test("a kind already on display does not count as help", () => {
+  museum(wish({ t: "water", w: 0, n: 4, id: undefined }), wish({ id: "tea" }));
+  const [ask] = S.aquarium.asks;
+  assert.equal(askShort(ask), "four kinds from Lantern Cove");
+  assert.ok(aquarium.keep(catchOf("sprat"), 0));
+  // The first new catch counts for being new, and a second sprat adds nothing.
+  assert.equal(aquarium.helps(ask, catchOf("sprat")), undefined);
+  assert.equal(aquarium.helps(ask, catchOf("perch")), 0);
+  assert.equal(aquarium.helps(ask, catchOf("minnow")), undefined);
+  assert.ok(!aquarium.wanted(0).kinds.some((f) => f.id === "sprat"));
+});
+
+test("a catch is matched to a request and the exhibit that needs it", () => {
+  museum(wish({ t: "water", w: 0, n: 3, id: undefined }), wish({ id: "tea" }));
+  S.aquarium.tanks[1] = { habitat: 0, fed: 0, decor: [] };
+  aquarium.keep(catchOf("sprat"), 1);
+  aquarium.keep(catchOf("goby"), 1);
+  assert.equal(aquarium.askedFor(catchOf("perch")).tank, 1);
+  assert.equal(aquarium.askedFor(catchOf("minnow")), undefined);
+  assert.equal(aquarium.claimable(), 0);
+  aquarium.keep(catchOf("perch"), 1);
+  assert.equal(aquarium.claimable(), 1);
+  assert.equal(aquarium.askedFor(catchOf("bream")), undefined);
+});
+
+test("the label follows the request, the water, the line and the bottle", () => {
+  const E = element("ask"), off = () => E.classList.contains("off");
+  tick();
+  assert.ok(off(), "no requests before two stars");
+  museum(wish({ id: "perch" }), wish({ id: "tea" }));
+  G.bottle = null;
+  G.bottleT = 1e6;
+  S.rev++;
+  tick();
+  assert.ok(!off());
+  assert.match(E.innerHTML, /Wanted: Lantern Perch.*Here, 2 to 10 m/);
+  assert.ok(!E.classList.contains("still"));
+  G.mode = "wait";
+  tick();
+  assert.ok(!off() && E.classList.contains("still"), "it can be read but not opened");
+  G.mode = "idle";
+  G.cur = null;
+  G.hook = 0;
+  G.bottle = { x: 300, to: 300 };
+  tick();
+  assert.ok(off(), "a bottle takes its place");
+  G.bottle = null;
+  S.loc = 1;
+  tick();
+  assert.match(E.innerHTML, /Wanted: /);
+  assert.ok(E.innerHTML.includes(BY.tea.name));
+  aquarium.keep(catchOf("tea"), 0);
+  S.rev++;
+  tick();
+  assert.match(E.innerHTML, /Request met/);
+});
+
+test("every sort of request reads well in a label", () => {
+  museum();
+  S.open = 8;
+  for (const f of FISH) S.sp[f.id] = { n: 1, best: f.c0, w: 1 };
+  S.aquarium.levels.space = 3;
+  const sorts = new Set();
+  for (let i = 0; i < 400; i++) {
+    S.aquarium.asks = [];
+    for (const ask of aquarium.openAsks()) {
+      sorts.add(ask.t);
+      const e = aquarium.wanted(i % 8);
+      assert.doesNotMatch(askShort(ask), /undefined|NaN/);
+      assert.ok(askShort(ask).length < 40, askShort(ask));
+      assert.ok(e.kinds.length, JSON.stringify(e.ask));
+      assert.doesNotMatch(askWhere(e.ask, e.kinds, i % 8), /undefined/);
+    }
+  }
+  assert.equal(sorts.size, 9);
+});

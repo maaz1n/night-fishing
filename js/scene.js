@@ -1,9 +1,10 @@
-import { PPM, WATERS, CH2, RW, FISH, litOf, LINE, ODD, WX } from "./data.js";
+import { PPM, WATERS, CH2, RW, TROPHY, FISH, litOf, LINE, ODD, WX } from "./data.js";
 import { S, G } from "./state.js";
 import { $, R, clamp, lerp, pick, TAU, rng, mix } from "./util.js";
 import { A } from "./audio.js";
 import { toast, UI } from "./ui.js";
 import { tool, clearWay } from "./voyage.js";
+import { bigOne } from "./mastery.js";
 import { horizon } from "./voyage-art.js";
 
 /* ---------- Scene ---------- */
@@ -466,6 +467,7 @@ function addFish(first, d, f, force) {
   // the big ones are further out
   if (Math.random() < farOut(x) * 0.4) o.q = Math.max(o.q, Math.random());
   o.q *= 1 - shallow(x) * 0.5;
+  if (bigOne(f)) o.q = R(TROPHY, 1);
   G.fish.push(o);
   return o;
 }

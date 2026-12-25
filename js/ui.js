@@ -1,5 +1,7 @@
 import { museum, catchNote, catchActions, chooseTank } from "./museum.js";
-import { HOLD, keep, specimen, unlocked, tankName, newStars } from "./aquarium.js";
+import { HOLD, keep, specimen, unlocked, tankName, newStars, claimable, wanted } from "./aquarium.js";
+import { askShort, askWhere } from "./visitors.js";
+import { MARKS, STUDIES, trophyCm, marksOf, has, progress, prize, finished, reward } from "./mastery.js";
 import {
   WATERS,
   CH2,
@@ -43,6 +45,19 @@ function toast(html, ms = 3600) {
   setTimeout(() => d.remove(), ms + 600);
   return d;
 }
+// The marks for a finished sketchbook page. Filled ones are earned.
+const ICONS = {
+  studied: '<path d="M3 13l1-3.500L10.500 3 13 5.500 6.500 12z"/>',
+  trophy: '<path d="M4.500 3h7v3.500a3.500 3.500 0 0 1-7 0zM8 10v3M5.500 13.500h5M4.500 4.500h-2c0 2 1 3 2 3M11.500 4.500h2c0 2-1 3-2 3"/>',
+  moonlit: '<path d="M10.500 2.500A5.800 5.800 0 1 0 13.500 10 5 5 0 0 1 10.500 2.500z"/>',
+};
+const mark = (k, on) =>
+  `<svg class="mark${on ? " on" : ""}" viewBox="0 0 16 16" aria-hidden="true">${ICONS[k]}</svg>`;
+const marks = (f) => {
+  const list = marksOf(f),
+    got = list.filter((k) => has(f, k));
+  return `<span class="marks" role="img" aria-label="${got.length ? got.map((k) => MARKS[k]).join(", ") : "No marks yet"}">${list.map((k) => mark(k, got.includes(k))).join("")}</span>`;
+};
 // The exhibit where a kind of fish is on display, if any
 const home = (id) => {
   const p = S.aquarium.fish.find((p) => p.id === id && p.tank !== HOLD);
@@ -126,6 +141,15 @@ const UI = {
         S.told = S.open;
         save();
         this.news = toast(`<b>${WATERS[S.open].name}</b> is open. See Waters to row there.`, 6000);
+      } else if (this.leafed !== `${S.epoch} ${S.rev}`) {
+        // Only look through the sketchbook again when something has been saved
+        this.leafed = `${S.epoch} ${S.rev}`;
+        const w = finished();
+        if (reward(w)) {
+          save();
+          A.win(3);
+          this.show("bound", w);
+        }
       }
     }
     if (this.sayT > 0) this.sayT -= dt;
@@ -231,6 +255,7 @@ const UI = {
     $("rowIn").classList.toggle("end", G.at <= 0);
     $("rowOut").classList.toggle("end", G.at >= 1);
     this.where();
+    this.asking(m);
     const cr = m === "cross",
       dim = $("dim"),
       dl = cr ? "Skip" : "Dim the lantern";
@@ -279,6 +304,27 @@ const UI = {
   where() {
     const l = `${WATERS[S.loc].name}, ${Math.round(floorAt(G.hx))} m deep`;
     if (l !== this.placed) $("place").textContent = this.placed = l;
+  },
+  // One request from the museum's visitors, to keep in mind while fishing
+  asking(m) {
+    const E = $("ask"),
+      out = !["idle", "lower", "wait"].includes(m) || !!G.fading,
+      // Every change to the museum or the sketchbook is saved, so nothing else needs a new look
+      now = `${S.epoch} ${S.rev} ${S.loc} ${S.aquarium.rank}`;
+    if (!out && now !== this.wishAt) {
+      this.wishAt = now;
+      const met = claimable(),
+        w = !met && wanted(S.loc);
+      this.wish = met
+        ? "<b>Request met</b><span>Claim it at the museum</span>"
+        : w
+          ? `<b>Wanted: ${askShort(w.ask)}</b><span>${askWhere(w.ask, w.kinds, S.loc)}</span>`
+          : "";
+      E.innerHTML = this.wish;
+    }
+    // It gives up its place to a bottle, and only opens with the line in
+    E.classList.toggle("off", out || !this.wish || !$("bot").classList.contains("off"));
+    E.classList.toggle("still", m !== "idle");
   },
   refresh() {
     this.where();
@@ -345,7 +391,8 @@ const UI = {
     const p = specimen(f, e.cm, e.q, e.weather);
     if (e.isNew) tags.push("New in your sketchbook");
     else if (e.litNew) tags.push("First moonlit sketch of its kind");
-    else if (e.rec) tags.push("Your largest yet");
+    if (e.trophy) tags.push("First trophy of its kind");
+    else if (e.rec && !tags.length) tags.push("Your largest yet");
     // What the pay includes, on one quiet line
     const extra = [
       e.good && "steady hand",
@@ -354,7 +401,7 @@ const UI = {
     ]
       .filter(Boolean)
       .join(", ");
-    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags[0]}</p>` : ""}<h2>${f.name}</h2>${e.isNew ? `<p class="note">${f.note}</p>` : ""}<dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd class="kind${f.r}">${RAR[f.r]}</dd></div><div><dt>You earned</dt><dd class="earned">+${fmt(e.pay + e.bonus)}</dd></div></dl>${extra ? `<p class="extra">${extra[0].toUpperCase() + extra.slice(1)}</p>` : ""}${S.caught === 1 ? '<p class="lead">The Night Museum buys your sketches, so the fish can swim home.</p>' : ""}${catchNote(p, save)}${catchActions(p)}`;
+    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags.join("<br>")}</p>` : ""}<h2>${f.name}</h2>${e.isNew ? `<p class="note">${f.note}</p>` : ""}<dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd class="kind${f.r}">${RAR[f.r]}</dd></div><div><dt>You earned</dt><dd class="earned">+${fmt(e.pay + e.bonus)}</dd></div></dl>${extra ? `<p class="extra">${extra[0].toUpperCase() + extra.slice(1)}</p>` : ""}${S.caught === 1 ? '<p class="lead">The Night Museum buys your sketches, so the fish can swim home.</p>' : ""}${catchNote(p, save)}${catchActions(p)}`;
     C.scrollTop = 0;
     C.classList.add("on");
     $("veil").classList.add("on");
@@ -451,9 +498,17 @@ const UI = {
       const L = FISH.filter((f) => f.w === this.tab);
       if (S.aquarium.serial)
         h += `<p class="lead">${L.filter((f) => home(f.id)).length} of ${L.length} on display at the museum.</p>`;
+      const { coins, glass } = prize(this.tab);
+      h += `<div class="tally">${progress(this.tab)
+        .map((p) => `<span>${mark(p.k, p.n === p.of)}${MARKS[p.k]} <b>${p.n}/${p.of}</b></span>`)
+        .join("")}</div><p class="lead">${
+        S.finished.includes(this.tab)
+          ? `Finished. Your ${glass.name.toLowerCase()} is with your boat things, under Gear.`
+          : `Finish all three for ${fmt(coins)} coins and ${glass.name.toLowerCase()} for your lantern.`
+      }</p>`;
       h += `<div class="grid">${L.map((f) => {
         const e = S.sp[f.id];
-        return `<button class="fishb" data-f="${f.id}"><canvas></canvas><b>${e ? f.name : "Not yet seen"}${e && e.m ? '<i class="crescent" role="img" aria-label="Moonlit sketch"></i>' : ""}</b><span>${e ? (e.w ? "" : "New. ") + `${e.best} cm best${home(f.id) ? " · On display" : ""}` : f.r === 3 ? `Rises with ${WXN[WATERS[f.w].legend]}` : `${f.d0} to ${f.d1} m`}</span></button>`;
+        return `<button class="fishb" data-f="${f.id}"><canvas></canvas><b>${e ? f.name : "Not yet seen"}</b>${e ? marks(f) : ""}<span>${e ? (e.w ? "" : "New. ") + `${e.best} cm best${home(f.id) ? " · On display" : ""}` : f.r === 3 ? `Rises with ${WXN[WATERS[f.w].legend]}` : `${f.d0} to ${f.d1} m`}</span></button>`;
       }).join("")}</div>`;
       B.innerHTML = h;
       B.querySelectorAll(".fishb").forEach((b) => {
@@ -496,9 +551,11 @@ const UI = {
     const f = BY[this.fid],
       e = S.sp[f.id];
     $("sh").textContent = e ? f.name : "Not yet seen";
-    const st = e ? (e.n >= 10 ? 3 : e.n >= 4 ? 2 : 1) : 0;
+    const st = e ? 1 + STUDIES.filter((n) => e.n >= n).length : 0,
+      goal = (k, title, value, text) =>
+        `<div class="row"><h3>${mark(k, has(f, k))}${title}</h3><p>${value}</p><p style="grid-column:1/-1">${text}</p></div>`;
     B.innerHTML = `<canvas style="width:100%;height:170px;display:block"></canvas><p class="letter" style="margin:8px 0 14px">${e ? f.note : f.r === 3 ? `Something large. It rises with ${WXN[WATERS[f.w].legend]}.` : "Only an outline so far."}</p>
-  <div class="row"><h3>Lives at</h3><p>${WATERS[f.w].name}, ${f.d0} to ${f.d1} m</p></div><div class="row"><h3>Kind</h3><p>${RAR[f.r]}</p></div>${e ? `<div class="row"><h3>On the line</h3><p style="grid-column:1/-1">${styleOf(f).t}</p></div><div class="row"><h3>Largest</h3><p>${e.best} cm</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${home(f.id) || "Not on display"}</p></div>` : ""}<div class="row"><h3>Studies</h3><p>${st} of 3</p><p style="grid-column:1/-1">${e.n >= 10 ? `Caught ${e.n} times. You know this one well.` : `Caught ${e.n} ${e.n === 1 ? "time" : "times"}. Next study at ${e.n < 4 ? 4 : 10}, with a coin bonus.`}</p></div>` : ""}${e && e.m ? `<div class="row" style="display:block"><h3>Moonlit</h3><canvas id="lit" style="width:100%;height:120px;display:block;margin-top:6px;border-radius:9px 7px 10px 6px;background:#22305f"></canvas></div>` : ""}<button class="wide alt" style="margin-top:18px">${this.from == null ? "Back to sketchbook" : "Back to the museum"}</button>`;
+  <div class="row"><h3>Lives at</h3><p>${WATERS[f.w].name}, ${f.d0} to ${f.d1} m</p></div><div class="row"><h3>Kind</h3><p>${RAR[f.r]}</p></div>${e ? `<div class="row"><h3>On the line</h3><p style="grid-column:1/-1">${styleOf(f).t}</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${home(f.id) || "Not on display"}</p></div>` : ""}${goal("studied", "Studies", `${st} of 3`, st === 3 ? `Caught ${e.n} times. You know this one well.` : `Caught ${e.n} ${e.n === 1 ? "time" : "times"}. Next study at ${STUDIES[st - 1]}, with a coin bonus.`)}${goal("trophy", "Largest", `${e.best} cm`, has(f, "trophy") ? "A trophy." : `A trophy is ${trophyCm(f)} cm or longer. ${st > 1 ? "You know where to look for the big ones now." : "The big ones are easier to find after the second study."}`)}${f.r < 3 && !e.m ? goal("moonlit", "Moonlit", "Not yet", S.open > 2 ? "Now and then a pale one swims by. A message says how deep." : `Pale ones are seen once you can reach ${WATERS[2].name}.`) : ""}` : ""}${e && e.m ? `<div class="row" style="display:block"><h3>${mark("moonlit", true)}Moonlit</h3><canvas id="lit" style="width:100%;height:120px;display:block;margin-top:6px;border-radius:9px 7px 10px 6px;background:#22305f"></canvas></div>` : ""}<button class="wide alt" style="margin-top:18px">${this.from == null ? "Back to sketchbook" : "Back to the museum"}</button>`;
     paintInto(B.querySelector("canvas"), f, !!e);
     if (e && e.m) paintInto($("lit"), litOf(f), true);
     B.querySelector(".wide").onclick = () => {
@@ -614,6 +671,20 @@ const UI = {
         B.scrollTop = 0;
         this.chart(B);
       };
+  },
+  // A water whose pages are finished
+  bound(B, w) {
+    const { coins, glass } = prize(w),
+      legend = FISH.find((f) => f.w === w && f.r === 3);
+    $("sh").textContent = `${WATERS[w].name}, finished`;
+    B.innerHTML = `<p class="letter">Every kind from ${WATERS[w].name}, studied three times over. A trophy of each, and all but ${legend.name.replace(/^The /, "the ")} by moonlight.\n\nThe museum has bound the pages into a book of their own. There was a little coloured glass left over from the cover.</p><p class="tip"><b>${glass.name}, and ${fmt(coins)} coins</b>${glass.text} It is with your boat things, under Gear.</p><div class="lfoot"><button class="wide alt">Later</button><button class="wide">Use it now</button></div>`;
+    const [later, use] = B.querySelectorAll("button");
+    later.onclick = () => this.close();
+    use.onclick = () => {
+      S.wear.lamp = glass.id;
+      save();
+      this.close();
+    };
   },
   full(B) {
     $("sh").textContent = "The first five waters";

@@ -160,6 +160,10 @@ $("bot").onclick = () => {
     bringUp();
   }
 };
+$("ask").onclick = () => {
+  A.start();
+  UI.show("museum", "requests");
+};
 $("bSet").onclick = () => {
   A.start();
   if (G.mode === "idle") UI.show("set");

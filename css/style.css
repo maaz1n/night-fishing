@@ -209,6 +209,43 @@ button:focus-visible {
   visibility: hidden;
   pointer-events: none;
 }
+/* The bottle and the request share one place */
+.chips {
+  display: grid;
+  justify-items: start;
+  /* A long request may reach under the settings button without moving it */
+  width: 0;
+}
+.chips > * {
+  grid-area: 1 / 1;
+  width: max-content;
+}
+#ask {
+  margin-top: 8px;
+  min-height: 44px;
+  padding: 5px 14px 6px;
+  text-align: left;
+  font-size: clamp(13px, 3.8vw, 14.5px);
+  line-height: 1.25;
+  background: #141c3d99;
+  border-radius: 17px 14px 18px 13px;
+  transition: opacity 0.3s;
+}
+#ask b,
+#ask span {
+  display: block;
+}
+#ask span {
+  color: #cfdcf4;
+}
+#ask.still {
+  pointer-events: none;
+}
+#ask.off {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
 .round {
   width: 44px;
   height: 44px;
@@ -522,15 +559,39 @@ button:focus-visible {
   font-size: 17px;
   line-height: 1.2;
 }
-.crescent {
-  display: inline-block;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  box-shadow: inset -4px -1px 0 0 var(--ink);
-  margin-left: 7px;
-  vertical-align: -1px;
-  transform: rotate(-20deg);
+/* Outlined until earned, then filled in */
+.mark {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: #7d8fa8;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -3px;
+}
+.mark.on {
+  fill: var(--ink);
+  stroke: var(--ink);
+}
+.fishb .marks {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0 2px;
+}
+.row h3 .mark {
+  width: 19px;
+  height: 19px;
+  margin-right: 7px;
+}
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 6px;
+}
+.tally .mark {
+  margin-right: 5px;
 }
 .fishb span {
   font-size: 14.5px;
@@ -802,6 +863,10 @@ div.lrow {
 }
 #card h2 + dl {
   margin-top: 14px;
+}
+#card .wish {
+  margin-bottom: 14px;
+  font-size: 15.5px;
 }
 #card .extra {
   text-wrap: balance;

@@ -1,0 +1,51 @@
+import { DECOR, FISH, RV, TROPHY, WATERS } from "./data.js";
+import { S } from "./state.js";
+import { lerp } from "./util.js";
+
+/* ---------- Finishing the sketchbook ---------- */
+// Three marks for each kind. They are worked out from the sketchbook, so older saves have theirs too.
+export const STUDIES = [4, 10];
+export const MARKS = {
+  studied: "Studied",
+  trophy: "Trophy",
+  moonlit: "Moonlit",
+};
+// The length on the page is a whole number, so this is the shortest one a trophy can show.
+export const trophyCm = (f) => Math.round(lerp(f.c0, f.c1, TROPHY));
+const earned = {
+  studied: (f, e) => e.n >= STUDIES[1],
+  trophy: (f, e) => e.best >= trophyCm(f),
+  moonlit: (f, e) => e.m > 0,
+};
+// Legends never come up moonlit.
+export const marksOf = (f) => Object.keys(MARKS).filter((k) => k !== "moonlit" || f.r < 3);
+export const has = (f, k) => !!S.sp[f.id] && earned[k](f, S.sp[f.id]);
+
+// How far along a water is: for each mark, how many kinds have it and how many can.
+export const progress = (w) =>
+  Object.keys(MARKS).map((k) => {
+    const kinds = FISH.filter((f) => f.w === w && marksOf(f).includes(k));
+    return { k, n: kinds.filter((f) => has(f, k)).length, of: kinds.length };
+  });
+export const mastered = (w) => progress(w).every((p) => p.n === p.of);
+
+// Trophies are rare, so once a kind has been studied twice its big ones turn up more often,
+// until there is one in the book.
+export const bigOne = (f) =>
+  S.sp[f.id]?.n >= STUDIES[0] && !has(f, "trophy") && Math.random() < 0.2;
+
+export const prize = (w) => ({
+  coins: RV[3] * WATERS[w].mult * 10,
+  glass: DECOR.find((d) => d.book === w),
+});
+// The next water to be rewarded, if one is finished. Each is rewarded once.
+export const finished = () => WATERS.findIndex((_, w) => !S.finished.includes(w) && mastered(w));
+export function reward(w) {
+  if (!WATERS[w] || S.finished.includes(w) || !mastered(w)) return false;
+  const { coins, glass } = prize(w);
+  S.finished.push(w);
+  S.coins += coins;
+  S.earned += coins;
+  if (!S.own.includes(glass.id)) S.own.push(glass.id);
+  return true;
+}

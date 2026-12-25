@@ -27,6 +27,7 @@
     <link rel="modulepreload" href="js/swim.js" />
     <link rel="modulepreload" href="js/visitors.js" />
     <link rel="modulepreload" href="js/main.js" />
+    <link rel="modulepreload" href="js/mastery.js" />
     <link rel="modulepreload" href="js/state.js" />
     <link rel="modulepreload" href="js/util.js" />
     <link rel="modulepreload" href="js/data.js" />
@@ -58,13 +59,16 @@
         <div>
           <div id="coins" aria-label="Coins"><i></i><span id="coinN">0</span></div>
           <div id="place"></div>
-          <button id="bot" class="off">
-            <svg viewBox="0 0 24 24">
-              <path
-                d="M8 21h8a1.500 1.500 0 0 0 1.500-1.500V12c0-2-3-2.500-3-5V4h-5v3c0 2.500-3 3-3 5v7.500A1.500 1.500 0 0 0 8 21zM9.500 2.500h5M9 14h6v3.500H9z"
-              /></svg
-            ><span>A bottle is drifting by</span>
-          </button>
+          <div class="chips">
+            <button id="bot" class="off">
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M8 21h8a1.500 1.500 0 0 0 1.500-1.500V12c0-2-3-2.500-3-5V4h-5v3c0 2.500-3 3-3 5v7.500A1.500 1.500 0 0 0 8 21zM9.500 2.500h5M9 14h6v3.500H9z"
+                /></svg
+              ><span>A bottle is drifting by</span>
+            </button>
+            <button id="ask" class="off"></button>
+          </div>
         </div>
         <button class="round" id="bSet" aria-label="Settings">
           <svg viewBox="0 0 24 24">

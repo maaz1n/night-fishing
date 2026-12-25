@@ -60,6 +60,7 @@ const fresh = () => ({
   sights: {},
   cross: 0,
   full2: false,
+  finished: [], // the waters whose pages are finished and rewarded
 });
 let S = fresh();
 // other modules cannot reassign S, so clearing the save goes through here

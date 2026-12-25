@@ -4,6 +4,7 @@ import { S, G } from "./state.js";
 import { save, applyPending } from "./save.js";
 import { R, clamp, lerp, pick, fmt, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
+import { has } from "./mastery.js";
 import { mouth, hangs } from "./fish.js";
 import { ITEM, NOTE_AT, nextLetter, ferryN } from "./letters.js";
 import {
@@ -1133,6 +1134,7 @@ function land() {
   const e = S.sp[f.id],
     isNew = !e,
     mail = ferryN(),
+    big = has(f, "trophy"),
     rec = e && cm > e.best;
   if (isNew) S.sp[f.id] = { n: 1, best: cm, w: 0 };
   else {
@@ -1144,7 +1146,8 @@ function land() {
     S.sp[f.id].m = (S.sp[f.id].m || 0) + 1;
     S.moonlit = (S.moonlit || 0) + 1;
   }
-  const n = S.sp[f.id].n;
+  const n = S.sp[f.id].n,
+    trophy = !big && has(f, "trophy");
   let bonus = 0,
     bt = "";
   const base = RV[f.r] * WATERS[f.w].mult;
@@ -1168,7 +1171,7 @@ function land() {
   save();
   A.win(f.r);
   buzz(f.r > 1 ? [60, 60, 60, 60, 140] : 70);
-  UI.card({ f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew });
+  UI.card({ f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew, trophy });
 }
 const val = (w, k) => Math.round((RV[0] * WATERS[w].mult * k) / 5) * 5;
 function takeBottle() {

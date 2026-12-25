@@ -1,7 +1,7 @@
-import { BY, CH2, FISH, WATERS } from "./data.js";
+import { BY, CH2, FISH, TROPHY, WATERS } from "./data.js";
 import { S } from "./state.js";
 import { onRoute, reunited } from "./util.js";
-import { schooling, answers, newAsk } from "./visitors.js";
+import { schooling, answers, headway, couldBe, newAsk } from "./visitors.js";
 
 export const HOUR = 3600000;
 export const HOLD = -1;
@@ -105,7 +105,7 @@ export function specimen(f, cm, q, weather) {
     cm,
     lit: !!f.lit,
     weather,
-    grade: q >= 0.95 ? 3 : q >= 0.8 ? 2 : q >= 0.5 ? 1 : 0,
+    grade: q >= TROPHY ? 3 : q >= 0.8 ? 2 : q >= 0.5 ? 1 : 0,
     personality: personalities[Math.floor(Math.random() * personalities.length)],
     name: "",
     caught: Date.now(),
@@ -580,6 +580,34 @@ export function openAsks() {
 }
 const exhibitFor = (ask) => Object.keys(m().tanks).find((i) => answers(ask, residents(+i)));
 export const answered = (ask) => exhibitFor(ask) !== undefined;
+// The exhibit where one more fish would bring a request closer, if any
+export function helps(ask, p) {
+  const all = Object.keys(m().tanks).map(Number),
+    now = Math.max(...all.map((i) => headway(ask, residents(i)))),
+    after = all.map((i) => headway(ask, [...residents(i), { ...p, uid: Infinity }])),
+    top = Math.max(...after);
+  return !answered(ask) && top > now ? all[after.indexOf(top)] : undefined;
+}
+// The open request a new catch would help with, and where to keep it
+export function askedFor(p) {
+  for (const ask of openAsks()) {
+    const tank = helps(ask, p);
+    if (tank !== undefined) return { ask, tank };
+  }
+}
+export const claimable = () =>
+  openAsks().filter(answered).length + requests.filter((_, n) => ready(n)).length;
+// The request to show on the water, and the kinds that would help with it. One that can be
+// helped along in this water comes first.
+export function wanted(w) {
+  const all = openAsks()
+    .filter((ask) => !answered(ask))
+    .map((ask) => ({
+      ask,
+      kinds: FISH.filter((f) => f.r < 3 && S.sp[f.id] && helps(ask, couldBe(ask, f)) !== undefined),
+    }));
+  return all.find((e) => e.kinds.some((f) => f.w === w)) || all[0];
+}
 export function claimAsk(k) {
   settle();
   const a = m(),

@@ -17,6 +17,8 @@ import {
   ranks,
   requests,
   requestsMet,
+  claimable,
+  askedFor,
   ornaments,
   ornamentsOwned,
   toggleOrnament,
@@ -243,7 +245,14 @@ export function catchNote(p, saveChanges) {
   if (same.length) lines.push(`Best one you keep: ${same[0].cm} cm, ${appeal(same[0])} appeal`);
   if (desk) lines.push(`Size range: ${f.c0}–${f.c1} cm`);
   if (desk >= 2) lines.push(`Prefers ${WATERS[f.w].name} scenery`);
-  return opening + (lines.length ? lead(lines.join("<br>")) : "");
+  const asked = askedFor(p);
+  return (
+    opening +
+    (lines.length ? lead(lines.join("<br>")) : "") +
+    (asked
+      ? `<p class="wish"><b>${askFrom(asked.ask)} is hoping to see one like this.</b> Keep it in the ${tankName(asked.tank)}.</p>`
+      : "")
+  );
 }
 export function catchActions(p) {
   if (!unlocked())
@@ -341,7 +350,8 @@ export function chooseTank(el, p, finish, back, replace) {
   el.querySelector(replace ? ".alt" : "button:not(:disabled)").focus({ preventScroll: true });
 }
 
-// `openSketch` shows a species in the sketchbook, and `start` is the exhibit to come back to.
+// `openSketch` shows a species in the sketchbook, and `start` is the exhibit to come back to,
+// or "requests" to open that page first.
 export function museum(el, saveChanges, openSketch, start) {
   const a = S.aquarium;
   const lists = new Map(),
@@ -536,7 +546,7 @@ export function museum(el, saveChanges, openSketch, start) {
       list = [front, ...onShow().filter((i) => i !== front)];
     if (!list.includes(at)) at = front;
     const rank = a.rank,
-      waiting = openAsks().filter(answered).length + requests.filter((_, n) => ready(n)).length;
+      waiting = claimable();
     let html =
       btn(`${"★".repeat(rank)} ${ranks[rank - 1]} ›`, reputation, "rating") +
       '<div class="viewfinder"><div class="gallery">' +
@@ -1321,7 +1331,8 @@ export function museum(el, saveChanges, openSketch, start) {
       paintOrnament(c, n, small.clientWidth / 2, ground, 0, () => 0.5, WATERS[t.habitat].water[2]);
     });
   }
-  home();
+  if (start === "requests") visitors();
+  else home();
   let lastPaint = 0;
   return (now) => {
     if (scene && now - lastPaint > (calm ? 1000 : 33)) {

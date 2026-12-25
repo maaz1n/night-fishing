@@ -63,6 +63,15 @@ const LAMP = {
   moonglass: "214,226,255",
   flower: "255,158,208",
   pane: "255,216,120",
+  // for finishing each water's pages
+  glass0: "255,176,96",
+  glass1: "214,240,110",
+  glass2: "130,214,255",
+  glass3: "255,122,92",
+  glass4: "130,140,255",
+  glass5: "208,146,255",
+  glass6: "104,226,212",
+  glass7: "110,255,160",
 };
 function render() {
   const c = cx,
