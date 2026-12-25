@@ -1,7 +1,7 @@
 import { BY, litOf, WATERS } from "./data.js";
 import { calm, rng, TAU } from "./util.js";
 import { drawFish } from "./fish.js";
-import { schooling } from "./visitors.js";
+import { freshness, newLife, standing, swim } from "./swim.js";
 
 const COLORS = [
   "",
@@ -19,6 +19,8 @@ const COLORS = [
   "#a9b7d4",
 ];
 const FIREFLIES = 8;
+// How wide a fish looks from the front, next to its length
+const SLIM = 0.18;
 // One ornament standing on the sand at x, y.
 export function paintOrnament(c, n, x, y, t, rand, dark) {
   const color = COLORS[n];
@@ -117,22 +119,6 @@ export function paintOrnament(c, n, x, y, t, rand, dark) {
       c.restore();
     }
   c.restore();
-}
-
-// What the fish on screen are doing between frames: food in the water, and which one was picked.
-export const newLife = () => ({
-  food: null,
-  pull: 0,
-  x: 0.5,
-  y: 0.3,
-  time: 0,
-  pick: 0,
-  seen: new Map(),
-});
-// Food lasts this long, in seconds.
-const MEAL = 6;
-export function dropFood(life, x = 0.5, y = 0.05) {
-  life.food = { x, y, at: null };
 }
 
 // Paint the exhibit independently of the fishing camera and random stream.
@@ -258,108 +244,32 @@ export function paintTank(canvas, tank, fish, time, { life = newLife(), people =
       }
     } else paintOrnament(c, n, w * [0.74, 0.27, 0.5][slot], h * 0.88, t, own, water.water[2]);
   });
-  // Food sinks from where it was dropped. The fish drift over to it, playful ones first.
-  const dt = Math.max(0, Math.min(0.1, time - life.time));
-  life.time = time;
-  let eating = false;
-  if (life.food) {
-    life.food.at ??= time;
-    const age = time - life.food.at;
-    eating = age < MEAL && !calm;
-    if (age >= MEAL) life.food = null;
-    else {
-      const top = life.food.y * h;
-      // A new handful draws the fish over smoothly, even in the middle of a meal.
-      const near = 1 - Math.exp(-dt * 2.5);
-      life.x += (life.food.x - life.x) * near;
-      life.y += (Math.min(0.72, life.food.y + 0.14) - life.y) * near;
-      for (let j = 0; j < 14; j++) {
-        const sink = calm ? 0.06 : age * (0.03 + 0.014 * (j % 4)),
-          left = 1 - age / MEAL - (j % 5) * 0.12;
-        if (left > 0)
-          oval(
-            life.food.x * w + Math.sin(j * 2.4) * w * 0.07 + Math.sin(t * 2 + j) * 2,
-            Math.min(h * 0.86, top + h * sink + (j % 3) * 5),
-            2.4,
-            1.9,
-            "#ffd287",
-          );
-      }
-    }
-  }
-  life.pull += ((eating ? 1 : 0) - life.pull) * (1 - Math.exp(-dt * (eating ? 1.6 : 0.9)));
-  if (life.pull < 0.002) life.pull = 0;
   const density = Math.min(1, Math.sqrt(11 / Math.max(fish.length, 1)));
-  const swimmers = fish.map((p, j) => {
+  const bodies = fish.map((p) => {
     const f = p.lit ? litOf(BY[p.id]) : BY[p.id];
     const length = Math.min(
       w * 0.45 * density,
       h * 0.45,
       (f.px * 0.76 + 18) * density * (h > w ? 1.5 : 1) * (0.9 + p.grade * 0.07),
     );
-    const group = schooling(p.id),
-      fast = p.personality === "Playful",
-      shy = p.personality === "Shy";
-    const phase = group ? 1 : p.uid * 1.73 + Math.sin(p.uid * 4.3);
-    const a = t * (group ? 0.37 : fast ? 0.55 : shy ? 0.18 : 0.28) + phase;
-    const range = w / 2 - length * 0.61;
-    let x =
-      w / 2 +
-      Math.sin(a) * range * (group ? 0.7 : 0.94) +
-      (group ? Math.sin(j * 4) * range * 0.26 : 0);
-    const depth = 0.16 + 0.58 * ((j * 0.618 + 0.21) % 1) + (shy ? 0.07 : 0);
-    let y = h * (depth + 0.05 * Math.sin(a * 2 + j));
-    const bottom = f.form === "crab" || p.id === "goby";
-    if (bottom) y = h * 0.83;
-    const pull = Math.min(1, life.pull * (fast ? 1 : shy ? 0.6 : 0.82));
-    if (pull) {
-      const spot = life.x * w + (((j * 0.41 + 0.09) % 1) - 0.5) * w * 0.42;
-      x += (Math.max(length / 2, Math.min(w - length / 2, spot)) - x) * pull;
-      if (!bottom) y += (h * (life.y + (((j * 0.618) % 1) - 0.5) * 0.26) - y) * pull;
-    }
-    // Face the way it is really going, also on the way to food.
-    let face = Math.max(-1, Math.min(1, Math.cos(a) * 7));
-    const last = life.seen.get(p);
-    let way = last?.way || (face < 0 ? -1 : 1);
-    if (calm) face = Math.cos(a) < 0 ? -1 : 1;
-    else if (last && dt) {
-      // One that has stopped keeps looking the way it came.
-      const speed = (x - last.x) / w / dt;
-      if (Math.abs(speed) > 0.012) way = Math.sign(speed);
-      face = last.face + (way - last.face) * Math.min(1, dt * 5);
-    }
-    life.seen.set(p, { x, face, way });
-    return { p, f, x, y, length, bottom, face, phase, fast, depth: bottom ? 1 : depth };
+    return { p, f, length };
   });
-  // Spread passing fish vertically in busy exhibits, and in any exhibit as they gather to feed.
-  // Keep the bottom dwellers on the gravel.
-  const spread = fish.length > 8 ? 1 : life.pull;
-  swimmers.sort((a, b) => a.depth - b.depth);
-  if (spread) {
-    for (let pass = 0; pass < 3; pass++) {
-      for (let i = 0; i < swimmers.length; i++) {
-        const upper = swimmers[i];
-        if (upper.bottom) continue;
-        for (let j = i + 1; j < swimmers.length; j++) {
-          const lower = swimmers[j];
-          const span = (upper.length + lower.length) / 2;
-          const overlap = 1 - Math.abs(upper.x - lower.x) / span;
-          if (overlap <= 0) continue;
-          const gap = Math.min(span * 0.5, h * 0.13) * Math.sqrt(overlap);
-          const shift = (spread * Math.max(0, gap - (lower.y - upper.y))) / 2;
-          upper.y = Math.max(h * 0.13, upper.y - shift);
-          if (!lower.bottom) lower.y = Math.min(h * 0.8, lower.y + shift);
-        }
-      }
-    }
+  life.people = people;
+  const swimmers = swim(life, bodies, w, h, time);
+  for (const crumb of life.food) {
+    c.globalAlpha = freshness(life, crumb);
+    oval(crumb.x * w, crumb.y * h, 2.4, 1.9, "#ffd287");
   }
-  for (const { p, f, x, y, length, face, phase, fast } of swimmers) {
+  c.globalAlpha = 1;
+  for (const { p, f, x, y, length, face, beat, tilt, pose } of swimmers) {
     if (p.uid === life.pick) glow(x, y, Math.max(30, length * 0.8), "#f6e3a87a");
     c.save();
     c.translate(x, y);
-    // Never quite edge on, or a turning fish would blink out.
-    c.scale(Math.abs(face) < 0.12 ? 0.12 : face, 1);
-    drawFish(c, f, length, t * (fast ? 1.7 : 0.82) + phase, "color");
+    // Seen from the front a fish is thin, but it never blinks out.
+    c.scale((face < 0 ? -1 : 1) * Math.hypot(face, SLIM * (1 - face * face)), 1);
+    // Side on it leans all the way. From the front the same lean would look far steeper.
+    c.rotate(tilt * Math.abs(face));
+    drawFish(c, f, length, beat, "color", null, pose);
     c.restore();
   }
   if (tank.premium) {
@@ -375,7 +285,7 @@ export function paintTank(canvas, tank, fish, time, { life = newLife(), people =
     const own = rng(70 + j),
       size = Math.min(h * 0.2, w * 0.17) * (j % 3 === 1 ? 0.66 : 0.9 + own() * 0.15),
       stay = calm ? 1 : Math.max(0, Math.min(1, 1.1 + 1.5 * Math.sin(t * 0.07 + j * 2.1 + 1))),
-      x = w * (0.1 + 0.8 * ((j * 0.37 + 0.06) % 1)) + Math.sin(t * 0.19 + j * 2) * 5,
+      x = w * standing(j) + Math.sin(t * 0.19 + j * 2) * 5,
       y = h + size * (1.05 - stay) + Math.sin(t * 0.8 + j) * 0.8;
     c.fillStyle = "#070c22";
     c.beginPath();

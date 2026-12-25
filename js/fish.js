@@ -2,12 +2,18 @@ import { clamp, TAU, rng } from "./util.js";
 import { drawRelic } from "./relics.js";
 
 /* ---------- Drawing fish ---------- */
-function drawFish(c, f, L, t, mode, col) {
-  // facing right, centred on 0,0. mode: color | flat
+// Facing right, centred on 0,0. mode: color | flat. A living fish also has a pose, each part from
+// 0 to 1: power (how hard it swims, a little over 1 in a dart), turn (how fast it is turning
+// round), blink and gulp (how far the eyes are shut and the mouth is open).
+function drawFish(c, f, L, t, mode, col, pose) {
   const o = f.o,
     flat = mode === "flat",
     C = (k) => (flat ? col : o[k] || o.c),
-    w = Math.sin(t * 5) * 0.5;
+    w = Math.sin(t * 5) * 0.5,
+    power = pose ? pose.power : 0,
+    gulp = pose ? pose.gulp : 0,
+    // Strokes are small while it rests and wide when it is in a hurry.
+    stroke = pose ? 0.45 + 0.65 * power : 1;
   c.save();
   c.scale(L, L);
   c.lineJoin = c.lineCap = "round";
@@ -37,6 +43,21 @@ function drawFish(c, f, L, t, mode, col) {
     c.beginPath();
     c.arc(x + r * 0.4, y - r * 0.28, r * 0.2, 0, TAU);
     c.fill();
+    if (pose && pose.blink > 0.02) {
+      // The lid comes down from the top.
+      const shut = Math.acos(1 - 2 * Math.min(1, pose.blink));
+      c.fillStyle = o.c;
+      c.beginPath();
+      c.arc(x, y, r * 1.08, -Math.PI / 2 - shut, -Math.PI / 2 + shut);
+      c.fill();
+      if (pose.blink > 0.8) {
+        c.strokeStyle = "rgba(26,29,56,.6)";
+        c.lineWidth = r * 0.3;
+        c.beginPath();
+        c.arc(x, y - r * 0.2, r * 0.8, 0.5, Math.PI - 0.5);
+        c.stroke();
+      }
+    }
   };
   if (f.form === "eel") {
     const n = 22,
@@ -46,7 +67,7 @@ function drawFish(c, f, L, t, mode, col) {
       const u = i / n;
       P.push([
         0.5 - u,
-        Math.sin(u * 7 - t * 4) * 0.085 * (0.25 + u),
+        Math.sin(u * 7 - t * 4) * 0.085 * stroke * (0.25 + u),
         th * (u < 0.12 ? 0.65 + u * 3 : 1) * (1 - Math.pow(u, 2.4) * 0.92),
       ]);
     }
@@ -99,8 +120,8 @@ function drawFish(c, f, L, t, mode, col) {
     }
     eye(0.455, P[1][1] - 0.012, o.thin ? 0.02 : 0.026);
   } else if (f.form === "ray") {
-    const fl = o.flat ? 0 : Math.sin(t * 2.4) * 0.07,
-      ht = o.flat ? 0.27 : 0.3;
+    const fl = o.flat ? 0 : Math.sin(t * 2.4) * 0.07 * stroke,
+      ht = o.flat ? 0.27 + Math.sin(t * 8) * 0.018 * power : 0.3;
     c.strokeStyle = C("f");
     c.lineWidth = 0.022;
     c.beginPath();
@@ -215,7 +236,7 @@ function drawFish(c, f, L, t, mode, col) {
     eye(0.27, -0.055, 0.024);
     eye(0.27, 0.055, 0.024);
   } else if (f.form === "jelly") {
-    const p = Math.sin(t * 2.2) * 0.03;
+    const p = Math.sin(t * 2.2) * 0.03 * (pose ? 0.6 + power : 1);
     c.strokeStyle = C("f");
     c.lineWidth = 0.022;
     for (let i = -3; i <= 3; i++) {
@@ -287,7 +308,15 @@ function drawFish(c, f, L, t, mode, col) {
       c.stroke();
       c.fillStyle = C("f");
       c.beginPath();
-      c.arc(m * 0.34, -0.23 + s * m * 0.012, 0.095, m > 0 ? -0.9 : -1.6, m > 0 ? 4.7 : 4.05);
+      // It snips now and then.
+      const snip = gulp * 0.3;
+      c.arc(
+        m * 0.34,
+        -0.23 + s * m * 0.012,
+        0.095,
+        (m > 0 ? -0.9 : -1.6) + snip,
+        (m > 0 ? 4.7 : 4.05) - snip,
+      );
       c.lineTo(m * 0.34, -0.22 + s * m * 0.012);
       c.fill();
     }
@@ -323,7 +352,7 @@ function drawFish(c, f, L, t, mode, col) {
     eye(-0.09, -0.22, 0.036);
     eye(0.09, -0.22, 0.036);
   } else if (f.form === "turtle") {
-    const s = Math.sin(t * 2.6) * 0.35,
+    const s = Math.sin(t * 2.6) * 0.35 * stroke,
       k = o.shut ? 0.55 : 1;
     c.fillStyle = C("f");
     // flippers and tail
@@ -429,19 +458,22 @@ function drawFish(c, f, L, t, mode, col) {
     }
     if (!o.shut) eye(0.41, -0.022, 0.028);
   } else if (f.form === "octo") {
+    // A jet stretches the head and draws the arms together.
+    const trail = 1 - 0.45 * Math.min(1, power);
+    if (pose) c.scale(1 - 0.06 * power, 1 + 0.08 * power);
     c.strokeStyle = C("f");
     for (let i = 0; i < 7; i++) {
       const u = (i - 3) / 3,
-        k = Math.sin(t * 2.4 + i * 1.1) * 0.05;
+        k = Math.sin(t * 2.4 + i * 1.1) * 0.05 * (pose ? trail : 1);
       c.lineWidth = i % 2 ? 0.05 : 0.065;
       c.beginPath();
       c.moveTo(u * 0.13, 0.0);
       c.bezierCurveTo(
         u * 0.24,
         0.16,
-        u * 0.2 + k,
+        u * 0.2 * (pose ? trail : 1) + k,
         0.28,
-        u * 0.4 + k,
+        u * 0.4 * (pose ? trail : 1) + k,
         0.34 + (i % 2) * 0.09 - Math.abs(u) * 0.06,
       );
       c.stroke();
@@ -496,7 +528,7 @@ function drawFish(c, f, L, t, mode, col) {
         0.34,
         0.04 + i * 0.03,
         0.44 - i * 0.018,
-        0.02 + i * 0.045 + Math.sin(t * 3 + i) * 0.025,
+        0.02 + i * 0.045 + Math.sin(t * 3 + i) * 0.025 * (pose ? 0.6 + power : 1),
       );
       c.stroke();
     }
@@ -550,6 +582,8 @@ function drawFish(c, f, L, t, mode, col) {
     }
     eye(0.2, 0.035, 0.036);
   } else if (f.form === "squid") {
+    const trail = pose ? 1 - 0.5 * Math.min(1, power) : 1;
+    if (pose) c.scale(1 + 0.07 * power, 1 - 0.09 * power);
     c.strokeStyle = C("f");
     c.lineWidth = 0.035;
     for (let i = -2; i <= 2; i++) {
@@ -557,9 +591,9 @@ function drawFish(c, f, L, t, mode, col) {
       c.moveTo(0.12, i * 0.03);
       c.quadraticCurveTo(
         0.3,
-        i * 0.05 + Math.sin(t * 3 + i) * 0.04,
+        (i * 0.05 + Math.sin(t * 3 + i) * 0.04) * trail,
         0.44 + (i % 2 ? 0 : 0.05),
-        i * 0.065 + Math.sin(t * 3 + i + 1) * 0.03,
+        (i * 0.065 + Math.sin(t * 3 + i + 1) * 0.03) * trail,
       );
       c.stroke();
     }
@@ -609,7 +643,9 @@ function drawFish(c, f, L, t, mode, col) {
     c.fillStyle = C("f");
     c.beginPath();
     c.moveTo(-0.07, -0.05);
-    c.quadraticCurveTo(-0.24, -0.03 + w * 0.05, -0.2, 0.1);
+    // The fin on its back does all the work, so it never rests.
+    const flutter = pose ? Math.sin(t * 21) * 0.5 : w;
+    c.quadraticCurveTo(-0.24, -0.03 + flutter * 0.05, -0.2, 0.1);
     c.quadraticCurveTo(-0.1, 0.12, -0.06, 0.08);
     c.fill();
     c.beginPath();
@@ -642,11 +678,16 @@ function drawFish(c, f, L, t, mode, col) {
     eye(0.05, -0.33, 0.034);
   } else {
     const h = o.h,
-      wag = Math.sin(t * 6) * 0.09;
+      beat = Math.sin(t * 6),
+      wag = beat * 0.09 * (pose ? 0.35 + 0.7 * power + 0.8 * pose.turn : 1);
+    // The body gives a little against each beat of the tail.
+    if (pose) c.rotate(-Math.sin(t * 6 - 0.9) * 0.02 * power);
     // tail
     c.save();
     c.translate(-0.3, 0);
-    c.transform(1, wag, 0, 1, 0, 0);
+    // It sweeps towards us and away, so it looks shorter at both ends of a beat and in a turn.
+    const reach = pose ? 1 - Math.min(0.62, 0.26 * power * beat * beat + 0.5 * pose.turn) : 1;
+    c.transform(reach, wag, 0, 1, 0, 0);
     c.fillStyle = C("f");
     c.beginPath();
     const th = Math.max(0.13, h * 0.72);
@@ -955,7 +996,7 @@ function drawFish(c, f, L, t, mode, col) {
       c.strokeStyle = "rgba(26,29,56,.35)";
       c.lineWidth = 0.012;
       c.beginPath();
-      c.arc(0.17, 0.0, h * 0.52, -0.9, 0.9);
+      c.arc(0.17, 0.0, h * (0.52 + 0.05 * gulp), -0.9, 0.9);
       c.stroke();
       c.strokeStyle = "rgba(26,29,56,.6)";
       c.beginPath();
@@ -974,17 +1015,29 @@ function drawFish(c, f, L, t, mode, col) {
         }
       } else {
         c.moveTo(nose - 0.015, 0.022);
-        c.quadraticCurveTo(0.44, 0.05, 0.41, 0.035);
+        c.quadraticCurveTo(0.44, 0.05 + gulp * 0.045, 0.41, 0.035);
+        if (gulp > 0.02) {
+          c.fillStyle = "rgba(26,29,56,.7)";
+          c.fill();
+        }
         c.stroke();
       }
     }
-    // side fin
+    // side fin: folded back at speed, paddling to keep still
+    c.save();
+    if (pose) {
+      const still = 1 - Math.min(1, power);
+      c.translate(0.13, h * 0.12);
+      c.rotate(0.35 * (1 - still) + (Math.sin(t * 12) * 0.32 - 0.1) * still - 0.4 * pose.turn);
+      c.translate(-0.13, -h * 0.12);
+    }
     c.fillStyle = C("f");
     c.beginPath();
     c.moveTo(0.13, h * 0.12);
     c.quadraticCurveTo(0.02, h * 0.2 + w * 0.03, -0.03, h * 0.5 + w * 0.05);
     c.quadraticCurveTo(0.1, h * 0.55, 0.13, h * 0.12);
     c.fill();
+    c.restore();
     if (o.barb) {
       c.strokeStyle = C("f");
       c.lineWidth = 0.013;

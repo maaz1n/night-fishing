@@ -2,7 +2,8 @@ import { S } from "./state.js";
 import { BY, WATERS, WXN, litOf } from "./data.js";
 import { $, fmt, calm, tapGuard } from "./util.js";
 import { paintInto } from "./fish.js";
-import { paintTank, paintOrnament, newLife, dropFood, fishAt } from "./aquarium-art.js";
+import { paintTank, paintOrnament, fishAt } from "./aquarium-art.js";
+import { newLife, dropFood, greet } from "./swim.js";
 import { remark, askTitle, askFrom, askLine, askGoal } from "./visitors.js";
 import { A } from "./audio.js";
 import {
@@ -490,6 +491,8 @@ export function museum(el, saveChanges, openSketch, start) {
     mark();
     const talk = new Map(list.map((i) => [i, chatter(i)])),
       people = new Map(list.map((i) => [i, crowd(i)]));
+    // Nobody is being looked at from out here.
+    for (const i of list) lifeOf(i).pick = 0;
     let frame = 0,
       was = null;
     scene = (time) => {
@@ -746,6 +749,7 @@ export function museum(el, saveChanges, openSketch, start) {
         p = fishAt(swimmers, x, y);
       if (p) {
         A.tap();
+        greet(life, p, x / box.width);
         meet(p);
       } else if (residents(i).length) {
         // The hint has been understood, so clear the view.

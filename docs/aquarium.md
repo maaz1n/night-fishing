@@ -18,6 +18,21 @@ Tap a resident to manage it. **Move** takes it to a tank with space. **Swap** tr
 - Up to three ornaments fit in an exhibit, and only change how it looks. A fourth replaces the oldest.
 - The third level of the research desk opens **Arrange**, which finds everyone a better home. It never releases a fish or lowers income, and can be undone until you leave the page.
 
+## Swimming
+
+`js/swim.js` moves the residents and `js/aquarium-art.js` draws them. It has no effect on income and nothing about it is saved.
+
+- Each fish picks a place with room around it, swims there, slows down and rests. It steers around the others and stays behind the glass. Tails and legs keep time with the speed.
+- `STYLES` sets how each kind moves. Rays glide, jellyfish pulse up and sink, squid and nautilus jet backwards, and the octopus hovers. The crab, flounder and goby stay on the sand. Two or more of the same schooling species travel together.
+- Fish keep their places when others arrive or leave, and while going between the gallery, an exhibit and **Watch**.
+- Fish lean into a climb or a dive, brake and whip round to turn, and beat their tails wider and faster at speed. At rest they paddle with their fins, blink and breathe. Crabs, jellyfish and octopuses face the glass and never turn round.
+- `drawFish` takes these as an optional pose. Without one it draws the fish as fishing and the sketchbook show it.
+- A handful of food is fourteen pieces. Each fish swims to a piece of its own and bites it, up to four times a handful and less in a full exhibit. The crab, flounder and goby wait for what sinks. Leftovers fade from the sand. This is only for show: feeding gives the same bonus whether or not anything is eaten.
+- A tapped fish turns to the finger and stays close by while its placard is open. It still comes for food.
+- Personalities, in `NATURES`: curious fish visit the glass and notice food first. Dreamy ones drift and rest for longer. Playful ones dart, chase others and twirl when tapped. Shy ones keep to the plants, back away from a tap and come late to meals. Fish in a school swim as one, whatever their personality.
+- Movement runs in steps of a sixtieth of a second, so it is the same at any frame rate. After a long gap the fish carry on from where they were.
+- With reduced motion everyone holds a well spaced place.
+
 ## Tickets
 
 One point of appeal attracts one visitor per hour. Admission starts at two coins. The till keeps fractional coins between collections. The crab pot runs separately.
