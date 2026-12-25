@@ -197,17 +197,17 @@ export function catchNote(p) {
     same = S.aquarium.fish
       .filter((q) => q.id === p.id)
       .sort((a, b) => appeal(b) - appeal(a) || b.cm - a.cm);
-  let text = quality(p) + " · " + appeal(p) + " appeal";
+  const lines = [];
   // Until the first resident moves in
   const opening = S.aquarium.serial
     ? ""
     : '<p class="new">The aquarium is open</p>' +
       lead("Keep this fish to welcome your first visitors. You’re paid either way.");
   if (same.length)
-    text += `<br>Best kept · ${same[0].cm} cm · ${quality(same[0])} · ${appeal(same[0])} appeal`;
-  if (desk) text += `<br>Size range · ${f.c0}–${f.c1} cm`;
-  if (desk >= 2) text += `<br>Prefers ${WATERS[f.w].name} scenery`;
-  return opening + lead(text);
+    lines.push(`Best one you keep: ${same[0].cm} cm, ${appeal(same[0])} appeal`);
+  if (desk) lines.push(`Size range: ${f.c0}–${f.c1} cm`);
+  if (desk >= 2) lines.push(`Prefers ${WATERS[f.w].name} scenery`);
+  return opening + (lines.length ? lead(lines.join("<br>")) : "");
 }
 export function chooseTank(el, p, finish, back, replace) {
   const actions = [],

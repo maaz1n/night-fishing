@@ -1,5 +1,5 @@
 import { museum, catchNote, chooseTank } from "./museum.js";
-import { HOLD, specimen, unlocked, tankName, newStars } from "./aquarium.js";
+import { HOLD, appeal, specimen, unlocked, tankName, newStars } from "./aquarium.js";
 import {
   WATERS,
   CH2,
@@ -19,7 +19,7 @@ import { S, G, resetSave } from "./state.js";
 import { cloudReady, save, pushCloud, applyPending } from "./save.js";
 import { $, fmt, seen, seenIn, book, chapter2, tapGuard } from "./util.js";
 import { A, buzz } from "./audio.js";
-import { paintInto } from "./fish.js";
+import { paintInto, swimInto } from "./fish.js";
 import { ITEM, NOTE_AT, FERRY, ferryN, routeHint, found, unread, canSend, doodle } from "./letters.js";
 import { enterWater, stock } from "./scene.js";
 import { TOP, current } from "./game.js";
@@ -316,19 +316,23 @@ const UI = {
     if (e.isNew) tags.push("New in your sketchbook");
     else if (e.litNew) tags.push("First moonlit sketch of its kind");
     else if (e.rec) tags.push("Your largest yet");
-    const lines = [];
-    if (e.good && e.wise) lines.push("Steady hand and well read. Paid extra for both.");
-    else if (e.good) lines.push("Steady hand, paid extra.");
-    else if (e.wise) lines.push("You read it well, paid extra.");
-    if (e.bonus) lines.push(`${e.bt}, +${fmt(e.bonus)} included.`);
-    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags[0]}</p>` : ""}<h2>${f.name}</h2><p class="note">${f.note}</p><dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd class="kind${f.r}">${RAR[f.r]}</dd></div></dl><p class="sale">Sketch sold to the museum <b>+${fmt(e.pay + e.bonus)}</b></p>${lines.map((l) => `<p style="margin:-6px 0 14px;font-weight:700;font-size:15.500px">${l}</p>`).join("")}${S.caught === 1 ? '<p class="lead">The Night Museum buys your sketches, so the fish can swim home.</p>' : ""}${catchNote(p)}<div class="foot">${unlocked() ? '<button class="wide alt">Release fish</button><button class="wide" id="keepFish">Keep in aquarium</button>' : '<button class="wide">Release and keep fishing</button>'}</div>`;
+    // What the pay includes, on one quiet line
+    const extra = [
+      e.good && "steady hand",
+      e.wise && "good read",
+      e.bonus && `${e.bt.toLowerCase()} +${fmt(e.bonus)}`,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags[0]}</p>` : ""}<h2>${f.name}</h2>${e.isNew ? `<p class="note">${f.note}</p>` : ""}<dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd class="kind${f.r}">${RAR[f.r]}</dd></div><div><dt>You earned</dt><dd class="earned">+${fmt(e.pay + e.bonus)}</dd></div></dl>${extra ? `<p class="extra">${extra[0].toUpperCase() + extra.slice(1)}</p>` : ""}${S.caught === 1 ? '<p class="lead">The Night Museum buys your sketches, so the fish can swim home.</p>' : ""}${catchNote(p)}<div class="foot">${unlocked() ? `<button class="wide alt">Release fish</button><button class="wide" id="keepFish">Keep in aquarium<small>${appeal(p)} appeal</small></button>` : '<button class="wide">Release and keep fishing</button>'}</div>`;
     C.scrollTop = 0;
     C.classList.add("on");
     $("veil").classList.add("on");
     C.querySelector("canvas").style.cssText = f.lit
       ? "background:#22305f;border-radius:12px 9px 13px 8px;margin-bottom:12px"
       : "";
-    paintInto(C.querySelector("canvas"), f, true);
+    const at = this.at;
+    swimInto(C.querySelector("canvas"), f, () => this.open === "card" && this.at === at);
     let ready = tapGuard(350);
     const finish = () => {
       const full = !S.full && seen() === book().length,
@@ -375,7 +379,7 @@ const UI = {
     this.at = performance.now();
     const C = $("card"),
       purse = e.f.id === "r_coins";
-    C.innerHTML = `<canvas></canvas>${e.isNew ? `<p class="new">Found: ${e.n} of ${RELICS.length}</p>` : ""}<h2>${e.f.name}</h2><p class="note">${e.f.note}</p><dl><div><dt>${purse ? "Inside" : "The museum pays"}</dt><dd>+${fmt(e.pay)}</dd></div></dl>${e.gift ? `<p class="tip" style="margin:0 0 16px"><b>${e.gift}</b>That is everything the ferry lost. Ansel has sent you something. It is with your boat things, under Gear.</p>` : ""}<div class="foot"><button class="wide">${purse ? "Pocket them" : "Send it to Ansel"}</button></div>`;
+    C.innerHTML = `<canvas></canvas>${e.isNew ? `<p class="new">Found: ${e.n} of ${RELICS.length}</p>` : ""}<h2>${e.f.name}</h2><p class="note">${e.f.note}</p><dl><div><dt>${purse ? "Inside" : "The museum pays"}</dt><dd class="earned">+${fmt(e.pay)}</dd></div></dl>${e.gift ? `<p class="tip" style="margin:0 0 16px"><b>${e.gift}</b>That is everything the ferry lost. Ansel has sent you something. It is with your boat things, under Gear.</p>` : ""}<div class="foot"><button class="wide">${purse ? "Pocket them" : "Send it to Ansel"}</button></div>`;
     C.classList.add("on");
     $("veil").classList.add("on");
     C.querySelector("canvas").style.cssText = "";

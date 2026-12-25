@@ -2,7 +2,7 @@
 
 Sketch three different species to open the Little Tank. The third sketch counts immediately. Older saves use the same rule and start with an empty aquarium. Only a new catch can become a resident.
 
-The museum buys a sketch of every catch as it lands, so **Release fish** and **Keep in aquarium** pay the same. The card shows the total, including any bonus for a first sketch or finished study. Releasing a resident later pays nothing.
+The museum buys a sketch of every catch as it lands, so **Release fish** and **Keep in aquarium** pay the same. The card shows the total, including any bonus for a first sketch or finished study, with the reasons for extra pay on one line below. The fish’s note shows on the first catch and stays in the sketchbook. Its appeal is on the **Keep in aquarium** button. Releasing a resident later pays nothing.
 
 **Keep in aquarium** opens the destination picker. The sketch, payment, study and story credit are already recorded. Back returns to the catch card. Replacing a resident releases it permanently after confirmation. Every choice shows what it would do to the whole museum's income, and says when it completes a set. The best home comes first. A fish keeps its size, name, personality, moonlight, catch date, weather and lifetime statistics when moved. Holding tanks earn nothing and do not count toward requests or reputation.
 

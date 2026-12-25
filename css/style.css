@@ -740,15 +740,8 @@ div.lrow {
 #card dl {
   display: flex;
   justify-content: center;
-  gap: 30px;
+  gap: clamp(14px, 6vw, 28px);
   margin: 0 0 16px;
-}
-#card .sale {
-  margin: -4px 0 16px;
-}
-#card .sale b {
-  font-size: 20px;
-  font-variant-numeric: tabular-nums;
 }
 #card dt {
   font-size: 14.5px;
@@ -759,6 +752,19 @@ div.lrow {
   font-weight: 700;
   font-size: 20px;
   font-variant-numeric: tabular-nums;
+}
+#card h2 + dl {
+  margin-top: 14px;
+}
+#card .extra {
+  text-wrap: balance;
+  color: var(--soft);
+  font-size: 15px;
+  margin: -6px 0 16px;
+}
+/* Coins, in a gold dark enough to read on paper */
+#card .earned {
+  color: #785400;
 }
 /* Rarer catches stand out more */
 #card .kind0 {
@@ -852,6 +858,16 @@ div.lrow {
 #card .row,
 .museum .row {
   grid-template-columns: minmax(0, 1fr) auto;
+}
+#card .foot {
+  align-items: stretch;
+}
+#card .foot small {
+  display: block;
+  margin-top: 1px;
+  font-size: 13.5px;
+  font-weight: 400;
+  opacity: 0.85;
 }
 #card .row + .wide,
 .wide.danger,

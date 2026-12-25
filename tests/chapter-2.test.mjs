@@ -18,7 +18,7 @@ function element(id) {
 Object.assign(globalThis, {
   document: { getElementById: element, createElement: element, querySelector: element },
   matchMedia: () => ({ matches: !!process.env.REDUCED_MOTION }),
-  devicePixelRatio: 1, setTimeout: noop,
+  devicePixelRatio: 1, setTimeout: noop, requestAnimationFrame: noop,
 });
 performance.now = () => now;
 Object.defineProperty(globalThis, "localStorage", {

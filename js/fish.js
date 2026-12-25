@@ -1,4 +1,4 @@
-import { clamp, TAU, rng } from "./util.js";
+import { clamp, TAU, rng, R, calm } from "./util.js";
 import { drawRelic } from "./relics.js";
 
 /* ---------- Drawing fish ---------- */
@@ -1090,13 +1090,19 @@ const MOUTH = {
   HANGS = ["jelly", "pony", "crab", "octo", "relic"];
 const mouth = (f) => MOUTH[f.form] || [0.5, 0],
   hangs = (f) => HANGS.includes(f.form);
-function paintInto(cv, f, known, scale = 1) {
+function paintInto(cv, f, known, scale = 1, t = 0.3, pose) {
   const r = Math.min(devicePixelRatio || 1, 3),
     w = cv.clientWidth || 150,
     h = cv.clientHeight || 84;
-  cv.width = w * r;
-  cv.height = h * r;
-  const c = cv.getContext("2d");
+  const c = cv.getContext("2d"),
+    W = Math.floor(w * r),
+    H = Math.floor(h * r);
+  if (cv.width !== W || cv.height !== H) {
+    cv.width = W;
+    cv.height = H;
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, W, H);
   c.scale(r, r);
   c.translate(w / 2, h / 2);
   const tall = ["jelly", "pony", "octo", "relic"].includes(f.form),
@@ -1111,10 +1117,37 @@ function paintInto(cv, f, known, scale = 1) {
     c.save();
     c.globalAlpha = 0.16;
     c.translate(3, 4);
-    drawFish(c, f, L, 0.3, "flat", "#1d2a4f");
+    drawFish(c, f, L, t, "flat", "#1d2a4f", pose);
     c.restore();
-    drawFish(c, f, L, 0.3, "paper");
-  } else drawFish(c, f, L, 0.3, "flat", "#a9bccb");
+    drawFish(c, f, L, t, "paper", null, pose);
+  } else drawFish(c, f, L, t, "flat", "#a9bccb", pose);
+}
+// A moving fish needs a little more room than a still one.
+const IDLE_ROOM = 0.94;
+// The same picture, idling in place for as long as `here` says so.
+function swimInto(cv, f, here) {
+  if (calm) return paintInto(cv, f, true);
+  const start = performance.now(),
+    // how far along a blink or gulp is, from 0 to 1 and back
+    part = (now, from, long) => Math.sin(Math.PI * clamp((now - from) / long, 0, 1));
+  let blink = R(0.8, 2),
+    gulp = R(1.5, 3);
+  const frame = () => {
+    if (!here()) return;
+    requestAnimationFrame(frame);
+    // It waits while the tank picker has its place.
+    if (!cv.isConnected) return;
+    const now = (performance.now() - start) / 1000;
+    if (now > blink + 0.22) blink = now + R(2.5, 6);
+    if (now > gulp + 0.7) gulp = now + R(2.5, 5);
+    paintInto(cv, f, true, IDLE_ROOM, 0.3 + now * 0.6, {
+      power: 0.4,
+      turn: 0,
+      blink: part(now, blink, 0.22),
+      gulp: part(now, gulp, 0.7),
+    });
+  };
+  frame();
 }
 
-export { drawFish, mouth, hangs, paintInto };
+export { drawFish, mouth, hangs, paintInto, swimInto };
