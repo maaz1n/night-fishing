@@ -1,13 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <clipPath id="r"><rect width="64" height="64" rx="14" /></clipPath>
-  <g clip-path="url(#r)">
-    <rect width="64" height="64" fill="#141c3d" />
-    <circle cx="19" cy="19" r="11" fill="#f6e3a8" />
-    <rect y="46" width="64" height="18" fill="#35528f" />
-    <g fill="none" stroke="#dde6ec" stroke-linecap="round">
-      <path d="M30 42Q36 18 55 12" stroke-width="4" />
-      <path d="M55 12V54" stroke-width="2.5" />
-    </g>
-    <path d="M4 31Q25 43 48 31Q46 53 34 53H18Q6 53 4 31z" fill="#d9604c" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Moon Hook</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101737"/><stop offset="1" stop-color="#284579"/></linearGradient>
+    <linearGradient id="gold" x2=".2" y2="1"><stop stop-color="#fff8cd"/><stop offset="1" stop-color="#ffc65f"/></linearGradient>
+    <clipPath id="edge"><rect width="128" height="128" rx="28"/></clipPath>
+  </defs>
+  <g clip-path="url(#edge)">
+    <rect width="128" height="128" fill="url(#sky)"/>
+    <path d="M89 0V23" stroke="#fff8cd" stroke-width="4"/>
+    <circle cx="89" cy="31" r="9" fill="none" stroke="#fff8cd" stroke-width="7"/>
+    <path fill="url(#gold)" d="M85 39C92 85 39 91 32 56L46 59L24 34C14 53 15 74 29 88C53 112 99 96 99 60Q99 49 93 38Z"/>
+    <path fill="#fff0ae" d="M56 24Q58 40 71 42Q58 44 56 59Q54 45 41 42Q54 40 56 24"/>
+    <g fill="#8bcada"><circle cx="34" cy="19" r="2"/><circle cx="111" cy="51" r="2"/><path d="M112 72Q113 78 118 79Q113 80 112 86Q111 80 106 79Q111 78 112 72"/></g>
+    <path fill="#5dbad1" d="M0 94Q12 92 35 102T83 104T128 99V128H0Z"/>
+    <path fill="#27548b" d="M0 102Q12 98 35 107T83 108T128 102V128H0Z"/>
+    <path fill="#162650" d="M0 117Q17 109 44 118T95 117T128 116V128H0Z"/>
   </g>
 </svg>
