@@ -20,7 +20,7 @@ import {
   floorAt,
 } from "./scene.js";
 import { LOCK, stroke, bump, BANDS, stands, lampR, inReeds, snapAt, slackAt, nextMove } from "./game.js";
-import { HANG } from "./voyage.js";
+import { HANG, POOL, beam } from "./voyage.js";
 import {
   wayBack,
   sighting,
@@ -41,8 +41,15 @@ function light(d, x) {
   const D = Math.hypot(x - G.hk, (d - G.hook) * PPM),
     rad = lampR(),
     hung = G.hang ? Math.max(0, 1 - Math.abs(d - G.hang.d) / HANG) * 0.8 : 0,
-    pool = G.bloom ? Math.max(0, 1 - Math.abs(d - G.bloom.d - 2) / 3.2) * G.bloom.a * 0.8 : 0,
-    pane = G.win ? Math.max(0, 1 - Math.abs(d - G.win.d) / 1.8) * G.win.a * 0.9 : 0;
+    pool = G.bloom
+      ? Math.max(0, 1 - Math.abs(d - G.bloom.d - 2) / 3.2) *
+        Math.max(0, 1 - ((x - G.bloom.px) / POOL) ** 2) *
+        G.bloom.a *
+        0.8
+      : 0,
+    pane = G.win
+      ? Math.max(0, 1 - Math.abs(d - G.win.d) / 1.8) * beam(G.win, x) * G.win.a * 0.9
+      : 0;
   return clamp(
     amb * 0.75 + (G.hook > 0 ? Math.max(0, 1 - D / rad) * 0.9 : 0) + Math.max(hung, pool, pane),
     0,
@@ -120,7 +127,7 @@ function render() {
     }
     if (S.loc === 1 || S.loc === 3 || S.loc === 5)
       for (let i = 0; i < 14; i++) {
-        const x = (i * 83 + Math.sin(t * 0.3 + i) * 34) % W,
+        const x = wrap(i * 83 + Math.sin(t * 0.3 + i) * 34 - off * (0.6 + (i % 3) * 0.15), W + 12) - 6,
           y = SURF - 16 - ((i * 37) % 90) + Math.sin(t * 0.5 + i * 2) * 10 - cam;
         c.globalAlpha = Math.max(0, Math.sin(t * 1.3 + i * 1.9)) * 0.9;
         c.fillStyle = S.loc === 1 ? "#f4f08a" : S.loc === 5 ? "#ffd3ea" : "#ffd0a0";
@@ -422,7 +429,7 @@ function render() {
     c.fillRect(-9, -2.5, 12, 5);
     c.restore();
   }
-  weather(c, sy, t);
+  weather(c, sy, t, off);
   sounder(c, t);
   if (G.hook > 0 && !G.snapped) {
     c.font = '700 17px "Averia Sans Libre",sans-serif';
@@ -1260,7 +1267,7 @@ function friends(c, sy, t) {
   c.stroke();
   c.restore();
 }
-function weather(c, sy, t) {
+function weather(c, sy, t, off) {
   const a = G.wxA;
   if (a < 0.02) return;
   const k = G.wxK;
@@ -1270,16 +1277,15 @@ function weather(c, sy, t) {
     c.globalAlpha = 0.36 * a;
     c.beginPath();
     for (let i = 0; i < 70; i++) {
-      const x = (i * 71.3 + t * -40) % (W + 40);
-      const xx = x < 0 ? x + W + 40 : x,
+      const x = wrap(i * 71.3 - t * 40 - off, W + 40),
         y = (i * 131.7 + t * 520) % sy;
-      c.moveTo(xx, y);
-      c.lineTo(xx - 3, y + 13);
+      c.moveTo(x, y);
+      c.lineTo(x - 3, y + 13);
     }
     c.stroke();
     for (let i = 0; i < 12; i++) {
       const p = (t * 1.3 + i * 0.37) % 1,
-        x = (i * 97 + Math.floor(t * 1.3 + i * 0.37) * 61) % W;
+        x = wrap(i * 97 + Math.floor(t * 1.3 + i * 0.37) * 61 - off, W);
       c.globalAlpha = (1 - p) * 0.5 * a;
       c.beginPath();
       c.ellipse(x, sy + 4, p * 13, p * 2.5, 0, 0, TAU);
@@ -1288,7 +1294,7 @@ function weather(c, sy, t) {
   }
   if (k === "mist" && sy > -60) {
     for (let i = 0; i < 7; i++) {
-      const x = ((i * 140 + t * (6 + (i % 3) * 3)) % (W + 320)) - 160,
+      const x = wrap(i * 140 + t * (6 + (i % 3) * 3) - off * 0.8, W + 320) - 160,
         y = sy - 8 - (i % 4) * 22;
       const g = c.createRadialGradient(0, 0, 5, 0, 0, 150);
       g.addColorStop(0, "rgba(222,232,240,.34)");

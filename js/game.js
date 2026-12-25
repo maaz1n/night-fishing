@@ -26,7 +26,7 @@ import {
   setWx,
 } from "./scene.js";
 import { toast, UI } from "./ui.js";
-import { houseX, tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep, giveTicket } from "./voyage.js";
+import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep, giveTicket } from "./voyage.js";
 
 /* ---------- Rules ---------- */
 const level = () => LEVELS[S.level];
@@ -112,14 +112,22 @@ function rowStep(dt) {
   const dx = (G.at - was) * span();
   for (const o of G.fish) o.x -= dx;
   for (const p of G.parts) p.x -= dx;
-  if (G.bottle) G.bottle.x -= dx;
-  if (G.bloom) G.bloom.x -= dx;
+  if (G.bloom) {
+    G.bloom.x -= dx;
+    G.bloom.px -= dx;
+  }
+  if (G.relic) G.relic.x -= dx;
+  if (G.parade) G.parade.x -= dx;
+  if (G.bottle) {
+    G.bottle.x -= dx;
+    // it floats where it is, but drifts back if it is out of sight or up against the boat
+    const to = G.bottle.to - dx;
+    G.bottle.to = G.bottle.x > G.hx ? clamp(to, G.hx + 45, W * 0.88) : clamp(to, W * 0.04, W * 0.1);
+  }
   // Bea and Ansel row after you
   G.pals = clamp((G.pals || 0) - dx, -W, W);
-  // what hangs in the water comes up with the sea bed
+  // the lantern hangs from the boat, and comes up with the sea bed
   if (G.hang) G.hang.d = Math.min(G.hang.d, Math.max(1.6, floorAt(G.hx - 112 * US) - 1.5));
-  if (G.relic) G.relic.d = Math.min(G.relic.d, reach() - 0.6);
-  if (G.win && Math.abs(houseX(G.win.n) - G.hx) > W * 1.3) G.win.l = 0;
   if (go) S.rowed += Math.abs(G.at - was);
 }
 // Where the oar is in its stroke, from the rowlock and with the rower facing right. The blade goes

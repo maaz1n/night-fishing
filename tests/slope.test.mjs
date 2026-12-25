@@ -254,15 +254,113 @@ test("rustles, flowers and windows turn up where the hook can reach, wherever th
   assert.deepEqual(got, { 1: 16, 5: 16, 6: 16 });
 });
 
-test("finds and the hanging lantern come up with the sea bed as the boat rows in", () => {
+test("the hanging lantern comes up with the sea bed as the boat rows in", () => {
   start(1, 6);
   G.at = 1;
-  G.relic = { id: "r_coins", d: 40, l: 99, s: 1 };
   G.hang = { d: 40, a: 1 };
   G.row = -1;
   tick(12);
   assert.equal(G.at, 0);
-  assert.ok(G.relic.d < scene.reach() && G.hang.d < scene.floorAt(G.hx));
+  assert.ok(G.hang.d < scene.floorAt(G.hx));
+});
+
+// Let the wanted light open near the hook, and hand it over
+function lit(loc, seed) {
+  start(seed, loc);
+  G.fish = [];
+  G.wayT = 0;
+  tick(1);
+  return G.bloom || G.win;
+}
+test("lights, finds and the lit shoal stay where they are in the water as the boat rows by", () => {
+  for (const loc of [5, 6])
+    for (const way of [-1, 1]) {
+      const it = lit(loc, 3);
+      G.relic = { id: "r_coins", d: 9, l: 99, s: 1, x: G.hk + 13 };
+      G.parade = { t: 0, d: 6, x: 0 };
+      const at = () => [
+          G.relic.x,
+          G.parade.x,
+          ...(loc === 5 ? [it.x, it.px] : [voyage.houseX(it.n)]),
+        ],
+        was = at(),
+        from = scene.offset(),
+        r = it.r;
+      G.row = way;
+      tick(1.5);
+      const gone = scene.offset() - from;
+      assert.ok(Math.abs(gone) > 80);
+      at().forEach((x, i) => assert.ok(Math.abs(was[i] - gone - x) < 1e-6, `${loc} ${i}`));
+      assert.equal(it.r, r);
+    }
+});
+
+test("a flower, a window or a find only answers a hook that is in its light", () => {
+  for (const [loc, away] of [[5, 200], [6, 0], [7, 120]])
+    for (const near of [true, false]) {
+      const it = lit(loc, 3);
+      G.fish = [];
+      G.wayT = G.relicT = 999;
+      G.mode = "wait";
+      G.hook = loc < 7 ? it.d + 1.5 : 8;
+      if (loc === 5) it.px = G.hk + (near ? 0 : away);
+      if (loc === 6) {
+        // a boat on the far side of the house is in the dark
+        if (!near) it.n += it.s ? -2 : 2;
+        assert.equal(voyage.beam(it, G.hk) > 0, near);
+      }
+      if (loc === 7) {
+        G.rib = { b: 30, d: 30, p: 0 };
+        G.relic = { id: "r_coins", d: 8, l: 99, s: 1, x: G.hk + (near ? 13 : away) };
+      }
+      const tip = voyage.wayTip();
+      assert.equal(/row to it/.test(tip), !near, tip);
+      if (loc === 6) {
+        tick(0.1);
+        game.raiseOn();
+      }
+      tick(1.6);
+      assert.equal(loc === 7 ? !G.relic : !!it.done, near, `${loc} ${near}`);
+      render();
+    }
+});
+
+test("nothing lights up while the boat is rowing, and what is left behind goes out", () => {
+  start(1, 5);
+  G.row = 1;
+  tick(0.5);
+  G.wayT = G.relicT = 0;
+  tick(2);
+  assert.ok(!G.bloom && !G.relic);
+  G.row = 0;
+  tick(3);
+  assert.ok(G.bloom && G.relic);
+  G.row = -1;
+  tick(8);
+  assert.ok(!G.bloom && !G.relic);
+});
+
+test("a bottle stays in the water as the boat rows, but is never lost", () => {
+  start(1, 0);
+  for (const way of [1, -1, 1]) {
+    G.bottle = { x: 320, to: 320 };
+    G.row = way;
+    tick(0.7);
+    const x = G.bottle.x;
+    assert.ok((320 - x) * way > 25);
+    G.row = 0;
+    tick(1);
+    const rest = G.bottle.x;
+    tick(0.5);
+    assert.ok(Math.abs(rest - G.bottle.x) < 12);
+    G.row = way;
+    tick(9);
+    G.row = 0;
+    tick(25);
+    assert.ok(G.bottle.x > 10 && G.bottle.x < scene.W - 10, `${G.bottle.x}`);
+    assert.ok(G.bottle.x < 60 || G.bottle.x > G.hx + 30, `${G.bottle.x}`);
+    G.at = 0.5;
+  }
 });
 
 test("the rower puts the rod down for the oars, sits facing back, and picks it up again to fish", () => {

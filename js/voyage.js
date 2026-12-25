@@ -2,7 +2,7 @@ import { WATERS, CH2 } from "./data.js";
 import { RELICS, RBY, asCatch } from "./relics.js";
 import { S, G } from "./state.js";
 import { save } from "./save.js";
-import { R, clamp, pick, seen, reunited, calm } from "./util.js";
+import { R, clamp, lerp, pick, seen, reunited, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { W, reach, offset, floorAt, beside, addFish, choose, stock } from "./scene.js";
 import { better, lureIn, learnt, setHook } from "./game.js";
@@ -42,6 +42,7 @@ function clearWay() {
 
 /* ----- flowers, windows and the ribbon ----- */
 const UNDER = [0.3, 3.8], // how far below an open flower its light reaches
+  POOL = 118, // and how far to either side of its middle, in pixels
   RIBBON = 2.8; // half the height of the ribbon
 // The stems and the houses stand in the water at even gaps, and go by as the boat rows.
 // s is which way a stem leans, or which side of the hook something is on.
@@ -65,6 +66,19 @@ const flowerX = (s) =>
   // the nearest house far enough to that side to throw its light across the hook
   house = (s) =>
     s ? Math.ceil((G.hx + W * 0.2 + offset()) / W) : Math.floor((G.hx - W * 0.2 + offset()) / W);
+// How far across the street from its house a place is, and how much of a lit window's light gets there
+const across = (w, x) => (x - houseX(w.n)) * (w.s ? -1 : 1);
+function beam(w, x) {
+  const u = across(w, x);
+  return u < 0 ? 0 : clamp((1 - u / w.r) * 6, 0, 1);
+}
+// Lights and finds stay where they are in the water, so the boat has to be over them
+const NEAR = 50,
+  inPool = () => Math.abs(G.hk - G.bloom.px) < POOL,
+  inBeam = () => beam(G.win, G.hk) > 0,
+  byRelic = () => Math.abs(G.hk - G.relic.x) < NEAR;
+// The row of lit fish that swims by, from the first (0) to the last (7)
+const paradeX = (p, i) => p.x - 40 + ((W + 260) * p.t) / 9 - i * 24;
 // a depth near the hook if it is down, or near the surface if the boat is idle
 function nearby(a, b, lo) {
   const top = reach() - b;
@@ -74,33 +88,42 @@ function nearby(a, b, lo) {
 }
 const moving = () => G.up || (G.hold && G.holdT > 0.14);
 const quiet = () => (G.mode === "wait" || G.mode === "idle") && !UI.open && !G.fading;
+// nothing new lights up while the boat is rowing past
+const still = () => quiet() && Math.abs(G.vx) < 0.01;
 
 function wayStep(dt) {
   if (S.loc < CH2) return;
-  if (G.parade && (G.parade.t += dt) > 9) G.parade = null;
+  const p = G.parade;
+  if (p && (p.t += dt) > 9 && (paradeX(p, 7) > W + 20 || paradeX(p, 0) < -20)) G.parade = null;
   if (S.loc === 5) {
     const b = G.bloom;
     if (b) {
       b.l -= dt;
+      // it shuts once it is out of sight
+      if (b.px < -POOL || b.px > W + POOL) b.l = Math.min(b.l, 1.2);
       b.a += ((b.l > 1.2 ? 1 : 0) - b.a) * Math.min(1, dt * 2.2);
       if (b.l <= 0) {
         G.bloom = null;
         G.wayT = R(3, 6);
       }
-    } else if (quiet() && (G.wayT -= dt) <= 0) {
+    } else if (still() && (G.wayT -= dt) <= 0) {
       const d = nearby(12, 3.2, 2.4),
         side = pick([-1, 1]),
-        s = floorAt(flowerX(side)) > d + 1.5 ? side : 1; // it is always deeper out to sea
-      G.bloom = { d, s, x: flowerX(s), l: 15, a: 0, k: 0 };
+        s = floorAt(flowerX(side)) > d + 1.5 ? side : 1, // it is always deeper out to sea
+        x = flowerX(s);
+      // its light hangs towards the hook
+      G.bloom = { d, x, px: lerp(x, G.hx, 0.72), l: 15, a: 0, k: 0 };
       [554, 740, 880].forEach((f, i) => A.note(f, { t: i * 0.14, a: 0.03, d: 0.9, g: 0.035 }));
-      if (!S.play[5] && !G.parade) G.parade = { t: 0, d: G.bloom.d + 2.4 };
+      if (!S.play[5] && !G.parade) G.parade = { t: 0, d: G.bloom.d + 2.4, x: 0 };
     }
   } else if (S.loc === 6) {
     const w = G.win;
     if (w) {
       w.l -= dt;
+      const u = across(w, G.hx);
+      if (u < -W * 0.6 || u > w.r + W * 0.6) w.l = Math.min(w.l, 1.2);
       w.a += ((w.l > 1.2 && !w.done ? 1 : 0) - w.a) * Math.min(1, dt * 3);
-      if (G.mode === "wait" && !w.done) {
+      if (G.mode === "wait" && !w.done && inBeam()) {
         if (G.hook > w.d + 1) w.lo = true;
         if (w.lo && G.up && G.hook < w.d + 0.2) throughWindow(w);
       }
@@ -108,13 +131,15 @@ function wayStep(dt) {
         G.win = null;
         G.wayT = R(3, 6);
       }
-    } else if (quiet() && (G.wayT -= dt) <= 0) {
+    } else if (still() && (G.wayT -= dt) <= 0) {
       const d = WINDOWS.filter((d) => d < reach() - 1.4),
         c = G.mode === "wait" ? d.filter((d) => Math.abs(d - G.hook) < 8) : d.filter((d) => d < 16),
         at = pick(c.length ? c : d),
         side = pick([0, 1]),
-        s = floorAt(houseX(house(side))) > at + 2 ? side : 1;
-      G.win = { d: at, s, n: house(s), l: 22, a: 0 };
+        s = floorAt(houseX(house(side))) > at + 2 ? side : 1,
+        n = house(s);
+      // r: its light goes right across the street and a little past the hook
+      G.win = { d: at, s, n, r: Math.max(W * 0.86, Math.abs(G.hx - houseX(n)) + W * 0.2), l: 22, a: 0 };
       A.note(392, { a: 0.02, d: 0.7, g: 0.05, type: "triangle" });
       A.note(587, { t: 0.1, a: 0.02, d: 0.9, g: 0.04 });
     }
@@ -203,8 +228,10 @@ function throughWindow(w) {
 function wayLogic(dt) {
   if (S.loc < CH2 || (G.cur && G.cur.at)) return false;
   const r = G.relic;
-  if (r && !special() && Math.abs(G.hook - r.d) < 1.2) {
+  if (r && !special() && byRelic() && Math.abs(G.hook - r.d) < 1.2) {
     if (moving()) return true;
+    // the line draws the weed in
+    r.x += (G.hk + r.s * 13 - r.x) * Math.min(1, dt * 3);
     if (G.cur) {
       G.cur.st = "swim";
       G.cur = null;
@@ -217,7 +244,7 @@ function wayLogic(dt) {
   if (S.loc === 5) {
     const b = G.bloom,
       u = b ? G.hook - b.d : 0;
-    if (b && !b.done && u > UNDER[0] && u < UNDER[1] && !moving()) {
+    if (b && !b.done && inPool() && u > UNDER[0] && u < UNDER[1] && !moving()) {
       if ((b.k += dt / 1.3) >= 1) {
         b.done = true;
         b.l = Math.min(b.l, 4);
@@ -230,7 +257,7 @@ function wayLogic(dt) {
     if (G.ride >= 1) {
       G.ride = 0;
       G.rib.b = clamp(G.hook + pick([-1, 1]) * R(5, 9), 5, Math.max(5, reach() - 4));
-      G.parade = { t: 0, d: G.hook + 1.6 };
+      G.parade = { t: 0, d: G.hook + 1.6, x: 0 };
       draw(3, 3, "A whole procession.");
       return true;
     }
@@ -239,10 +266,14 @@ function wayLogic(dt) {
   return false;
 }
 function wayTip() {
-  const d = G.hook;
+  const d = G.hook,
+    q = G.relic;
+  if (q && !G.cur && !byRelic() && Math.abs(d - q.d) < 3 && q.x > 0 && q.x < W)
+    return "Something glints to one side. Bring the line up and row to it";
   if (S.loc === 5) {
     const b = G.bloom;
     if (!b || b.done || G.cur) return "";
+    if (!inPool()) return "The flower's light is to one side. Bring the line up and row to it";
     return d < b.d + UNDER[0]
       ? "A flower is open below. Stop just under it"
       : d > b.d + UNDER[1]
@@ -252,6 +283,7 @@ function wayTip() {
   if (S.loc === 6) {
     const w = G.win;
     if (!w || w.done || G.cur) return "";
+    if (!inBeam()) return "The window's light does not reach here. Bring the line up and row to it";
     return w.lo
       ? "Now hold Raise, back up through its light"
       : "A window is lit below. Go down past it";
@@ -266,21 +298,28 @@ function wayTip() {
 }
 
 /* ----- things to find ----- */
+// in the weed, just to one side of the line
+function putRelic(id, d, l) {
+  const s = pick([-1, 1]);
+  G.relic = { id, d, l, s, x: G.hk + s * 13 };
+}
 const missing = () => RELICS.filter((r) => r.w === S.loc && !S.art[r.id]);
 function relicStep(dt) {
   const r = G.relic;
   if (r) {
-    if (G.mode !== "reel" && (r.l -= dt) <= 0) {
+    // one left behind is given up, and another turns up sooner
+    const gone = r.x < -W * 0.5 || r.x > W * 1.5;
+    if (gone || (G.mode !== "reel" && (r.l -= dt) <= 0)) {
       G.relic = null;
-      G.relicT = R(40, 70);
+      G.relicT = gone ? R(12, 25) : R(40, 70);
     }
     return;
   }
-  if (!quiet() || (G.relicT -= dt) > 0) return;
+  if (!still() || (G.relicT -= dt) > 0) return;
   const c = missing().filter((q) => q.d0 < reach() - 1),
     f = c.length ? pick(c) : RBY.r_coins,
     d = R(f.d0, Math.min(f.d1, reach() - 0.6));
-  G.relic = { id: f.id, d, l: 110, s: pick([-1, 1]) };
+  putRelic(f.id, d, 110);
   A.note(1568, { a: 0.02, d: 0.8, g: 0.04 });
   A.note(2093, { t: 0.15, a: 0.02, d: 1, g: 0.03 });
   toast(`Something glints in the weed at ${Math.round(d)} m.`);
@@ -302,7 +341,7 @@ function dropRelic(o) {
   G.fish.splice(G.fish.indexOf(o), 1);
   // Drift beyond the snag radius even when the line is already at its limit.
   const d = G.hook + 2 <= reach() ? G.hook + 2 : Math.min(G.hook - 2, reach());
-  G.relic = { id: o.f.id, d, l: 70, s: pick([-1, 1]) };
+  putRelic(o.f.id, d, 70);
 }
 function landRelic(f) {
   const isNew = !S.art[f.id] && f.id !== "r_coins",
@@ -406,7 +445,9 @@ export {
   wayTip,
   inRibbon,
   stems,
-  flowerX,
+  POOL,
+  beam,
+  paradeX,
   houseX,
   RIBBON,
   WINDOWS,

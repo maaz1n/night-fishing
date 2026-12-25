@@ -4,7 +4,7 @@ import { clamp, lerp, TAU, mix, calm } from "./util.js";
 import { drawFish, paintInto } from "./fish.js";
 import { asCatch, drawRelic } from "./relics.js";
 import { W, H, US, SURF, reach, span, offset, adrift, floorAt } from "./scene.js";
-import { stems, flowerX, houseX, RIBBON, WINDOWS, HANG, CROSS, WATCH_TIME } from "./voyage.js";
+import { stems, POOL, beam, paradeX, houseX, RIBBON, WINDOWS, HANG, CROSS, WATCH_TIME } from "./voyage.js";
 
 /* ---------- Painting the ferry route ---------- */
 const PINK = "#f6b3d2";
@@ -188,13 +188,11 @@ function flowers(c, sy, t) {
     }
   }
   if (!b || b.a < 0.01) return;
-  const x = b.x ?? flowerX(b.s),
+  const { x, px, a } = b,
     y = sy + b.d * PPM,
-    a = b.a,
-    px = lerp(x, G.hx, 0.72),
     py = y + 62;
   // a pool of light, hanging from the flower
-  const g = c.createRadialGradient(px, py, 8, px, py, 118);
+  const g = c.createRadialGradient(px, py, 8, px, py, POOL);
   g.addColorStop(0, "rgba(255,214,232,.42)");
   g.addColorStop(0.55, "rgba(255,196,224,.16)");
   g.addColorStop(1, "rgba(255,196,224,0)");
@@ -212,7 +210,7 @@ function flowers(c, sy, t) {
   c.setLineDash([3, 9]);
   c.lineCap = "round";
   c.beginPath();
-  c.ellipse(px, py, 118, 54, 0, 0, TAU);
+  c.ellipse(px, py, POOL, 54, 0, 0, TAU);
   c.stroke();
   c.setLineDash([]);
   c.globalAlpha = 1;
@@ -281,7 +279,10 @@ function ruins(c, sy, t) {
         s = k % 2,
         mid = houseX(n),
         wd = wall(i, s);
-      if (mid < -W * 0.25 || mid > W * 1.25 || floorAt(mid + W * 0.2) < d - 3) continue;
+      const on = lit && lit.s === s && lit.n === n && lit.d === d ? lit.a : 0;
+      // its light can reach the screen from a house that is off it
+      if (!on && (mid < -W * 0.25 || mid > W * 1.25)) continue;
+      if (floorAt(mid + W * 0.2) < d - 3) continue;
       const X = (x) => mid + (s ? -x : x),
         R = (x, yy, w, hh) => c.fillRect(s ? mid - x - w : mid + x, yy, w, hh);
       c.fillStyle = "#1a3a52";
@@ -295,8 +296,7 @@ function ruins(c, sy, t) {
       c.fillStyle = "#204760";
       for (let k = 0; k < 5; k++)
         R(((k * 37 + i * 13) % Math.max(20, wd - 16)) + 1, y - h / 2 + 24 + k * 30, 13, 6);
-      const on = lit && lit.s === s && lit.n === n && lit.d === d ? lit.a : 0,
-        wx = wd * 0.52,
+      const wx = wd * 0.52,
         ww = 26 * US,
         wh = 40;
       // the window, arched
@@ -325,7 +325,7 @@ function ruins(c, sy, t) {
       c.stroke();
       if (on > 0.02) {
         // light thrown right across the street
-        const far = X(Math.max(W * 0.86, Math.abs(G.hx - mid) + W * 0.2)),
+        const far = X(lit.r),
           g = c.createLinearGradient(X(wx), 0, far, 0);
         g.addColorStop(0, "rgba(255,222,150,.5)");
         g.addColorStop(0.6, "rgba(255,216,140,.2)");
@@ -350,8 +350,9 @@ function ruins(c, sy, t) {
         c.stroke();
         c.setLineDash([]);
         c.globalAlpha = 1;
-        if (lit.lo && !lit.done && G.mode === "wait") arrow(c, G.hk, y + 16, t, -1);
-        else if (!lit.lo && G.mode === "wait") arrow(c, G.hk, y + 16, t, 1);
+        if (G.mode !== "wait" || !beam(lit, G.hk)) continue;
+        if (lit.lo && !lit.done) arrow(c, G.hk, y + 16, t, -1);
+        else if (!lit.lo) arrow(c, G.hk, y + 16, t, 1);
       }
     }
   });
@@ -430,7 +431,7 @@ function ribbon(c, sy, t) {
   c.lineWidth = 1.5;
   c.lineCap = "round";
   c.setLineDash([14, 12]);
-  c.lineDashOffset = -t * 14;
+  c.lineDashOffset = off0 - t * 14;
   c.globalAlpha = 0.34 * on;
   for (const m of [-1, 1]) {
     c.beginPath();
@@ -445,7 +446,7 @@ function ribbon(c, sy, t) {
 function wayFront(c, sy, t) {
   const r = G.relic;
   if (r) {
-    const x = G.hk + r.s * 13,
+    const x = r.x,
       y = sy + r.d * PPM;
     if (y > -60 && y < H + 60) {
       const a = Math.min(1, r.l);
@@ -493,7 +494,7 @@ function wayFront(c, sy, t) {
   if (p) {
     // A ferry's worth of windows, evenly spaced.
     for (let i = 0; i < 8; i++) {
-      const x = -40 + ((W + 260) * p.t) / 9 - i * 24,
+      const x = paradeX(p, i),
         y = sy + p.d * PPM + Math.sin(t * 1.4 + i) * 2;
       if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
       pane(c, x, y, 19, t + i * 0.4, 1, 0.9);
@@ -692,7 +693,7 @@ function sounder(c, t) {
     c.lineTo(x + 5, y + k);
     c.stroke();
   };
-  if (G.relic) star(G.relic.d);
+  if (G.relic && G.relic.x > 0 && G.relic.x < W) star(G.relic.d);
   // the hook
   c.fillStyle = "#f6e3a8";
   c.beginPath();

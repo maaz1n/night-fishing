@@ -75,9 +75,9 @@ function sketch(w, count, s = state.S) {
 function trigger(w, d) {
   G.mode = "wait";
   G.hook = d;
-  if (w === 5) G.bloom = { d: d - 1, l: 12, a: 1, k: 0.99, s: 1 };
+  if (w === 5) G.bloom = { d: d - 1, x: G.hx + 90, px: G.hx, l: 12, a: 1, k: 0.99 };
   if (w === 6) {
-    G.win = { d, lo: true, l: 12, a: 1, s: 0 };
+    G.win = { d, lo: true, l: 12, a: 1, s: 0, n: Math.floor((G.hx + scene.offset()) / width - 0.2), r: width * 1.4 };
     game.raiseOn();
   }
   if (w === 7) {
@@ -263,7 +263,7 @@ test("special fish stay on approach through a discovery and overlapping weed", (
       fish.x = G.hk - 130;
       fish[flag] = true;
       game.lureIn(fish);
-      G.relic = { id: "r_coins", d, l: 10, s: 1 };
+      G.relic = { id: "r_coins", d, l: 10, s: 1, x: G.hk + 13 };
       trigger(w, d);
       tick(180);
       assert.equal(G.cur, fish);
@@ -283,7 +283,7 @@ test("a dropped find stays within reach and requires another move to hook", () =
     G.at = 1; // out in deep water
     G.mode = "wait";
     G.hook = d;
-    G.relic = { id: "r_punch", d, l: 110, s: 1 };
+    G.relic = { id: "r_punch", d, l: 110, s: 1, x: G.hk + 13 };
     tick(30);
     assert.equal(G.mode, "reel");
     tick(75);
@@ -417,7 +417,7 @@ function positions(paint) {
 test("eight evenly spaced windows and a separate ninth that turns", () => {
   start();
   scene.enterWater(5, true);
-  G.parade = { t: 4.5, d: 5 };
+  G.parade = { t: 4.5, d: 5, x: 0 };
   const row = positions(c => art.wayFront(c, 0, 0));
   assert.equal(row.length, 8);
   assert.ok(row.every((p, i) => p.x === row[0].x - 24 * i));
