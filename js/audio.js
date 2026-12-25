@@ -751,6 +751,7 @@ const A = {
     this.note(520, { d: 0.05, g: 0.06, type: "triangle" });
   },
 };
+// Pulses under about 30 ms are too short to feel on many phones
 const buzz = (p) => {
   try {
     S.vibrate && navigator.vibrate && navigator.vibrate(p);

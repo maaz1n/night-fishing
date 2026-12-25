@@ -191,7 +191,7 @@ function draw(n, extra, say) {
     UI.say = SIGHT[S.loc][0];
   }
   A.note(660, { to: 990, d: 0.2, g: 0.09, type: "triangle" });
-  buzz(12);
+  buzz(40);
 }
 function throughWindow(w) {
   if (G.cur && G.cur.at) return;
@@ -318,7 +318,7 @@ function landRelic(f) {
   G.relicT = R(80, 130);
   save();
   A.win(isNew ? 2 : 0);
-  buzz([30, 40, 50]);
+  buzz([60, 60, 110]);
   UI.find({ f, pay, isNew, gift, n: Object.keys(S.art).length });
 }
 

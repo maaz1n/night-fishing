@@ -338,7 +338,7 @@ function setHook() {
   G.side = Math.random() < 0.5 ? -1 : 1;
   G.snapped = false;
   G.hookedAt = G.hook;
-  buzz(25);
+  buzz(60);
   A.note(440, { d: 0.2, g: 0.15, to: 700 });
 }
 // how hard fish pull in this water
@@ -765,7 +765,7 @@ function hookLogic(dt) {
       G.nibLeft--;
       G.nib = 1;
       A.nib();
-      buzz(8);
+      buzz(30);
       G.nibT = R(0.45, 0.95);
     } else {
       G.mode = "bite";
@@ -773,7 +773,7 @@ function hookLogic(dt) {
       G.biteT = level().bite;
       G.nib = 0;
       A.bite();
-      buzz([30, 40, 30]);
+      buzz([70, 60, 70]);
     }
   }
 }
@@ -811,7 +811,7 @@ function startMove(o, P) {
     G.saw[k] = 1;
     S.moves[k] = (S.moves[k] || 0) + 1;
   }
-  buzz(k === "beat" ? 8 : 18);
+  buzz(k === "beat" ? 30 : 50);
   ({
     run: () => A.note(190, { to: 120, d: 0.25, g: 0.1, type: "triangle" }),
     rush: () => A.note(260, { to: 560, d: 0.32, g: 0.09, type: "triangle" }),
@@ -936,7 +936,7 @@ function reel(dt) {
       G.ph = null;
       G.free = 1.2;
       G.sta = Math.max(0, G.sta - 0.1);
-      buzz([15, 25, 15]);
+      buzz([40, 50, 40]);
       A.note(330, { to: 520, d: 0.2, g: 0.12, type: "triangle" });
       for (let i = 0; i < 14; i++)
         G.parts.push({
@@ -1010,7 +1010,7 @@ function reel(dt) {
   G.strain =
     G.ten > 0.88 ? G.strain + dt * (G.ten >= 1 ? 1.35 : 0.75) : Math.max(0, G.strain - dt * 0.34);
   if (!was && G.strain) {
-    buzz([20, 30, 20]);
+    buzz([45, 50, 45]);
     A.note(1250, { to: 900, d: 0.18, g: 0.07, type: "triangle" });
   }
   G.slack = G.ten < 0.1 ? G.slack + dt : Math.max(0, G.slack - dt * 0.7);
@@ -1022,7 +1022,7 @@ function reel(dt) {
       G.ten = 0.4;
       G.hook = Math.min(G.hookedAt + 1, G.hook + 1.4);
       A.slip();
-      buzz(40);
+      buzz(80);
       UI.say = "The line slipped. Ease off sooner.";
       UI.sayT = 1.8;
       G.zoneT += 0.6;
@@ -1060,7 +1060,7 @@ function lose(snap) {
     G.mode = "raise";
     G.snapped = true;
     A.note(900, { to: 140, d: 0.22, g: 0.22, type: "triangle" });
-    buzz([70]);
+    buzz(150);
     UI.say =
       "The line snapped. " +
       ({
@@ -1075,7 +1075,7 @@ function lose(snap) {
   } else {
     G.mode = "wait";
     A.slip();
-    buzz(30);
+    buzz(80);
     UI.say = o.f.relic
       ? "It slipped back into the weed. Keep the line tight."
       : k === "rush"
@@ -1159,7 +1159,7 @@ function land() {
   } else if (ferryN() > mail) G.note = "F" + mail;
   save();
   A.win(f.r);
-  buzz(f.r > 1 ? [40, 60, 40, 60, 80] : 35);
+  buzz(f.r > 1 ? [60, 60, 60, 60, 140] : 70);
   UI.card({ f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew });
 }
 const val = (w, k) => Math.round((RV[0] * WATERS[w].mult * k) / 5) * 5;

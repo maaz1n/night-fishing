@@ -550,7 +550,7 @@ const UI = {
           S.up[k]++;
           save();
           A.coin();
-          buzz(15);
+          buzz(35);
           this.re();
           stock(true);
         }),
@@ -810,7 +810,7 @@ const UI = {
       row("sound", "Sound", "Water, fish and music") +
       row("music", "Music", "A slow tune for each water") +
       `<div class="row"><h3 id="l-vol">Music volume</h3><input type="range" id="vol" min="5" max="100" value="${Math.round(S.vol * 100)}" aria-labelledby="l-vol"></div>` +
-      (navigator.vibrate ? row("vibrate", "Vibration", "Bites and pulls, even with sound off") : "") +
+      (navigator.vibrate ? row("vibrate", "Vibration", "Bites and pulls. Your phone must not be on silent.") : "") +
       `<div class="row pick"><div><h3 id="l-level">Difficulty</h3><p id="lvT" aria-live="polite">${LEVELS[S.level].text}</p></div><div class="tabs" role="group" aria-labelledby="l-level">${Object.entries(
         LEVELS,
       )
@@ -831,7 +831,7 @@ const UI = {
           A.apply();
           save();
           A.tap();
-          if (k === "vibrate") buzz(25);
+          if (k === "vibrate") buzz(100);
         }),
     );
     const levels = B.querySelectorAll("[data-level]");
