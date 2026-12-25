@@ -96,7 +96,7 @@ test("old saves start with an empty tank and unlock on sketch three", () => {
   S.aquarium.hints.push("gallery");
   assert.equal(S.coins, 9);
   assert.equal(capacity(0), 3);
-  assert.equal(screens(0), 1);
+  assert.equal(screens(0), 2.5);
   const fish = caught("perch", 0.97, true);
   fish.name = "Sunny <3";
   assert.ok(keep(fish, 0));
@@ -333,8 +333,9 @@ test("expansion and upgrade gates follow the waters, the invitation, levels and 
   for (let i = 0; i < 3; i++) assert.ok(upgrade("space"));
   assert.ok(!upgrade("space"));
   assert.equal(capacity(7), 30);
-  // A larger exhibit is wider in fullscreen, up to three screens.
-  assert.equal(screens(7), 3);
+  // Every exhibit is wider than the screen, and a larger one more so.
+  assert.equal(screens(7), 4.5);
+  for (let i = 1; i < 8; i++) assert.ok(screens(i) >= screens(i - 1));
   S.coins = 1;
   assert.ok(!upgrade("lights"));
   assert.equal(S.coins, 1);

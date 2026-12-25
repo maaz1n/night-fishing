@@ -480,35 +480,39 @@ export function museum(el, saveChanges, openSketch, start) {
     return dialog;
   }
 
+  // How wide a tank is on the screen in fullscreen
+  const fullWidth = () => $("stage").clientWidth;
   // The gallery and fullscreen share the same swimming fish and tap targets. In fullscreen `pan` is
-  // the strip that scrolls a wide tank past the canvas.
-  function liveTank(cv, i, wide = 1, pan = null) {
+  // the strip that scrolls a wide tank past the canvas. The gallery shows the whole tank zoomed out.
+  function liveTank(cv, i, pan = null) {
     const life = lifeOf(i),
+      wide = screens(i),
       talk = pan && chatter(i, el.querySelector(".says")),
-      people = crowd(i);
+      people = Math.round((crowd(i) * (1 + wide)) / 2.5);
     let swimmers = [];
     life.pick = 0;
     cv.onclick = (e) => {
       if (at !== i) return;
       const box = cv.getBoundingClientRect(),
-        across = box.width * wide,
-        x = e.clientX - box.left + (pan?.scrollLeft || 0),
-        y = e.clientY - box.top,
-        p = fishAt(swimmers, x, y);
+        across = (pan ? box.width : fullWidth()) * wide,
+        zoom = pan ? 1 : box.width / across,
+        x = (e.clientX - box.left) / zoom + (pan?.scrollLeft || 0),
+        y = (e.clientY - box.top) / zoom,
+        p = fishAt(swimmers, x, y, zoom);
       if (p) {
         A.tap();
         greet(life, p, x / across);
         resident(p);
       } else if (residents(i).length) {
-        dropFood(life, x / across, y / box.height, wide);
+        dropFood(life, x / across, (y * zoom) / box.height, wide);
         A.plop();
         if (feed(i)) saveChanges();
         update?.();
       }
     };
     return (time) => {
-      const left = pan?.scrollLeft || 0;
-      swimmers = paintTank(cv, a.tanks[i], residents(i), time, { life, people, wide, left });
+      const view = pan ? { left: pan.scrollLeft } : { screen: fullWidth() };
+      swimmers = paintTank(cv, a.tanks[i], residents(i), time, { life, people, wide, ...view });
       talk?.(time);
       return swimmers;
     };
@@ -595,7 +599,7 @@ export function museum(el, saveChanges, openSketch, start) {
               () => {
                 const unfed = hungry();
                 if (!feedAll()) return;
-                for (const i of unfed) dropFood(lifeOf(i));
+                for (const i of unfed) dropFood(lifeOf(i), 0.5, 0.05, screens(i));
                 saveChanges();
                 A.plop();
                 update();
@@ -925,40 +929,36 @@ export function museum(el, saveChanges, openSketch, start) {
 
   function watch(i) {
     reset(tankName(i));
-    const wide = screens(i),
-      look = (way) =>
-        pan.scrollBy({ left: way * pan.clientWidth * 0.8, behavior: calm ? "auto" : "smooth" });
+    const look = (way) =>
+      pan.scrollBy({ left: way * pan.clientWidth * 0.8, behavior: calm ? "auto" : "smooth" });
     show(
-      `<div class="tank watching"><div class="pan" ${wide > 1 ? `tabindex="0" role="group" aria-label="${tankName(i)}, scroll sideways to look around"` : ""}>` +
-        `<div style="--wide:${wide}"><canvas role="img" aria-label="${tankName(i)}"></canvas></div></div>` +
+      `<div class="tank watching"><div class="pan" tabindex="0" role="group" aria-label="${tankName(i)}, scroll sideways to look around">` +
+        `<div style="--wide:${screens(i)}"><canvas role="img" aria-label="${tankName(i)}"></canvas></div></div>` +
         '<div class="says" aria-hidden="true"></div>' +
         btn("‹ Back", () => home(), "over") +
-        (wide > 1
-          ? btn("‹", () => look(-1), "look", false, 'aria-label="Look left"') +
-            btn("›", () => look(1), "look right", false, 'aria-label="Look right"')
-          : "") +
+        btn("‹", () => look(-1), "look", false, 'aria-label="Look left"') +
+        btn("›", () => look(1), "look right", false, 'aria-label="Look right"') +
         "</div>",
     );
     const pan = el.querySelector(".pan"),
-      paint = liveTank(pan.querySelector("canvas"), i, wide, pan);
+      paint = liveTank(pan.querySelector("canvas"), i, pan);
     scene = paint;
     const fish = paint(performance.now() / 1000);
-    if (wide > 1) {
-      // Start where most of the fish are.
-      const places = fish.map((s) => s.x).sort((x, y) => x - y),
-        middle = places[places.length >> 1] ?? pan.scrollWidth / 2;
-      pan.scrollLeft = middle - pan.clientWidth / 2;
-      const [left, right] = el.querySelectorAll(".look");
-      const moved = () => {
-        if (!pan.isConnected) return;
-        left.classList.toggle("end", pan.scrollLeft < 2);
-        right.classList.toggle("end", pan.scrollLeft > pan.scrollWidth - pan.clientWidth - 2);
-        paint(performance.now() / 1000);
-      };
-      pan.onscroll = moved;
-      moved();
-      dragToPan(pan);
-    }
+    // Start where most of the fish are.
+    const around = (x) =>
+        fish.reduce((n, s) => n + Math.max(0, 1 - Math.abs(s.x - x) / pan.clientWidth), 0),
+      middle = fish.map((s) => s.x).sort((x, y) => around(y) - around(x))[0] ?? pan.scrollWidth / 2;
+    pan.scrollLeft = middle - pan.clientWidth / 2;
+    const [left, right] = el.querySelectorAll(".look");
+    const moved = () => {
+      if (!pan.isConnected) return;
+      left.classList.toggle("end", pan.scrollLeft < 2);
+      right.classList.toggle("end", pan.scrollLeft > pan.scrollWidth - pan.clientWidth - 2);
+      paint(performance.now() / 1000);
+    };
+    pan.onscroll = moved;
+    moved();
+    dragToPan(pan);
     el.querySelector(".over").focus();
   }
   function earnings(i) {
@@ -1301,7 +1301,7 @@ export function museum(el, saveChanges, openSketch, start) {
       fish = residents(i),
       life = lifeOf(i);
     life.pick = 0;
-    scene = (time) => paintTank(cv, t, fish, time, { life });
+    scene = (time) => paintTank(cv, t, fish, time, { life, wide: screens(i), screen: fullWidth() });
     scene(performance.now() / 1000);
     el.querySelectorAll("[data-water]").forEach((b) =>
       paintTank(b.querySelector("canvas"), { habitat: +b.dataset.water, decor: [] }, [], 0),

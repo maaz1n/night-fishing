@@ -575,6 +575,26 @@ test("a wide tank gives everyone more room without making them faster", () => {
   assert.ok(three.close < one.close * 0.6, `${three.close} against ${one.close}`);
 });
 
+test("those on the sand finish their trips in the widest tank", () => {
+  const sand = FISH.filter((f) => f.id === "goby" || f.form === "crab" || f.o.flat);
+  assert.equal(sand.length, 3);
+  for (const { id } of sand) {
+    const life = newLife(),
+      fish = bodies([id], 390, 844);
+    let trips = 0;
+    for (let i = 0; i < 60 * 240; i++) {
+      const before = life.fish.get(fish[0].p.uid)?.goal;
+      swim(life, fish, 390 * 4.5, 844, i / 60, false, 390);
+      const s = life.fish.get(fish[0].p.uid);
+      if (before && !s.goal) {
+        trips++;
+        assert.ok(Math.abs(s.x - before.x) < 12, `${id} stopped ${s.x - before.x} short`);
+      }
+    }
+    assert.ok(trips > 5, id);
+  }
+});
+
 test("a handful of food covers as much of the screen in a wide tank", () => {
   const spread = (wide) => {
     const life = newLife();

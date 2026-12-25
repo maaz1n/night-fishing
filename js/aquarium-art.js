@@ -136,21 +136,30 @@ export function atTheGlass(people, w, h, seen, left, t) {
 // Paint the exhibit independently of the fishing camera and random stream.
 // Returns where each fish was drawn, so a tap can find one.
 // A tank can be several screens wide. Then the canvas is a window onto it, `left` from its left end.
+// Given the width of a whole `screen`, the canvas shows the same tank from end to end, zoomed out.
 export function paintTank(
   canvas,
   tank,
   fish,
   time,
-  { life = newLife(), people = 0, wide = 1, left = 0 } = {},
+  { life = newLife(), people = 0, wide = 1, left = 0, screen = 0 } = {},
 ) {
-  const { width: seen, height: h } = canvas.getBoundingClientRect();
-  if (!seen || !h) return [];
-  const scale = Math.min(devicePixelRatio, 2),
-    w = seen * wide;
-  left = Math.round(Math.max(0, Math.min(w - seen, left)) * scale) / scale;
-  if (canvas.width !== Math.round(seen * scale) || canvas.height !== Math.round(h * scale)) {
-    canvas.width = Math.round(seen * scale);
-    canvas.height = Math.round(h * scale);
+  const box = canvas.getBoundingClientRect();
+  if (!box.width || !box.height) return [];
+  const pixels = Math.min(devicePixelRatio, 2),
+    seen = screen || box.width,
+    w = seen * wide,
+    zoom = screen ? box.width / w : 1,
+    scale = pixels * zoom,
+    h = box.height / zoom,
+    view = box.width / zoom;
+  left = Math.round(Math.max(0, Math.min(w - view, left)) * scale) / scale;
+  if (
+    canvas.width !== Math.round(box.width * pixels) ||
+    canvas.height !== Math.round(box.height * pixels)
+  ) {
+    canvas.width = Math.round(box.width * pixels);
+    canvas.height = Math.round(box.height * pixels);
   }
   const c = canvas.getContext("2d"),
     t = calm ? 0 : time,
@@ -204,11 +213,13 @@ export function paintTank(
   const swimmers = swim(life, bodies, w, h, time, calm, seen);
   for (const crumb of life.food) {
     c.globalAlpha = freshness(life, crumb);
-    oval(crumb.x * w, crumb.y * h, 2.4, 1.9, "#ffd287");
+    // Never too small to see
+    const size = Math.max(1, 0.5 / zoom);
+    oval(crumb.x * w, crumb.y * h, 2.4 * size, 1.9 * size, "#ffd287");
   }
   c.globalAlpha = 1;
   for (const { p, f, x, y, length, face, head, tail, beat, tilt, pose } of swimmers) {
-    if (Math.abs(x - left - seen / 2) > seen / 2 + length * 1.5) continue;
+    if (Math.abs(x - left - view / 2) > view / 2 + length * 1.5) continue;
     if (p.uid === life.pick) glow(x, y, Math.max(30, length * 0.8), "#f6e3a87a");
     c.save();
     c.translate(x, y);
@@ -219,12 +230,16 @@ export function paintTank(
   }
   c.restore();
   if (tank.premium) {
+    c.save();
+    c.setTransform(pixels, 0, 0, pixels, 0, 0);
     c.strokeStyle = "#e7c584";
     c.lineWidth = 3;
     c.beginPath();
-    c.roundRect(5, 5, seen - 10, h - 10, 15);
+    c.roundRect(5, 5, box.width - 10, box.height - 10, 15);
     c.stroke();
-    for (const x of [18, seen - 18]) for (const y of [18, h - 18]) oval(x, y, 3, 3, "#ffe791");
+    for (const x of [18, box.width - 18])
+      for (const y of [18, box.height - 18]) oval(x, y, 3, 3, "#ffe791");
+    c.restore();
   }
   life.visitors = atTheGlass(people, w, h, seen, left, t);
   life.visitors.forEach(({ x, y, size }, j) => {
@@ -241,14 +256,14 @@ export function paintTank(
   return swimmers;
 }
 
-// The fish under a tap, with room for a finger around the small ones.
-export function fishAt(swimmers, x, y) {
+// The fish under a tap, with room for a finger around the small ones, however far out the view is.
+export function fishAt(swimmers, x, y, zoom = 1) {
   let found = null,
     nearest = 1;
   for (const s of swimmers) {
     const d = Math.hypot(
-      (x - s.x) / Math.max(26, s.length * 0.55),
-      (y - s.y) / Math.max(24, s.length * 0.32),
+      (x - s.x) / Math.max(26 / zoom, s.length * 0.55),
+      (y - s.y) / Math.max(24 / zoom, s.length * 0.32),
     );
     if (d <= nearest) [found, nearest] = [s.p, d];
   }

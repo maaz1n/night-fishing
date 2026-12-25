@@ -20,7 +20,7 @@ function context(canvas) {
           return {
             addColorStop: (at, color) => {
               assert.ok(at >= 0 && at <= 1);
-              assert.match(color, /^(#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|rgb\(\d+,\d+,\d+\))$/);
+              assert.match(color, /^(#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|rgb\(\d+,\d+,\d+\)|transparent)$/);
             },
           };
       };
@@ -88,10 +88,43 @@ test("the sand reaches everything that rests on it", () => {
 
 test("a scene several screens wide keeps its size and draws cleanly", () => {
   for (let habitat = 0; habitat < WATERS.length; habitat++)
-    for (const wide of [1.25, 3]) {
+    for (const wide of [1.25, 4.5]) {
       const c = canvas(780, 1688).getContext();
       paintScene(c, sceneOf({ habitat }), 390 * wide, 844, 7, 2, 390);
       assert.equal(c.depth, 0);
       assert.equal(c.globalAlpha, 1);
     }
+});
+
+test("the gallery shows the same tank as fullscreen, zoomed out", async () => {
+  globalThis.devicePixelRatio = 2;
+  const { paintTank, fishAt } = await import("../js/aquarium-art.js");
+  const { newLife } = await import("../js/swim.js");
+  const on = (width, height) =>
+    Object.assign(canvas(), { getBoundingClientRect: () => ({ width, height }) });
+  const tank = { habitat: 0, decor: [1, 8], premium: true },
+    fish = ["perch", "sprat", "bream"].map((id, k) => ({
+      id,
+      uid: k + 1,
+      grade: 1,
+      personality: "Curious",
+    })),
+    life = newLife(),
+    wide = 2.5,
+    small = on(350, 220),
+    full = on(390, 844);
+  const near = paintTank(full, tank, fish, 0, { life, wide }),
+    far = paintTank(small, tank, fish, 0, { life, wide, screen: 390 });
+  assert.deepEqual([small.width, small.height], [700, 440]);
+  for (const s of near) {
+    const same = far.find((o) => o.p === s.p);
+    assert.ok(Math.abs(same.x - s.x) < 1e-6, "in the same place along the tank");
+    assert.equal(same.length, s.length);
+    assert.ok(same.x < 390 * wide);
+  }
+  // A finger is as wide on the small picture as in fullscreen.
+  const zoom = 350 / (390 * wide),
+    [first] = far;
+  assert.ok(fishAt([first], first.x + 24 / zoom, first.y, zoom));
+  assert.ok(!fishAt([first], first.x + 30 / zoom, first.y, zoom));
 });

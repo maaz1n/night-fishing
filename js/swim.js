@@ -663,7 +663,7 @@ function attend(s, now, size, w, h, all, life) {
   }
   if (!s.goal && now > s.until) {
     // It has been a while. Potter about, but not far.
-    const away = (s.rand() * 2 - 1) * w * 0.08;
+    const away = (s.rand() * 2 - 1) * size * 0.06;
     s.goal = { x: clamp(s.x + away, s.x0, s.x1), y: clamp(s.y + away * 0.2, s.y0, s.y1) };
     if (!front && Math.abs(away) > s.length * 0.15) s.way = Math.sign(away);
   }
@@ -881,7 +881,7 @@ const MOVES = {
           s.goal = { x, y: s.y1 };
         }
       }
-      s.trip = now + 6;
+      s.trip = now + 2 + (Math.abs(s.goal.x - s.x) / (style.speed * size * s.pace)) * 1.8;
       if (!style.front) s.way = Math.sign(s.goal.x - s.x) || s.way;
     }
     const dx = s.goal.x - s.x;

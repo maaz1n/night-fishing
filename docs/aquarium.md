@@ -16,7 +16,8 @@ Tap a swimming fish or select it in **Fish** to open a small sheet with its name
 
 - Swipe between live tanks or tap the dots. The star beside a tank’s name puts it first. Tap the museum rating for progress toward the next star, or either hourly income for a ticket breakdown.
 - Tap the water to feed the current tank. The fullscreen icon enlarges it and keeps fish and water taps active.
-- In fullscreen a large exhibit is wider than the screen, one screen for every eight places up to three. Swipe, drag, use the arrows at the sides or the arrow keys to look around. It opens where most of the fish are. The gallery always shows the whole exhibit.
+- In fullscreen every exhibit is wider than the screen, from two and a half screens for the Little Tank to four and a half for the largest, so fish swim in and out of view. Swipe, drag, use the arrows at the sides or the arrow keys to look around. It opens where most of the fish are.
+- The gallery shows the same tank from end to end, zoomed out. Fish, scenery and visitors keep their places and proportions when it opens.
 - **Upgrades** groups new exhibits under **Tanks** and museum improvements under **Facilities**. **Decorate** holds scenery, ornaments and the premium frame.
 - **Requests** puts claimable rewards first. Completed standing requests are folded away. Introductory hints are remembered in the save.
 - Visitors talk only in fullscreen, in a speech bubble over the head of somebody in view. The bubble follows them as the tank is panned. The gallery stays quiet.
