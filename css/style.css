@@ -122,6 +122,7 @@ button:focus-visible {
 #title p {
   margin-top: 10px;
   font-size: 17px;
+  text-wrap: balance;
   color: #f3e9f2;
 }
 .go {
@@ -742,6 +743,13 @@ div.lrow {
   gap: 30px;
   margin: 0 0 16px;
 }
+#card .sale {
+  margin: -4px 0 16px;
+}
+#card .sale b {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
 #card dt {
   font-size: 14.5px;
   color: var(--soft);
@@ -751,6 +759,19 @@ div.lrow {
   font-weight: 700;
   font-size: 20px;
   font-variant-numeric: tabular-nums;
+}
+/* Rarer catches stand out more */
+#card .kind0 {
+  color: var(--soft);
+}
+#card .kind1 {
+  color: var(--good);
+}
+#card .kind2 {
+  color: #6b35a8;
+}
+#card .kind3 {
+  color: #8f4a00;
 }
 .wide {
   width: 100%;
@@ -809,7 +830,8 @@ div.lrow {
 }
 #card .foot .wide {
   flex: 1;
-  padding-inline: 6px;
+  padding-inline: 4px;
+  font-size: clamp(15px, 4.7vw, 18px);
 }
 #card .replace-title {
   margin-top: 18px;
@@ -839,6 +861,9 @@ div.lrow {
 }
 #card .wide + .wide {
   margin-top: 10px;
+}
+#card .foot .wide + .wide {
+  margin-top: 0;
 }
 .wide.danger {
   background: #973d39;

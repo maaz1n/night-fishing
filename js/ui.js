@@ -320,8 +320,8 @@ const UI = {
     if (e.good && e.wise) lines.push("Steady hand and well read. Paid extra for both.");
     else if (e.good) lines.push("Steady hand, paid extra.");
     else if (e.wise) lines.push("You read it well, paid extra.");
-    if (e.bonus) lines.push(`${e.bt}: +${fmt(e.bonus)}`);
-    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags[0]}</p>` : ""}<h2>${f.name}</h2><p class="note">${f.note}</p><dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd>${RAR[f.r]}</dd></div><div><dt>Sketch</dt><dd>+${fmt(e.pay)}</dd></div></dl>${lines.map((l) => `<p style="margin:-6px 0 14px;font-weight:700;font-size:15.500px">${l}</p>`).join("")}${catchNote(p)}<div class="foot">${unlocked() ? '<button class="wide alt">Let it go</button><button class="wide" id="keepFish">Keep</button>' : '<button class="wide">Let it go</button>'}</div>`;
+    if (e.bonus) lines.push(`${e.bt}, +${fmt(e.bonus)} included.`);
+    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags[0]}</p>` : ""}<h2>${f.name}</h2><p class="note">${f.note}</p><dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd class="kind${f.r}">${RAR[f.r]}</dd></div></dl><p class="sale">Sketch sold to the museum <b>+${fmt(e.pay + e.bonus)}</b></p>${lines.map((l) => `<p style="margin:-6px 0 14px;font-weight:700;font-size:15.500px">${l}</p>`).join("")}${S.caught === 1 ? '<p class="lead">The Night Museum buys your sketches, so the fish can swim home.</p>' : ""}${catchNote(p)}<div class="foot">${unlocked() ? '<button class="wide alt">Release fish</button><button class="wide" id="keepFish">Keep in aquarium</button>' : '<button class="wide">Release and keep fishing</button>'}</div>`;
     C.scrollTop = 0;
     C.classList.add("on");
     $("veil").classList.add("on");

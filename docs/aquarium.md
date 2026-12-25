@@ -2,7 +2,9 @@
 
 Sketch three different species to open the Little Tank. The third sketch counts immediately. Older saves use the same rule and start with an empty aquarium. Only a new catch can become a resident.
 
-**Keep** opens the destination picker. The sketch, payment, study and story credit are already recorded. Back returns to the catch card. Replacing a resident releases it permanently after confirmation. Every choice shows what it would do to the whole museum's income, and says when it completes a set. The best home comes first. A fish keeps its size, name, personality, moonlight, catch date, weather and lifetime statistics when moved. Holding tanks earn nothing and do not count toward requests or reputation.
+The museum buys a sketch of every catch as it lands, so **Release fish** and **Keep in aquarium** pay the same. The card shows the total, including any bonus for a first sketch or finished study. Releasing a resident later pays nothing.
+
+**Keep in aquarium** opens the destination picker. The sketch, payment, study and story credit are already recorded. Back returns to the catch card. Replacing a resident releases it permanently after confirmation. Every choice shows what it would do to the whole museum's income, and says when it completes a set. The best home comes first. A fish keeps its size, name, personality, moonlight, catch date, weather and lifetime statistics when moved. Holding tanks earn nothing and do not count toward requests or reputation.
 
 When all destinations are full, **Buy & keep** purchases the next holding tank upgrade and puts the catch in one of its four new spaces. The three levels cost 150, 900 and 5,000 coins, the same as in the museum shop. All existing residents stay where they are.
 

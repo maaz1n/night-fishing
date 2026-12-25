@@ -202,7 +202,7 @@ export function catchNote(p) {
   const opening = S.aquarium.serial
     ? ""
     : '<p class="new">The aquarium is open</p>' +
-      lead("Keep this fish to welcome your first visitors.");
+      lead("Keep this fish to welcome your first visitors. You’re paid either way.");
   if (same.length)
     text += `<br>Best kept · ${same[0].cm} cm · ${quality(same[0])} · ${appeal(same[0])} appeal`;
   if (desk) text += `<br>Size range · ${f.c0}–${f.c1} cm`;
@@ -224,7 +224,7 @@ export function chooseTank(el, p, finish, back, replace) {
     ]);
   if (replace) {
     html +=
-      lead(`Release ${name(replace)} from ${tankName(replace.tank)}? This cannot be undone.`) +
+      lead(`Release ${name(replace)} from ${tankName(replace.tank)}? You won’t be paid again, and this cannot be undone.`) +
       lead(info(replace) + "<br>" + effect(trading(replace))) +
       btn("Release and replace", () => place(replace.tank, replace), "wide danger") +
       btn("Keep my resident", () => chooseTank(el, p, finish, back), "wide alt");
@@ -1028,7 +1028,7 @@ export function museum(el, saveChanges, openSketch, start) {
       lead(info(p));
     if (confirm) {
       html +=
-        lead(`Release ${name(p)} back into ${WATERS[BY[p.id].w].name}? This cannot be undone.`) +
+        lead(`Release ${name(p)} back into ${WATERS[BY[p.id].w].name}? You won’t be paid again, and this cannot be undone.`) +
         btn("Release for good", () => commit(() => move(p, null), go), "wide danger") +
         btn("Keep this fish", () => detail(p), "wide alt");
     } else {
