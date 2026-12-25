@@ -21,6 +21,7 @@ import {
   ornamentsOwned,
   toggleOrnament,
   scenery,
+  screens,
   nextRank,
   level,
   quality,
@@ -107,6 +108,27 @@ function page(el, html, actions, guarded = false) {
 function controls(actions) {
   return (text, action, style = "buy", disabled = false, attrs = "") =>
     `<button class="${style}" data-act="${actions.push(action) - 1}" ${attrs} ${disabled ? "disabled" : ""}>${text}</button>`;
+}
+
+// Touch screens and trackpads scroll by themselves. This lets a mouse take hold of the water.
+function dragToPan(pan) {
+  let from = null;
+  pan.onpointerdown = (e) => {
+    if (e.pointerType === "mouse" && e.button === 0) from = { x: e.clientX, left: pan.scrollLeft };
+  };
+  pan.onpointermove = (e) => {
+    if (!from) return;
+    const by = e.clientX - from.x;
+    // Once it is held, letting go is not a tap on the fish underneath.
+    if (!pan.hasPointerCapture(e.pointerId)) {
+      if (Math.abs(by) < 6) return;
+      pan.setPointerCapture(e.pointerId);
+    }
+    pan.scrollLeft = from.left - by;
+  };
+  pan.onpointerup = pan.onpointercancel = () => (from = null);
+  // Let go outside before the drag began
+  pan.onpointerleave = (e) => pan.hasPointerCapture(e.pointerId) || (from = null);
 }
 
 const orders = {
@@ -433,8 +455,9 @@ export function museum(el, saveChanges, openSketch, start) {
     return dialog;
   }
 
-  // The gallery and fullscreen share the same swimming fish and tap targets.
-  function liveTank(cv, i) {
+  // The gallery and fullscreen share the same swimming fish and tap targets. In fullscreen `pan` is
+  // the strip that scrolls a wide tank past the canvas.
+  function liveTank(cv, i, wide = 1, pan = null) {
     const life = lifeOf(i),
       talk = chatter(i),
       people = crowd(i);
@@ -443,23 +466,26 @@ export function museum(el, saveChanges, openSketch, start) {
     cv.onclick = (e) => {
       if (at !== i) return;
       const box = cv.getBoundingClientRect(),
-        x = e.clientX - box.left,
+        across = box.width * wide,
+        x = e.clientX - box.left + (pan?.scrollLeft || 0),
         y = e.clientY - box.top,
         p = fishAt(swimmers, x, y);
       if (p) {
         A.tap();
-        greet(life, p, x / box.width);
+        greet(life, p, x / across);
         resident(p);
       } else if (residents(i).length) {
-        dropFood(life, x / box.width, y / box.height);
+        dropFood(life, x / across, y / box.height, wide);
         A.plop();
         if (feed(i)) saveChanges();
         update?.();
       }
     };
     return (time) => {
-      swimmers = paintTank(cv, a.tanks[i], residents(i), time, { life, people });
+      const left = pan?.scrollLeft || 0;
+      swimmers = paintTank(cv, a.tanks[i], residents(i), time, { life, people, wide, left });
       if (i === at) talk(time);
+      return swimmers;
     };
   }
 
@@ -874,11 +900,40 @@ export function museum(el, saveChanges, openSketch, start) {
 
   function watch(i) {
     reset(tankName(i));
+    const wide = screens(i),
+      look = (way) =>
+        pan.scrollBy({ left: way * pan.clientWidth * 0.8, behavior: calm ? "auto" : "smooth" });
     show(
-      `<div class="tank watching"><canvas role="img" aria-label="${tankName(i)}"></canvas>${says(i)}${btn("‹ Back", () => home(), "over")}</div>`,
+      `<div class="tank watching"><div class="pan" ${wide > 1 ? `tabindex="0" role="group" aria-label="${tankName(i)}, scroll sideways to look around"` : ""}>` +
+        `<div style="--wide:${wide}"><canvas role="img" aria-label="${tankName(i)}"></canvas></div></div>` +
+        says(i) +
+        btn("‹ Back", () => home(), "over") +
+        (wide > 1
+          ? btn("‹", () => look(-1), "look", false, 'aria-label="Look left"') +
+            btn("›", () => look(1), "look right", false, 'aria-label="Look right"')
+          : "") +
+        "</div>",
     );
-    scene = liveTank(el.querySelector(".watching canvas"), i);
-    scene(performance.now() / 1000);
+    const pan = el.querySelector(".pan"),
+      paint = liveTank(pan.querySelector("canvas"), i, wide, pan);
+    scene = paint;
+    const fish = paint(performance.now() / 1000);
+    if (wide > 1) {
+      // Start where most of the fish are.
+      const places = fish.map((s) => s.x).sort((x, y) => x - y),
+        middle = places[places.length >> 1] ?? pan.scrollWidth / 2;
+      pan.scrollLeft = middle - pan.clientWidth / 2;
+      const [left, right] = el.querySelectorAll(".look");
+      const moved = () => {
+        if (!pan.isConnected) return;
+        left.classList.toggle("end", pan.scrollLeft < 2);
+        right.classList.toggle("end", pan.scrollLeft > pan.scrollWidth - pan.clientWidth - 2);
+        paint(performance.now() / 1000);
+      };
+      pan.onscroll = moved;
+      moved();
+      dragToPan(pan);
+    }
     el.querySelector(".over").focus();
   }
   function earnings(i) {

@@ -2,6 +2,7 @@ import { BY, litOf, WATERS } from "./data.js";
 import { calm, rng, TAU } from "./util.js";
 import { drawFish } from "./fish.js";
 import { freshness, newLife, standing, swim } from "./swim.js";
+import { ground, paintScene, sceneOf } from "./tank-scenes.js";
 
 const COLORS = [
   "",
@@ -123,18 +124,26 @@ export function paintOrnament(c, n, x, y, t, rand, dark) {
 
 // Paint the exhibit independently of the fishing camera and random stream.
 // Returns where each fish was drawn, so a tap can find one.
-export function paintTank(canvas, tank, fish, time, { life = newLife(), people = 0 } = {}) {
-  const { width: w, height: h } = canvas.getBoundingClientRect();
-  if (!w || !h) return [];
-  const scale = Math.min(devicePixelRatio, 2);
-  if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
-    canvas.width = Math.round(w * scale);
+// A tank can be several screens wide. Then the canvas is a window onto it, `left` from its left end.
+export function paintTank(
+  canvas,
+  tank,
+  fish,
+  time,
+  { life = newLife(), people = 0, wide = 1, left = 0 } = {},
+) {
+  const { width: seen, height: h } = canvas.getBoundingClientRect();
+  if (!seen || !h) return [];
+  const scale = Math.min(devicePixelRatio, 2),
+    w = seen * wide;
+  left = Math.round(Math.max(0, Math.min(w - seen, left)) * scale) / scale;
+  if (canvas.width !== Math.round(seen * scale) || canvas.height !== Math.round(h * scale)) {
+    canvas.width = Math.round(seen * scale);
     canvas.height = Math.round(h * scale);
   }
   const c = canvas.getContext("2d"),
     t = calm ? 0 : time,
-    water = WATERS[tank.habitat],
-    rand = rng(500 + tank.habitat);
+    water = WATERS[tank.habitat];
   c.setTransform(scale, 0, 0, scale, 0, 0);
   const oval = (x, y, a, b, color) => {
     c.fillStyle = color;
@@ -149,119 +158,46 @@ export function paintTank(canvas, tank, fish, time, { life = newLife(), people =
     c.fillStyle = light;
     c.fillRect(x - r, y - r, r * 2, r * 2);
   };
-  const g = c.createLinearGradient(0, 0, 0, h);
-  water.water.forEach((color, i) => g.addColorStop(i / 2, color));
-  c.fillStyle = g;
-  c.fillRect(0, 0, w, h);
-  glow(w * 0.32, 0, w * 0.62, water.sky[2] + "8a");
-  for (let j = 0; j < 7; j++) {
-    const x = rand() * w + Math.sin(t * 0.21 + j) * 7;
-    c.fillStyle = "#e6f5ff0d";
-    c.beginPath();
-    c.moveTo(x, 0);
-    c.lineTo(x + rand() * 32, 0);
-    c.lineTo(x - w * 0.14 + 28, h);
-    c.lineTo(x - w * 0.21, h);
-    c.fill();
-  }
-  for (let j = 0; j < 75; j++) {
-    const size = rand() * 1.6 + 0.3;
-    oval(
-      rand() * w + Math.sin(t * 0.45 + j) * 4,
-      h - ((rand() * h + t * size * 4) % h),
-      size,
-      size,
-      "#def7ff50",
-    );
-  }
-  // Silhouettes from the home water sit behind the residents.
-  if (tank.habitat === 6) {
-    for (let j = 0; j < 8; j++) {
-      const x = (w * j) / 8,
-        y = h * (0.48 + 0.22 * rand());
-      c.fillStyle = water.silD;
-      c.fillRect(x, y, w / 9, h - y);
-      for (let k = 0; k < 3; k++) {
-        c.fillStyle = (j + k) % 4 === 0 ? "#ffe39a91" : water.sil;
-        c.fillRect(x + w * 0.034, y + 10 + k * 21, w * 0.03, 10);
-      }
-    }
-  } else if (tank.habitat === 7) {
-    for (let j = 0; j < w; j += 3) {
-      const y = h * (0.13 + 0.06 * Math.sin(j * 0.02 + t * 0.34));
-      c.fillStyle = "#8affdd29";
-      c.fillRect(j, y - 32, 2, 33 + Math.sin(j * 0.13 + t) * 8);
-    }
-  } else if (tank.habitat === 3) {
-    c.strokeStyle = "#ef897d99";
-    c.lineCap = "round";
-    for (let j = 0; j < 12; j++) {
-      const x = w * rand(),
-        y = h * (0.64 + 0.21 * rand());
-      c.lineWidth = 5;
-      c.beginPath();
-      c.moveTo(x, h);
-      c.lineTo(x, y);
-      c.lineTo(x - 8, y - 9);
-      c.moveTo(x, y + 18);
-      c.lineTo(x + 10, y + 8);
-      c.lineTo(x + 10, y - 4);
-      c.stroke();
-    }
-  }
-  for (let side = 0; side < 2; side++) {
-    const x = side ? w : 0,
-      d = side ? -1 : 1;
-    for (let j = 0; j < 18; j++) {
-      const bx = x + d * rand() * w * 0.25,
-        y = h * (0.35 + 0.57 * rand()),
-        a = rand() * 24 * d + Math.sin(t * 0.7 + j) * 5;
-      c.fillStyle = [water.silD, water.bed, "#50939990", "#77c5b963"][j % 4];
-      c.beginPath();
-      c.moveTo(bx, h);
-      c.bezierCurveTo(bx + 10, h * 0.8, bx + a - 12, y + 18, bx + a, y);
-      c.bezierCurveTo(bx + a - 24, y + 36, bx - 3, h * 0.85, bx - 12, h);
-      c.fill();
-      if (tank.habitat === 1 && j % 4 === 0) oval(bx + a, y, 3, 10, "#b58163");
-      if (tank.habitat === 5 && j % 3 === 0) oval(bx + a, y, 6, 3, "#f9b8ca");
-    }
-  }
-  oval(w * 0.48, h * 1.12, w * 0.85, h * 0.23, water.bed);
-  for (let k = 0; k < 85; k++) {
-    const x = rand() * w,
-      y = h * (0.9 + rand() * 0.11),
-      s = rand() * 7 + 2;
-    oval(x, y, s, s * 0.58, [water.sil, water.silD, "#a0b9d548", "#96d3c533"][k % 4]);
-  }
+  c.save();
+  c.translate(-left, 0);
+  paintScene(c, sceneOf(tank), w, h, t, scale, seen);
   tank.decor.forEach((n, slot) => {
     const own = rng(900 + n);
     if (n === FIREFLIES) {
-      for (let j = 0; j < 12; j++) {
+      for (let j = 0; j < 12 * wide; j++) {
         const x = w * own() + Math.sin(j + t * 0.7) * 12,
           y = h * (0.45 + 0.46 * own()) + Math.cos(j + t) * 10;
         glow(x, y, 12, "#f1ff7190");
         oval(x, y, 1.7, 1.7, "#fff599");
       }
-    } else paintOrnament(c, n, w * [0.74, 0.27, 0.5][slot], h * 0.88, t, own, water.water[2]);
+    } else {
+      const x = w * [0.74, 0.27, 0.5][slot];
+      c.save();
+      c.translate(x, ground(w, h, x) + h * 0.012);
+      c.scale(Math.sqrt(wide), Math.sqrt(wide));
+      paintOrnament(c, n, 0, 0, t, own, water.water[2]);
+      c.restore();
+    }
   });
-  const density = Math.min(1, Math.sqrt(11 / Math.max(fish.length, 1)));
+  const density = Math.min(1, Math.sqrt((11 * wide) / Math.max(fish.length, 1)));
   const bodies = fish.map((p) => {
     const f = p.lit ? litOf(BY[p.id]) : BY[p.id];
     const length = Math.min(
-      w * 0.45 * density,
+      seen * 0.45 * density,
       h * 0.45,
-      (f.px * 0.76 + 18) * density * (h > w ? 1.5 : 1) * (0.9 + p.grade * 0.07),
+      (f.px * 0.76 + 18) * density * (h > seen ? 1.5 : 1) * (0.9 + p.grade * 0.07),
     );
     return { p, f, length };
   });
   life.people = people;
-  const swimmers = swim(life, bodies, w, h, time);
+  const swimmers = swim(life, bodies, w, h, time, calm, seen);
   for (const crumb of life.food) {
     c.globalAlpha = freshness(life, crumb);
     oval(crumb.x * w, crumb.y * h, 2.4, 1.9, "#ffd287");
   }
   c.globalAlpha = 1;
   for (const { p, f, x, y, length, face, beat, tilt, pose } of swimmers) {
+    if (Math.abs(x - left - seen / 2) > seen / 2 + length * 1.5) continue;
     if (p.uid === life.pick) glow(x, y, Math.max(30, length * 0.8), "#f6e3a87a");
     c.save();
     c.translate(x, y);
@@ -272,20 +208,21 @@ export function paintTank(canvas, tank, fish, time, { life = newLife(), people =
     drawFish(c, f, length, beat, "color", null, pose);
     c.restore();
   }
+  c.restore();
   if (tank.premium) {
     c.strokeStyle = "#e7c584";
     c.lineWidth = 3;
     c.beginPath();
-    c.roundRect(5, 5, w - 10, h - 10, 15);
+    c.roundRect(5, 5, seen - 10, h - 10, 15);
     c.stroke();
-    for (const x of [18, w - 18]) for (const y of [18, h - 18]) oval(x, y, 3, 3, "#ffe791");
+    for (const x of [18, seen - 18]) for (const y of [18, h - 18]) oval(x, y, 3, 3, "#ffe791");
   }
   // Visitors on this side of the glass. They come close, stay a while and wander off.
   for (let j = 0; j < people; j++) {
     const own = rng(70 + j),
-      size = Math.min(h * 0.2, w * 0.17) * (j % 3 === 1 ? 0.66 : 0.9 + own() * 0.15),
+      size = Math.min(h * 0.2, seen * 0.17) * (j % 3 === 1 ? 0.66 : 0.9 + own() * 0.15),
       stay = calm ? 1 : Math.max(0, Math.min(1, 1.1 + 1.5 * Math.sin(t * 0.07 + j * 2.1 + 1))),
-      x = w * standing(j) + Math.sin(t * 0.19 + j * 2) * 5,
+      x = w * standing(j) - left + Math.sin(t * 0.19 + j * 2) * 5,
       y = h + size * (1.05 - stay) + Math.sin(t * 0.8 + j) * 0.8;
     c.fillStyle = "#070c22";
     c.beginPath();

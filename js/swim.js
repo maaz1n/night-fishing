@@ -24,12 +24,13 @@ const HANDFUL = 14,
   ON_SAND = 6;
 // With reduced motion food just hangs in the water for this long, in seconds.
 export const MEAL = 6;
-// Places are parts of the width and height, so food keeps its place in a bigger window.
-export function dropFood(life, x = 0.5, y = 0.05) {
+// Places are parts of the width and height, so food keeps its place in a bigger window. In a tank
+// `wide` screens across, a handful still covers as much of the screen.
+export function dropFood(life, x = 0.5, y = 0.05, wide = 1) {
   const rand = luck(++life.drops * 31);
   for (let k = 0; k < HANDFUL; k++)
     life.food.push({
-      x: clamp(x + (rand() - 0.5) * 0.17, 0.02, 0.98),
+      x: clamp(x + ((rand() - 0.5) * 0.17) / wide, 0.02, 0.98),
       y: clamp(y + rand() * 0.05, 0.02, 0.88),
       floor: 0.9 + rand() * 0.03,
       fall: 0.05 + rand() * 0.045, // tank sizes a second
@@ -202,7 +203,8 @@ const luck = (n) => {
 
 // Move everyone on to `time` and say where they are. bodies: { p, f, length }. The first body to
 // arrive finds a free spot; later ones never push anybody out of theirs.
-export function swim(life, bodies, w, h, time, still = calm) {
+// `seen` is how much of the width fits on the screen. A wide tank gives more room, not more speed.
+export function swim(life, bodies, w, h, time, still = calm, seen = w) {
   if (life.w && (life.w !== w || life.h !== h)) {
     // The same exhibit in a bigger or smaller window
     const sx = w / life.w,
@@ -227,7 +229,7 @@ export function swim(life, bodies, w, h, time, still = calm) {
   }
   life.w = w;
   life.h = h;
-  const size = Math.sqrt(w * h);
+  const size = Math.sqrt(seen * h);
   const here = new Set(bodies.map((b) => b.p.uid));
   for (const uid of life.fish.keys()) if (!here.has(uid)) life.fish.delete(uid);
   const kinds = new Map();

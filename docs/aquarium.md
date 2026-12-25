@@ -16,6 +16,7 @@ Tap a swimming fish or select it in **Fish** to open a small sheet with its name
 
 - Swipe between live tanks or tap the dots. The star beside a tank’s name puts it first. Tap the museum rating for progress toward the next star, or either hourly income for a ticket breakdown.
 - Tap the water to feed the current tank. The fullscreen icon enlarges it and keeps fish and water taps active.
+- In fullscreen a large exhibit is wider than the screen, one screen for every eight places up to three. Swipe, drag, use the arrows at the sides or the arrow keys to look around. It opens where most of the fish are. The gallery always shows the whole exhibit.
 - **Upgrades** groups new exhibits under **Tanks** and museum improvements under **Facilities**. **Decorate** holds scenery, ornaments and the premium frame.
 - **Requests** puts claimable rewards first. Completed standing requests are folded away. Introductory hints are remembered in the save.
 - Favourites get a heart, are mentioned more by visitors and are never moved by **Arrange**.
@@ -31,6 +32,7 @@ Tap a swimming fish or select it in **Fish** to open a small sheet with its name
 - Each fish picks a place with room around it, swims there, slows down and rests. It steers around the others and stays behind the glass. Tails and legs keep time with the speed.
 - `STYLES` sets how each kind moves. Rays glide, jellyfish pulse up and sink, squid and nautilus jet backwards, and the octopus hovers. The crab, flounder and goby stay on the sand. Two or more of the same schooling species travel together.
 - Fish keep their places when others arrive or leave, and while going between the gallery and fullscreen.
+- A wide exhibit gives everyone more room. Speed and size go by the part on the screen, so fish shrink less in a full one and swim no faster.
 - Fish lean into a climb or a dive, brake and whip round to turn, and beat their tails wider and faster at speed. At rest they paddle with their fins, blink and breathe. Crabs, jellyfish and octopuses face the glass and never turn round.
 - `drawFish` takes these as an optional pose. Without one it draws the fish as fishing and the sketchbook show it.
 - A handful of food is fourteen pieces. Each fish swims to a piece of its own and bites it, up to four times a handful and less in a full exhibit. The crab, flounder and goby wait for what sinks. Leftovers fade from the sand. This is only for show: feeding gives the same bonus whether or not anything is eaten.
@@ -38,6 +40,26 @@ Tap a swimming fish or select it in **Fish** to open a small sheet with its name
 - Personalities, in `NATURES`: curious fish visit the glass and notice food first. Dreamy ones drift and rest for longer. Playful ones dart, chase others and twirl when tapped. Shy ones keep to the plants, back away from a tap and come late to meals. Fish in a school swim as one, whatever their personality.
 - Movement runs in steps of a sixtieth of a second, so it is the same at any frame rate. After a long gap the fish carry on from where they were.
 - With reduced motion everyone holds a well spaced place.
+
+## Scenery
+
+`js/tank-scenes.js` draws what stands behind the fish, one scene for each water. The names are the waters', so a scene should be recognisable at a glance, though it need not copy the fishing screen.
+
+| Water          | Scene                                              | What moves                         |
+| -------------- | -------------------------------------------------- | ---------------------------------- |
+| Lantern Cove   | Under the pier, with an anchor                     | Lanterns swing                     |
+| Reed Marsh     | Reeds, willow roots and the underside of lily pads | Fireflies above the surface        |
+| Glass Lake     | Drowned pines and pale boulders                    | Moonlight ripples on the lake bed  |
+| Ember Reef     | A reef wall falling away, and five kinds of coral  | Sea fans lean                      |
+| The Long Deep  | A trench, whale bones and vents                    | Smoke and glowing specks           |
+| Moonflower Bay | Flowering vines                                    | Blooms open and close, petals fall |
+| Sunken City    | Towers, a bridge and paving                        | Lamps flicker                      |
+| Aurora Sound   | Ice overhead and dark rock                         | A ribbon of aurora                 |
+
+- The fish stay the brightest things in the tank, and nothing is drawn in front of them. Scenery further off is hazier.
+- Things are placed by a share of the width and sized by the smaller side, so nothing stretches in fullscreen. In an exhibit several screens wide they grow a little to fill it.
+- Parts that stand still are painted once for each canvas and size. Only light, plants and specks are drawn every frame.
+- Ornaments stand on the sand at 27%, 50% and 74% of the width. Keep tall scenery on the floor away from those places.
 
 ## Tickets
 

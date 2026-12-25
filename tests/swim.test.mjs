@@ -468,3 +468,42 @@ test("curious and playful fish are first to a meal, and shy ones last", () => {
   const [curious, dreamy, playful, shy] = moods.map(usual);
   assert.ok(Math.max(curious, playful) < dreamy && dreamy < shy, [curious, dreamy, playful, shy]);
 });
+
+test("a wide tank gives everyone more room without making them faster", () => {
+  const ids = mixed.slice(0, 24),
+    // The size they have on one screen of a tank with room to spare
+    fish = bodies(ids.slice(0, 11), 390, 780);
+  const travel = (wide) => {
+    const life = newLife(),
+      last = new Map();
+    let far = 0,
+      close = 0;
+    for (let i = 0; i < 60 * 60; i++) {
+      const seen = swim(life, fish, 390 * wide, 780, i / 60, false, 390);
+      for (const s of seen) {
+        assert.ok(s.x >= 0 && s.x <= 390 * wide);
+        if (last.has(s.p.uid)) far = Math.max(far, Math.abs(s.x - last.get(s.p.uid)));
+        last.set(s.p.uid, s.x);
+      }
+      for (const a of seen)
+        for (const b of seen)
+          if (a.p.uid < b.p.uid && Math.hypot(a.x - b.x, a.y - b.y) < (a.length + b.length) / 3)
+            close++;
+    }
+    return { far, close };
+  };
+  const one = travel(1),
+    three = travel(3);
+  assert.ok(three.far < one.far * 1.35, `${three.far} against ${one.far}`);
+  assert.ok(three.close < one.close * 0.6, `${three.close} against ${one.close}`);
+});
+
+test("a handful of food covers as much of the screen in a wide tank", () => {
+  const spread = (wide) => {
+    const life = newLife();
+    dropFood(life, 0.5, 0.1, wide);
+    const at = life.food.map((crumb) => crumb.x * wide);
+    return Math.max(...at) - Math.min(...at);
+  };
+  assert.ok(Math.abs(spread(1) - spread(3)) < 1e-9);
+});

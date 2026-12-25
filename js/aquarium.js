@@ -85,6 +85,8 @@ export const capacity = (i) =>
   i === HOLD
     ? 4 * level("hold")
     : exhibits[i].size + 2 * level("space") + (m().tanks[i]?.extra || 0);
+// How many screens wide an exhibit is in fullscreen, at about eight fish a screen
+export const screens = (i) => Math.max(1, Math.min(3, capacity(i) / 8));
 export const residents = (i) => m().fish.filter((p) => p.tank === i);
 export const room = (i) => owned(i) && residents(i).length < capacity(i);
 export const destinations = () =>

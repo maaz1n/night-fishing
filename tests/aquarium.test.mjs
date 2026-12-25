@@ -28,6 +28,7 @@ const {
   settle,
   collect,
   capacity,
+  screens,
   expand,
   upgrade,
   claim,
@@ -94,6 +95,7 @@ test("old saves start with an empty tank and unlock on sketch three", () => {
   S.aquarium.hints.push("gallery");
   assert.equal(S.coins, 9);
   assert.equal(capacity(0), 3);
+  assert.equal(screens(0), 1);
   const fish = caught("perch", 0.97, true);
   fish.name = "Sunny <3";
   assert.ok(keep(fish, 0));
@@ -325,6 +327,8 @@ test("expansion and upgrade gates follow both chapters, levels and balances", ()
   for (let i = 0; i < 3; i++) assert.ok(upgrade("space"));
   assert.ok(!upgrade("space"));
   assert.equal(capacity(7), 30);
+  // A larger exhibit is wider in fullscreen, up to three screens.
+  assert.equal(screens(7), 3);
   S.coins = 1;
   assert.ok(!upgrade("lights"));
   assert.equal(S.coins, 1);

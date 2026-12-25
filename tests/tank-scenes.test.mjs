@@ -1,0 +1,97 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+// A canvas that notices broken numbers and anything left switched on.
+function context(canvas) {
+  const state = { depth: 0, calls: 0, globalAlpha: 1, dash: [] };
+  return new Proxy(state, {
+    get(o, key) {
+      if (key === "canvas") return canvas;
+      if (key in o) return o[key];
+      return (...args) => {
+        o.calls++;
+        for (const n of args.flat())
+          if (typeof n === "number") assert.ok(Number.isFinite(n), `${String(key)}(${args})`);
+        if (key === "save") o.depth++;
+        if (key === "restore") o.depth--;
+        if (key === "setLineDash" && !o.depth) o.dash = args[0];
+        if (["ellipse", "arc"].includes(key)) assert.ok(args[2] >= 0, `${key}(${args})`);
+        if (key === "createRadialGradient" || key === "createLinearGradient")
+          return {
+            addColorStop: (at, color) => {
+              assert.ok(at >= 0 && at <= 1);
+              assert.match(color, /^(#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|rgb\(\d+,\d+,\d+\))$/);
+            },
+          };
+      };
+    },
+    set(o, key, value) {
+      if (typeof value === "string") assert.doesNotMatch(value, /NaN|undefined/, String(key));
+      if (typeof value === "number") assert.ok(Number.isFinite(value), String(key));
+      o[key] = value;
+      return true;
+    },
+  });
+}
+let made = 0;
+const canvas = (width = 300, height = 150) => {
+  const cv = { width, height };
+  const c = context(cv);
+  cv.getContext = () => c;
+  return cv;
+};
+globalThis.matchMedia = () => ({ matches: false });
+globalThis.document = { getElementById: () => null, createElement: () => (made++, canvas()) };
+
+const { ground, paintScene, sceneOf } = await import("../js/tank-scenes.js");
+const { WATERS } = await import("../js/data.js");
+const SIZES = [
+  [106, 66],
+  [350, 220],
+  [390, 844],
+  [620, 300],
+];
+
+test("every water has a scene of its own that draws cleanly at any size", () => {
+  const names = WATERS.map((_, habitat) => sceneOf({ habitat }));
+  assert.equal(new Set(names).size, WATERS.length);
+  for (const name of names)
+    for (const [w, h] of SIZES)
+      for (const t of [0, 7.3, 86400]) {
+        const c = canvas(w * 2, h * 2).getContext();
+        paintScene(c, name, w, h, t, 2);
+        assert.ok(c.calls > 40, name);
+        assert.equal(c.depth, 0, name);
+        assert.equal(c.globalAlpha, 1, name);
+        assert.equal(c.dash.length, 0, name);
+      }
+});
+
+test("the parts that stand still are painted once, until the tank changes", () => {
+  const c = canvas(700, 440).getContext();
+  paintScene(c, "cove", 350, 220, 0, 2);
+  const after = made;
+  paintScene(c, "cove", 350, 220, 1, 2);
+  assert.equal(made, after);
+  paintScene(c, "reef", 350, 220, 2, 2);
+  assert.ok(made > after);
+});
+
+test("the sand reaches everything that rests on it", () => {
+  // Crabs walk at 0.93 and crumbs settle from 0.9 of the height.
+  for (const [w, h] of SIZES)
+    for (let q = 0; q <= 1; q += 0.05) {
+      const y = ground(w, h, w * q) / h;
+      assert.ok(y > 0.84 && y <= 0.9, `${q}: ${y}`);
+    }
+});
+
+test("a scene several screens wide keeps its size and draws cleanly", () => {
+  for (let habitat = 0; habitat < WATERS.length; habitat++)
+    for (const wide of [1.25, 3]) {
+      const c = canvas(780, 1688).getContext();
+      paintScene(c, sceneOf({ habitat }), 390 * wide, 844, 7, 2, 390);
+      assert.equal(c.depth, 0);
+      assert.equal(c.globalAlpha, 1);
+    }
+});
