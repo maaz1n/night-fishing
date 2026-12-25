@@ -57,6 +57,11 @@ for (const id in ROWS)
 addEventListener("contextmenu", (e) => e.preventDefault());
 addEventListener("keydown", (e) => {
   if (e.target.matches?.("input, select") && !["Escape", "Tab"].includes(e.key)) return;
+  if (e.key === "Escape" && !$("lurePick").hidden) {
+    UI.pickLure(false);
+    $("lureBtn").focus({ preventScroll: true });
+    return;
+  }
   if (e.key === "Escape") {
     if (UI.open === "card") {
       if (UI.cancelCatch) UI.cancelCatch();
@@ -126,6 +131,19 @@ $("dim").onclick = () => {
   $("dim").blur();
 };
 $("bX").onclick = () => UI.close();
+$("lureBtn").onclick = () => {
+  A.start();
+  A.tap();
+  UI.pickLure();
+};
+// the lure list closes at a tap anywhere else
+addEventListener(
+  "pointerdown",
+  (e) => {
+    if (!$("lurePick").hidden && !e.target.closest?.("#lurePick, #lureBtn")) UI.pickLure(false);
+  },
+  true,
+);
 let veilDown = false,
   downAt = 0;
 $("veil").addEventListener("pointerdown", () => (veilDown = true));

@@ -3,6 +3,7 @@ import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix, calm } from "./util.js";
 import { drawFish } from "./fish.js";
 import { drawRelic } from "./relics.js";
+import { drawLure } from "./lures.js";
 import {
   cx,
   W,
@@ -63,6 +64,7 @@ const LAMP = {
   moonglass: "214,226,255",
   flower: "255,158,208",
   pane: "255,216,120",
+  stars: "200,214,255",
   // for finishing each water's pages
   glass0: "255,176,96",
   glass1: "214,240,110",
@@ -280,6 +282,7 @@ function render() {
       c.globalAlpha = cb;
       drawFish(c, shape, L, T, "color");
     }
+    if (o.f.hid && o.st !== "hooked") shimmer(c, o, L, t);
     if (dk < 0.45 && Math.sin(t * 0.7 + o.p * 0.3) > -0.82) {
       c.globalAlpha = (1 - dk * 2) * 0.75 * o.a * dm;
       c.fillStyle = "#d6ecff";
@@ -333,10 +336,19 @@ function render() {
     else c.quadraticCurveTo(lerp(b[0], ex, 0.7), lerp(b[1], hy, 0.35), ex, hy - 9);
     c.stroke();
     if (G.mode !== "reel" && !G.snapped) {
-      c.fillStyle = "#ffe9ad";
-      c.beginPath();
-      c.arc(ex, hy - 6, 4.2, 0, TAU);
-      c.fill();
+      if (S.wear.bait) {
+        // the lure sits just above the hook, and swings a little as the line moves
+        c.save();
+        c.translate(ex, hy - 23);
+        c.rotate(clamp((G.hk - G.hx) * 0.002 + (G.mode === "lower" ? Math.sin(t * 5) * 0.08 : 0), -0.3, 0.3));
+        drawLure(c, S.wear.bait, 20, t);
+        c.restore();
+      } else {
+        c.fillStyle = "#ffe9ad";
+        c.beginPath();
+        c.arc(ex, hy - 6, 4.2, 0, TAU);
+        c.fill();
+      }
       c.strokeStyle = "#dfe7f7";
       c.lineWidth = 1.9;
       c.beginPath();
@@ -462,6 +474,29 @@ function render() {
     c.fillRect(0, 0, W, H);
     c.globalAlpha = 1;
   }
+}
+// A few points of light about a hidden kind, so there is something to notice before it has a name
+function shimmer(c, o, L, t) {
+  c.fillStyle = "#fff6d0";
+  for (let i = 0; i < 4; i++) {
+    const k = Math.sin(t * 2.6 + o.p * 0.7 + i * 1.9);
+    if (k < 0.3) continue;
+    c.globalAlpha = (k - 0.3) * o.a * 0.9;
+    const x = (((i * 0.37 + o.p * 0.05) % 1) - 0.5) * L * 0.9,
+      y = Math.sin(i * 2.4 + o.p * 0.3) * L * 0.16,
+      r = 1 + k * 1.6;
+    c.beginPath();
+    c.moveTo(x - r * 2, y);
+    c.lineTo(x, y - r * 0.5);
+    c.lineTo(x + r * 2, y);
+    c.lineTo(x, y + r * 0.5);
+    c.moveTo(x, y - r * 2);
+    c.lineTo(x + r * 0.5, y);
+    c.lineTo(x, y + r * 2);
+    c.lineTo(x - r * 0.5, y);
+    c.fill();
+  }
+  c.globalAlpha = 1;
 }
 // a turtle with its head and feet in
 const SHUT = {};
@@ -854,6 +889,7 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
       red: ["#a8433f", "#7d2f35"],
       teal: ["#2f8a8c", "#1f6170"],
       aurora: [mix("#3f9a86", "#5f7fc4", 0.5 + 0.5 * Math.sin(t * 0.4)), "#4a3f86"],
+      pearl: [mix("#f2dde6", "#d8efe6", 0.5 + 0.5 * Math.sin(t * 0.7)), "#a99fbf"],
     }[wear.paint] || ["#8a5f4a", "#643f38"];
   c.save();
   c.translate(bx, by);
@@ -985,7 +1021,7 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
   const put = (a, b) => [lerp(a[0], b[0], G.oar), lerp(a[1], b[1], G.oar)],
     butt = put([20, -17], [59, -12]),
     grip = put([44, -29], [65, -34]);
-  c.strokeStyle = "#6b4836";
+  c.strokeStyle = wear.rod === "gold" ? "#e3b04b" : "#6b4836";
   c.lineWidth = 2.6;
   c.beginPath();
   c.moveTo(...butt);
@@ -1183,6 +1219,25 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
     c.beginPath();
     c.arc(-69, -80 + f1 * 0.6, 3.6, 0, TAU);
     c.fill();
+  }
+  if (wear.trim === "celest") {
+    // little stars from bow to stern, each turning on its own
+    for (let i = 0; i < 7; i++) {
+      const u = i / 6,
+        x = lerp(-58, 63, u),
+        y = -15 + Math.sin(u * Math.PI) * 6 - u * 2,
+        k = 2.6 + 0.8 * Math.sin(t * 1.6 + i * 2.1);
+      c.fillStyle = i % 2 ? "#fff3c4" : "#d6e0ff";
+      c.globalAlpha = 0.75 + 0.25 * Math.sin(t * 2.3 + i);
+      c.beginPath();
+      for (let j = 0; j < 8; j++) {
+        const a = (j * Math.PI) / 4 + t * 0.4 + i,
+          r = j % 2 ? k * 0.4 : k;
+        j ? c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : c.moveTo(x + r * Math.cos(a), y + r * Math.sin(a));
+      }
+      c.fill();
+    }
+    c.globalAlpha = 1;
   }
   if (wear.trim === "bunting") {
     c.strokeStyle = "#1a1d3888";

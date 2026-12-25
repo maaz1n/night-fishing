@@ -66,6 +66,8 @@ export const ornaments = [
   "Rowing boat",
   "Paper lanterns",
   "Stone lantern",
+  // For six hidden discoveries
+  "Treasure chest",
 ];
 const GIFTS = [9, 10, 11, 12];
 export const MAX_ORNAMENTS = 3;
@@ -97,8 +99,9 @@ export const destinations = () =>
 export const tankName = (i) => (i === HOLD ? "Holding tanks" : exhibits[i].name);
 export const displayName = (p) => (p.lit ? "Moonlit " : "") + BY[p.id].name;
 export const quality = (p) => ["Ordinary", "Fine", "Exceptional", "Trophy"][p.grade];
+// Hidden kinds draw a crowd somewhere between a rare fish and a legend.
 export const appeal = (p) =>
-  [2, 5, 12, 20][BY[p.id].r] * (p.lit ? 2 : 1) * (p.grade === 3 ? 1.5 : 1);
+  (BY[p.id].hid ? 16 : [2, 5, 12, 20][BY[p.id].r]) * (p.lit ? 2 : 1) * (p.grade === 3 ? 1.5 : 1);
 export function specimen(f, cm, q, weather) {
   return {
     id: f.id,
@@ -152,6 +155,12 @@ export const requests = [
     1000,
     (fs) => fs.filter((p) => p.grade === 3).length >= 3,
   ],
+  [
+    "Hidden wonders",
+    "Show two different hidden kinds together.",
+    1500,
+    (fs) => kinds(fs.filter((p) => BY[p.id].hid)) >= 2,
+  ],
 ];
 export const ready = (n) =>
   m().rank >= 2 &&
@@ -198,6 +207,8 @@ export function values(all = m().fish, tanks = m().tanks) {
       fish = all.filter((p) => p.tank === +i),
       ids = new Set(fish.map((p) => p.id)),
       waters = WATERS.map((_, w) => [...ids].filter((id) => BY[id].w === w).length),
+      // a set is the eight everyday kinds of a water, whatever hidden one swims with them
+      sets = WATERS.map((_, w) => [...ids].filter((id) => BY[id].w === w && !BY[id].hid).length),
       finest = new Map();
     for (const p of fish)
       if (!finest.has(p.id) || best(p, finest.get(p.id)) < 0) finest.set(p.id, p);
@@ -207,7 +218,7 @@ export function values(all = m().fish, tanks = m().tanks) {
       if (ids.size > 1 && finest.get(p.id) === p) bonuses.push(["Variety", 15]);
       if (waters[w] > 1) bonuses.push(["Same water", 20]);
       if (w === t.habitat) bonuses.push(["Scenery", 15]);
-      if (waters[w] === 8) bonuses.push(["Complete set", 40]);
+      if (sets[w] === 8 && !BY[p.id].hid) bonuses.push(["Complete set", 40]);
       if (t.premium) bonuses.push(["Premium frame", 25]);
       if (level("lights")) bonuses.push(["Lighting", 15 * level("lights")]);
       const full = appeal(p) * (1 + bonuses.reduce((s, b) => s + b[1], 0) / 100);
@@ -266,7 +277,8 @@ export function rate(all = m().fish, tanks = m().tanks, now = Date.now()) {
 
 // What income would become after some moves, leaving out food, which soon wears off.
 // Each change is [fish, tank], or [fish, null] for a release. A new catch works the same way.
-const kindsFrom = (fish, i, w) => kinds(fish.filter((p) => p.tank === i && BY[p.id].w === w));
+const kindsFrom = (fish, i, w) =>
+  kinds(fish.filter((p) => p.tank === i && BY[p.id].w === w && !BY[p.id].hid));
 export function forecast(changes) {
   const now = m().fish,
     moved = new Set(changes.map(([p]) => p)),

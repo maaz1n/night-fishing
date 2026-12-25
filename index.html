@@ -42,6 +42,7 @@
     <link rel="modulepreload" href="js/scene.js" />
     <link rel="modulepreload" href="js/game.js" />
     <link rel="modulepreload" href="js/gear.js" />
+    <link rel="modulepreload" href="js/lures.js" />
     <link rel="modulepreload" href="js/render.js" />
     <link rel="modulepreload" href="js/ui.js" />
     <!-- The fonts on the title screen -->
@@ -117,6 +118,9 @@
       <div id="row" class="away">
         <button id="rowIn" aria-label="Row in to the shallows">
           <svg viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7" /></svg></button
+        ><button id="lureBtn" hidden aria-haspopup="true" aria-expanded="false" aria-controls="lurePick">
+          <canvas aria-hidden="true"></canvas></button
+        ><div id="lurePick" role="group" aria-label="Lures" hidden></div
         ><button id="rowOut" aria-label="Row out to deeper water">
           <svg viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7" /></svg>
         </button>

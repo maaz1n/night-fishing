@@ -341,7 +341,7 @@ test("expansion and upgrade gates follow the waters, the invitation, levels and 
   assert.equal(S.coins, 1);
 });
 
-test("all six requests are achievable and paid once, with permanent ranks and rewards", () => {
+test("all seven requests are achievable and paid once, with permanent ranks and rewards", () => {
   sketch(64);
   S.sent = 3;
   S.open = 8;
@@ -352,6 +352,8 @@ test("all six requests are achievable and paid once, with permanent ranks and re
   for (const id of ["jelly", "ghost", "teacup"]) keep(caught(id), 3);
   for (const f of FISH.slice(8, 16)) keep(caught(f.id), 2);
   for (const f of FISH.slice(24, 40)) keep(caught(f.id), 7);
+  // two hidden kinds, for the request that waits for them
+  for (const id of ["guppy", "mirror"]) keep(caught(id), 4);
   pass(8);
   assert.equal(S.aquarium.rank, 2);
   assert.ok(!promote(0));

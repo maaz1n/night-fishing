@@ -18,6 +18,7 @@ const COLORS = [
   "#c98f6a",
   "#ffb07a",
   "#a9b7d4",
+  "#ffd36b",
 ];
 const FIREFLIES = 8;
 // One ornament standing on the sand at x, y.
@@ -92,6 +93,19 @@ export function paintOrnament(c, n, x, y, t, rand, dark) {
       light(lx, ly, 17, "#ffb07a88");
       oval(lx, ly, 6, 7.5, ["#ffb07a", "#ffd98a", "#f58f8f"][k]);
     });
+  } else if (n === 13) {
+    // an old sea chest, its lid propped open on something golden
+    light(0, -16, 30, "#ffd36b66");
+    c.fillStyle = "#7a4a2e";
+    c.fillRect(-17, -16, 34, 16);
+    c.fillStyle = "#ffd36b";
+    oval(-6, -17, 5, 3, "#ffd36b");
+    oval(4, -18, 6, 3.4, "#ffe9a0");
+    oval(10, -16, 3, 2, "#ffd36b");
+    shape("#8f5a38", [-17, -16], [-19, -31], [15, -36], [17, -16]);
+    c.fillStyle = "#c89a4e";
+    c.fillRect(-17, -9, 34, 3);
+    c.fillRect(-2, -12, 4, 7);
   } else if (n === 12) {
     c.fillStyle = "#7f8dae";
     c.fillRect(-13, -4, 26, 6);

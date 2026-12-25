@@ -30,7 +30,7 @@ const game = await import("../js/game.js");
 const scene = await import("../js/scene.js");
 const { render } = await import("../js/render.js");
 const voyage = await import("../js/voyage.js");
-const { FISH, WATERS, LINE } = await import("../js/data.js");
+const { FISH, HIDDEN, WATERS, LINE } = await import("../js/data.js");
 const { rng } = await import("../js/util.js");
 const initial = structuredClone(G);
 const ALL = WATERS.map((_, i) => i);
@@ -60,7 +60,8 @@ function anchor(at) {
   scene.stock(true);
 }
 
-const kindsOf = (loc) => FISH.filter((f) => f.w === loc);
+// every kind, the hidden ones too
+const kindsOf = (loc) => [...FISH, ...HIDDEN].filter((f) => f.w === loc);
 // each test that covers every water reports on them one by one
 function each(name, fn) {
   test(name, async (t) => {

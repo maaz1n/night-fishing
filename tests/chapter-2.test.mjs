@@ -242,7 +242,8 @@ test("existing saves keep passage, mail, and replay, including tickets earned bu
   assert.ok(voyage.canCross());
   voyage.startCross();
   voyage.endCross();
-  assert.deepEqual(state.S.own, ["pane"]);
+  // the feather is every bottle reader's since the lures came
+  assert.deepEqual(state.S.own, ["pane", "feather"]);
   assert.equal(UI.open, null);
   const fresh = start();
   fresh.sp = {};

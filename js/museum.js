@@ -902,17 +902,20 @@ export function museum(el, saveChanges, openSketch, start) {
       });
       requests.forEach(([title, desc, pay], n) => {
         const met = ready(n),
-          done = a.done.includes(n);
+          done = a.done.includes(n),
+          // the first six each bring an ornament as well
+          gets = `${fmt(pay)} coins${n < 6 ? ` and ${ornaments[n + 1].toLowerCase()}` : ""}`;
+        // the request for hidden kinds is kept quiet until there is one
+        if (n === 6 && !done && !S.aquarium.fish.some((p) => BY[p.id].hid)) return;
         groups[done ? "done" : met ? "ready" : "standing"].push(
           row(
             title,
-            `${desc}<br>${fmt(pay)} coins and ${ornaments[n + 1].toLowerCase()}`,
+            `${desc}<br>${gets}`,
             met
               ? btn("Claim", () =>
                   commit(
                     () => claim(n),
-                    () =>
-                      visitors(`Claimed ${fmt(pay)} coins and ${ornaments[n + 1].toLowerCase()}.`),
+                    () => visitors(`Claimed ${gets}.`),
                   ),
                 )
               : "",

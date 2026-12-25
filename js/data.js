@@ -36,6 +36,7 @@ const WATERS = [
       mack: [13],
       master: [15],
       flound: [16],
+      guppy: [0, 12],
     },
   },
   {
@@ -70,6 +71,7 @@ const WATERS = [
       tea: [16],
       whisk: [18],
       gran: [22],
+      mossback: [12],
     },
   },
   {
@@ -104,6 +106,7 @@ const WATERS = [
       ribbon: [24],
       sturg: [32],
       queen: [34],
+      mirror: [16],
     },
   },
   {
@@ -139,6 +142,7 @@ const WATERS = [
       jelly: [26],
       lace: [38],
       sun: [46],
+      thunder: [18],
     },
   },
   {
@@ -173,6 +177,7 @@ const WATERS = [
       lamp: [42],
       star: [52],
       twin: [58],
+      lantfish: [50],
     },
   },
   /* The ferry route. goal (kinds sketched) and task (a sighting) only bring the next ferry letter. */
@@ -211,6 +216,7 @@ const WATERS = [
       lampl: [24],
       skate: [28],
       biscuit: [34.6],
+      lion: [12],
     },
   },
   {
@@ -249,6 +255,7 @@ const WATERS = [
       dust: [34],
       bellk: [46],
       porc: [48],
+      koi: [24],
     },
   },
   {
@@ -286,6 +293,7 @@ const WATERS = [
       cod: [52],
       oar: [76],
       ferry: [82],
+      starlit: [36],
     },
   },
 ];
@@ -1557,8 +1565,79 @@ const FISH = [
     "It goes first, and slowly, so that nobody is left behind.",
   ),
 ];
+/* One hidden kind in every water. Each one only comes to its own lure (hid), at its own depth, and
+   is kept out of FISH so the sketchbook's 64, the waters, the story and the museum's sets are
+   unchanged. They fight and pay as rare fish do. wx: the weather it likes. hint: what the
+   sketchbook says from the start. clue: what it says once four kinds in that water are sketched. */
+const H = (f, hid, wx, hint, clue) => Object.assign(f, { hid, wx, hint, clue });
+const HIDDEN = [
+  H(
+    F("guppy", 0, "Sunset Guppy", "fish", 3, 8, 2, 4, 9, 34,
+      { c: "#f08a4b", b: "#ffd9a0", f: "#ffb347", a: "#ffe27a", h: 0.2, tail: "veil", pat: "line" },
+      "The last little piece of daylight. Nobody has told it the sun went down."),
+    "feather", "glow",
+    "Something small, with a rather splendid tail.",
+    "A child on the pier says a tiny sunset lives in the shallows, close to the shore. It only looks up for something bright and feathery, and best of all on a glowing tide.",
+  ),
+  H(
+    F("mossback", 1, "Mossback Carp", "fish", 8, 20, 2, 65, 110, 84,
+      { c: "#6f7f45", b: "#d8d3a0", f: "#55663a", a: "#9bc46a", h: 0.28, tail: "fork", dors: "long", barb: 1, pat: "moss" },
+      "Has been sitting still for so long that things have started growing on it."),
+    "silver", "mist",
+    "Something old and green that never seems to move.",
+    "When the reeds rustle in the mist, something heavy shifts beneath them. It ignores little things. It might wake up for a silver fish.",
+  ),
+  H(
+    F("mirror", 2, "Mirrorfin", "fish", 12, 28, 2, 22, 46, 58,
+      { c: "#c8d8e8", b: "#ffffff", f: "#9fb8d0", a: "#ffffff", h: 0.22, tail: "fork", dors: "low", sheer: 1, pat: "mirror" },
+      "For a long time the museum thought it had been sent an empty jar."),
+    "beetle", "meteors",
+    "Almost nothing there at all.",
+    "A visitor says she saw her own reflection swimming away, under the falling stars. She had something made of glass on the end of her line, and was keeping very still.",
+  ),
+  H(
+    F("thunder", 3, "Thunder Tang", "fish", 14, 32, 2, 18, 38, 52,
+      { c: "#2f6fe0", b: "#7fb2ff", f: "#ffd84a", a: "#fff07a", h: 0.36, tail: "lyre", dors: "long", pat: "bolt", glow: 1 },
+      "A little storm with somewhere to be."),
+    "stormfly", "rain",
+    "Something blue that crackles.",
+    "Divers say the reef flickers when it rains, as if something in the currents is answering the thunder. It wants a fly that looks like the weather.",
+  ),
+  H(
+    F("lantfish", 4, "Ghost Lanternfish", "fish", 45, 65, 2, 35, 72, 66,
+      { c: "#8fa6c8", b: "#dfe9ff", f: "#7d93b8", a: "#a8ffcf", h: 0.2, tail: "fork", dors: "low", sheer: 1, glow: 1, teeth: 1, pat: "dots" },
+      "First you see the lights. Then you realise they are all going the same way."),
+    "glowworm", "glow",
+    "A row of pale green lights, far down.",
+    "Far below the hatchets, a line of green lights goes by in the dark. Show it a light of its own, and brighten the hook when it comes.",
+  ),
+  H(
+    F("lion", 5, "Petal Lionfish", "fish", 8, 24, 2, 24, 52, 60,
+      { c: "#f2b6c8", b: "#fff0f4", f: "#e88aab", a: "#c45d86", h: 0.3, tail: "fan", dors: "sail", spine: 1, pat: "bands" },
+      "The flowers close when morning comes. This one swims away."),
+    "rag", "rain",
+    "A flower that swims.",
+    "Under an open moonflower, one of the petals swam off. It was after a shrimp, and it was raining.",
+  ),
+  H(
+    F("koi", 6, "Clockwork Koi", "fish", 16, 40, 2, 45, 90, 78,
+      { c: "#f4ead2", b: "#fffaf0", f: "#c98a4e", a: "#b8743a", h: 0.25, tail: "fan", dors: "long", barb: 1, pat: "gears" },
+      "Always swims past the landing at exactly the same time."),
+    "spoon", "mist",
+    "Something that ticks.",
+    "Old timetables mention a fish that came out through the lit windows on the hour, most often in the mist. It liked anything that rocks and flashes.",
+  ),
+  H(
+    F("starlit", 7, "Starlight Ribbonfish", "eel", 30, 70, 2, 180, 360, 138,
+      { c: "#3b2f78", b: "#8f7fd6", f: "#c9b8ff", a: "#fff6cf", glow: 1, crest: 1 },
+      "Someone at the museum tried joining up the dots. They found a little boat."),
+    "spinner", "meteors",
+    "A long dark ribbon, full of stars.",
+    "When the ribbon of light goes by under falling stars, sailors say a piece of the night sky swims along with it. It follows anything that turns like the moon.",
+  ),
+];
 const BY = {};
-FISH.forEach((f) => (BY[f.id] = f));
+[...FISH, ...HIDDEN].forEach((f) => (BY[f.id] = f));
 // How each kind behaves on the line. seq: moves in order, gap: rest after the sequence, in: rest between its moves, len: how long moves last, sway: how far it swims about
 // run: takes line, let go. rush: swims at you, reel. dig: holds on, keep steady tension until it comes loose. puff: swells, wait. beat: pulls in time. twist: jerks the line, short taps.
 const FIGHT = {
@@ -1758,14 +1837,14 @@ const FIGHT = {
 };
 const STYLE = {};
 Object.entries({
-  dart: "sprat goby minnow tetra damsel hatch window dace",
-  diver: "mack char salmon dragon dust cod",
-  feint: "wrasse bass gray tang lamp petal smelt",
-  jet: "trout velvet penny glass",
-  heavy: "flound whisk sturg pony lace star skate porc",
+  dart: "sprat goby minnow tetra damsel hatch window dace guppy",
+  diver: "mack char salmon dragon dust cod lantfish",
+  feint: "wrasse bass gray tang lamp petal smelt thunder lion",
+  jet: "trout velvet penny glass mirror",
+  heavy: "flound whisk sturg pony lace star skate porc mossback",
   puff: "tea button clock",
   drift: "jelly ghost teacup",
-  twist: "beel ribbon thread geel arch scarf",
+  twist: "beel ribbon thread geel arch scarf starlit",
   shell: "lily",
   ink: "keyhole",
   pinch: "biscuit",
@@ -2002,36 +2081,90 @@ const DECOR = [
     ["City glass", "Sea-green, from a window nobody shut."],
     ["Aurora glass", "Green, and not only green."],
   ].map(([name, text], w) => ({ id: "glass" + w, slot: "lamp", name, gift: 1, book: w, text })),
+  // For hidden discoveries. hidden: how many it takes, or "marks" for every mark on all eight
+  { id: "pearl", slot: "paint", name: "Mother-of-pearl paint", gift: 1, hidden: 2, text: "Two hidden kinds found. Pink in one light, green in the next." },
+  { id: "stars", slot: "lamp", name: "Constellation lantern", gift: 1, hidden: 4, text: "Four hidden kinds found. Pricked all over with tiny holes." },
+  { id: "gold", slot: "rod", name: "Golden rod", gift: 1, hidden: 8, text: "All eight hidden kinds found. The museum had it made." },
+  { id: "celest", slot: "trim", name: "Celestial trim", gift: 1, hidden: "marks", text: "Every mark on every hidden kind. Little stars from bow to stern." },
 ];
-// Tools for the ferry route. One bait at a time; the rest can all be used together.
-const TOOLS = [
+/* Lures: one on the line at a time, kept for good once bought, and good in any water. Each one
+   favours some fish over others and is the only way to meet one hidden kind (see HIDDEN). w: the
+   water that has to be open before it is sold. route: sold with the ferry route's gear instead.
+   gift: comes in the first bottle. */
+const LURES = [
+  {
+    id: "feather",
+    name: "Painted feather",
+    gift: 1,
+    w: 0,
+    text: "The two smallest kinds in each water come to it far more often.",
+    note: "The little ones think it's breakfast.",
+  },
+  {
+    id: "silver",
+    name: "Silver minnow",
+    cost: 180,
+    w: 1,
+    text: "The two largest kinds in each water, apart from its legend, come to it more often.",
+    note: "Something bigger is always hungry.",
+  },
+  {
+    id: "beetle",
+    name: "Glass beetle",
+    cost: 500,
+    w: 2,
+    text: "Kinds you have not sketched yet come to it more often.",
+    note: "Curious fish come a little closer.",
+  },
+  {
+    id: "stormfly",
+    name: "Storm fly",
+    cost: 1200,
+    w: 3,
+    text: "In the rain, uncommon and rare fish come to it far more often.",
+    note: "Best when the rain starts singing.",
+  },
+  {
+    id: "glowworm",
+    name: "Glow worm",
+    cost: 2000,
+    w: 4,
+    text: "In the deepest third of a water, fish notice it from much further off.",
+    note: "A small light for very dark places.",
+  },
   {
     id: "spoon",
-    slot: "bait",
     name: "Herring spoon",
     cost: 2500,
+    route: 1,
     text: "Everything bites sooner.",
+    note: "Never stays still for long.",
   },
   {
     id: "rag",
-    slot: "bait",
     name: "Rag shrimp",
     cost: 3500,
+    route: 1,
     text: "Crabs, turtles, octopuses and other odd creatures come far more often.",
+    note: "Made from the sleeve of an old shirt.",
   },
   {
     id: "spinner",
-    slot: "bait",
     name: "Moon spinner",
     cost: 6000,
+    route: 1,
     text: "Moonlit fish visit twice as often.",
+    note: "Turns even when the water is still.",
   },
+].map((l) => ({ ...l, slot: "bait" }));
+// Tools for the ferry route. These work together, and with any lure.
+const TOOLS = [
   {
     id: "sounder",
     slot: "sonar",
     name: "Brass sounder",
     cost: 4000,
-    text: "Shows what is swimming at every depth. Gold marks are kinds you have not sketched.",
+    text: "Shows what is swimming at every depth. Gold marks are kinds you have not sketched, and violet ones are hidden kinds.",
   },
   {
     id: "sinker",
@@ -2072,6 +2205,8 @@ export {
   POT,
   DECOR,
   TOOLS,
+  LURES,
+  HIDDEN,
   ODD,
   WX,
   WXN,

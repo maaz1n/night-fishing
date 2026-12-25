@@ -1,10 +1,11 @@
-import { GEAR, DECOR, TOOLS, LINE, POT, PPM, grip, sense, lightRadius } from "./data.js";
+import { GEAR, DECOR, TOOLS, LURES, HIDDEN, WATERS, LINE, POT, PPM, grip, sense, lightRadius } from "./data.js";
 import { S, G } from "./state.js";
 import { $, fmt, onRoute, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { save } from "./save.js";
 import { stock } from "./scene.js";
 import { previewBoat, LAMP } from "./render.js";
+import { known, forSale, lockedHint, unseen, useLure, tackleOpen, paintLure } from "./lures.js";
 
 const price = (k) => {
   const g = GEAR[k], l = S.up[k];
@@ -70,20 +71,76 @@ function upgrade(k) {
     </div>${action}</div>`;
 }
 
-function tackle() {
-  const item = (d) => {
-    const have = owned(d), on = equipped(d),
-      action = on ? "Put away" : have ? "Equip" : "Buy and equip";
-    return `<div class="row"><div><h3>${d.name}</h3><p>${d.text}</p>
-      ${have ? `<strong class="gear-state">${on ? "Equipped" : "Owned"}</strong>` : ""}</div>
-      <button class="buy ${have ? "alt" : ""}" data-tool="${d.id}"
-        aria-label="${action} ${d.name}${have ? "" : " for " + fmt(d.cost) + " coins"}"
-        ${!have && S.coins < d.cost ? "disabled" : ""}>${have ? action : coins(d.cost)}</button></div>`;
-  };
-  return `<h3>Lures</h3><p class="lead">Use one at a time in any water.</p>` +
-    TOOLS.filter((d) => d.slot === "bait").map(item).join("") +
-    `<h3>Tools</h3><p class="lead">These work together with any lure.</p>` +
-    TOOLS.filter((d) => d.slot !== "bait").map(item).join("");
+// The bare hook is a choice like any lure, and the one every boat starts with.
+const BARE = { id: "", name: "Bare hook", note: "Plain and honest.", text: "No lure. Every kind comes as it always has." };
+const lureBy = (id) => (id ? LURES.find((l) => l.id === id) : BARE);
+function lureState(l) {
+  if (!l.id) return S.wear.bait ? "Owned" : "On the line";
+  if (S.wear.bait === l.id) return "On the line";
+  if (S.own.includes(l.id)) return "Owned";
+  // where it will be sold
+  return forSale(l) ? coins(l.cost) : l.gift ? "In a bottle" : l.route ? "Ferry route" : WATERS[l.w].name;
+}
+// The one lure being looked at, kept in view above the rest
+function lureShow(l) {
+  const on = (S.wear.bait || "") === l.id,
+    have = !l.id || S.own.includes(l.id),
+    f = l.id && HIDDEN.find((h) => h.hid === l.id),
+    // each lure has one hidden kind that comes to nothing else
+    secret = !f ? "" : S.sp[f.id]
+      ? `The only lure for the ${f.name}, in ${WATERS[f.w].name}.`
+      : S.open > f.w
+        ? `Something in ${WATERS[f.w].name} will only come to this.`
+        : "Somewhere, something will only come to this.";
+  let action;
+  if (!known(l) && l.id) action = `<strong class="gear-state lock">${lockedHint(l)}</strong>`;
+  else if (on) action = l.id
+    ? `<button class="buy alt" data-lureuse aria-label="Put away ${l.name}">Put away</button>`
+    : '<strong class="gear-state">On the line</strong>';
+  else if (have) action = `<button class="buy" data-lureuse aria-label="Use ${l.name}">Use</button>`;
+  else action = `<button class="buy" data-lureuse aria-label="Buy and use ${l.name} for ${fmt(l.cost)} coins"
+      ${S.coins < l.cost ? "disabled" : ""}>Buy &amp; use<br>${coins(l.cost)}</button>`;
+  return `<div class="lure-show" aria-live="polite">
+    <canvas aria-hidden="true"></canvas>
+    <div><h3>${known(l) || !l.id ? l.name : "Not yet"}</h3>
+      ${known(l) || !l.id ? `<p class="lure-note">${l.note}</p><p>${l.text}</p>${secret ? `<p class="lure-secret">${secret}</p>` : ""}` : ""}
+    </div>${action}</div>`;
+}
+function tackle(sel) {
+  const have = LURES.filter((l) => S.own.includes(l.id)).length,
+    fresh = unseen(),
+    card = (l) => {
+      const k = !l.id || known(l);
+      return `<button class="lure" data-lure="${l.id}" aria-pressed="${l.id === sel.id}"
+        aria-label="${k ? l.name : "A lure not yet sold"}">
+        <canvas aria-hidden="true"></canvas><b>${k ? l.name : "Not yet"}</b>
+        <span>${lureState(l)}</span>${fresh.includes(l) ? '<em>New</em>' : ""}</button>`;
+    };
+  const tools = onRoute() || TOOLS.some((d) => S.own.includes(d.id));
+  return lureShow(sel) +
+    `<h3>Lures <small>${have} of ${LURES.length}</small></h3>
+    <p class="lead">One on the line at a time, in any water.</p>
+    <div class="lure-grid">${[BARE, ...LURES].map(card).join("")}</div>` +
+    (tools ? `<h3>Tools</h3><p class="lead">These work together, and with any lure.</p>` + TOOLS.map(item).join("") : "");
+}
+function item(d) {
+  const have = owned(d), on = equipped(d),
+    action = on ? "Put away" : have ? "Equip" : "Buy and equip";
+  return `<div class="row"><div><h3>${d.name}</h3><p>${d.text}</p>
+    ${have ? `<strong class="gear-state">${on ? "Equipped" : "Owned"}</strong>` : ""}</div>
+    <button class="buy ${have ? "alt" : ""}" data-tool="${d.id}"
+      aria-label="${action} ${d.name}${have ? "" : " for " + fmt(d.cost) + " coins"}"
+      ${!have && S.coins < d.cost ? "disabled" : ""}>${have ? action : coins(d.cost)}</button></div>`;
+}
+// Paint every lure on the page. Only the one being looked at moves.
+function paintLures(root, sel, t) {
+  const big = root.querySelector(".lure-show canvas");
+  if (big) paintLure(big, sel.id || "hook", sel.id && !known(sel), t);
+  if (t != null) return;
+  root.querySelectorAll("[data-lure]").forEach((b) => {
+    const l = lureBy(b.dataset.lure);
+    paintLure(b.querySelector("canvas"), l.id || "hook", l.id && !known(l));
+  });
 }
 
 const slots = {
@@ -91,7 +148,10 @@ const slots = {
   lamp: ["Lantern", "Amber lantern", "A warm light on the water."],
   friend: ["Companion", "Just you", "A quiet night to yourself."],
   trim: ["Trim", "No trim", "Clear from bow to stern."],
+  rod: ["Rod", "Ash rod", "The one you started with."],
 };
+// The rod only has a tab once there is another to choose
+const slotsShown = () => Object.keys(slots).filter((k) => k !== "rod" || DECOR.some((d) => d.slot === k && S.own.includes(d.id)));
 const equipped = (d) => (S.wear[d.slot] ?? null) === d.id;
 const owned = (d) => d.id === null || S.own.includes(d.id);
 function choices(slot) {
@@ -120,42 +180,52 @@ function boatMenu(items, choice) {
           ${!have && S.coins < choice.cost ? "disabled" : ""}>
           ${have ? "Equip" : "Buy &amp; use<br>" + coins(choice.cost)}</button>`}
     </div>
-    <div class="gear-tabs slots">${Object.keys(slots).map((slot) =>
+    <div class="gear-tabs slots">${slotsShown().map((slot) =>
       `<button data-slot="${slot}" aria-pressed="${choice.slot === slot}">${slots[slot][0]}</button>`,
     ).join("")}</div>
     <div class="gear-list" role="group" aria-label="Preview ${slots[choice.slot][0]}">${options.join("")}</div>`;
 }
 
+// A lure looked at in Tackle is no longer new
+function seen(l) {
+  if (l.id && known(l) && !S.lseen.includes(l.id)) {
+    S.lseen.push(l.id);
+    save();
+  }
+}
 // Choices belong to this visit only. Only an explicit purchase or equip action changes the save.
 function shop(B, refresh) {
-  let tab = "Upgrades", slot = "paint", choice, items, canvas, balance, wear;
+  let tab = "Upgrades", slot = "paint", choice, items, canvas, balance, wear, sel = lureBy(S.wear.bait || "");
   $("sh").innerHTML = 'Gear <span id="gear-balance" aria-live="polite"></span>';
   B.innerHTML = '<div class="gear"></div>';
   const root = B.firstElementChild;
   function render(reset = false) {
     const y = reset ? 0 : root.querySelector(".gear-list")?.scrollTop || 0;
     const focus = root.contains(document.activeElement) && document.activeElement.dataset;
-    const tabs = onRoute() ? ["Upgrades", "Tackle", "Boat"] : ["Upgrades", "Boat"];
+    const tabs = tackleOpen() ? ["Upgrades", "Tackle", "Boat"] : ["Upgrades", "Boat"];
     balance = S.coins;
     $("gear-balance").innerHTML = coins(balance) + " coins";
     if (tab === "Boat" && !choice) {
       items = choices(slot);
       choice = items.find(equipped) || items[0];
     }
+    if (tab === "Tackle") seen(sel);
+    const dot = unseen().length ? " dot" : "";
     root.innerHTML = `<div class="gear-tabs">${tabs.map((name) =>
-      `<button data-tab="${name}" aria-pressed="${tab === name}">${name}</button>`,
+      `<button data-tab="${name}" aria-pressed="${tab === name}"${name === "Tackle" ? ` class="${dot}"` : ""}>${name}</button>`,
     ).join("")}</div>` + (tab === "Boat" ? boatMenu(items, choice) :
-      `<div class="gear-list">${tab === "Tackle" ? tackle() : Object.keys(GEAR).map(upgrade).join("")}</div>`);
+      `<div class="gear-list${tab === "Tackle" ? " tackle" : ""}">${tab === "Tackle" ? tackle(sel) : Object.keys(GEAR).map(upgrade).join("")}</div>`);
     root.querySelector(".gear-list").scrollTop = y;
-    canvas = root.querySelector("canvas");
+    if (tab === "Tackle") paintLures(root, sel);
+    canvas = root.querySelector(".boat-preview canvas");
     if (canvas) {
       wear = { ...S.wear, [slot]: choice.id };
       previewBoat(canvas, wear, calm ? 1 : G.t);
     }
     if (focus) {
       const key = Object.keys(focus)[0];
-      const target = "equip" in focus
-        ? root.querySelector("[data-preview][aria-pressed=true]")
+      const target = "equip" in focus || "lureuse" in focus
+        ? root.querySelector("[data-preview][aria-pressed=true], [data-lure][aria-pressed=true]")
         : root.querySelector(`button[data-${key}="${focus[key]}"]:enabled`);
       (target || root.querySelector("[data-tab][aria-pressed=true]")).focus({ preventScroll: true });
     }
@@ -164,6 +234,30 @@ function shop(B, refresh) {
     const button = event.target.closest("button");
     if (!button || button.disabled) return;
     const d = button.dataset;
+    if ("lure" in d) {
+      sel = lureBy(d.lure);
+      A.tap();
+      render();
+      return;
+    }
+    if ("lureuse" in d) {
+      const cost = sel.id && !S.own.includes(sel.id) ? sel.cost : 0;
+      if (sel.id && !known(sel)) return;
+      if (cost) {
+        if (S.coins < cost) return;
+        S.coins -= cost;
+        S.own.push(sel.id);
+      }
+      useLure((S.wear.bait || "") === sel.id ? null : sel.id || null);
+      save();
+      if (cost) {
+        A.coin();
+        buzz(35);
+      } else A.tap();
+      render();
+      refresh();
+      return;
+    }
     if (d.tab || d.slot || "preview" in d) {
       if (d.tab) tab = d.tab;
       if (d.slot) slot = d.slot;
@@ -201,7 +295,8 @@ function shop(B, refresh) {
   return () => {
     if (balance !== S.coins) render(); // a crab pot can pay while the sheet is open
     if (canvas) previewBoat(canvas, wear, calm ? 1 : G.t);
+    if (tab === "Tackle" && !calm) paintLures(root, sel, G.t);
   };
 }
 
-export { shop, canUpgrade };
+export { shop, canUpgrade, BARE };

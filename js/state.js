@@ -61,6 +61,9 @@ const fresh = () => ({
   cross: 0,
   full2: false,
   finished: [], // the waters whose pages are finished and rewarded
+  lseen: [], // lures looked at in Gear, so the rest are marked new
+  hunt: {}, // for each hidden kind not yet sketched, how many fish have come to its lure instead
+  peek: 0, // 1 once the feather has gone on, 2 once the glimpse it earns has been seen
 });
 let S = fresh();
 // other modules cannot reassign S, so clearing the save goes through here
@@ -93,6 +96,9 @@ function adopt(o) {
   }
   delete S.reqs;
   delete S.reqDone;
+  // The first bottle has had a feather in it since the lures came. Anyone who opened it before then
+  // gets theirs now.
+  if (S.letters > 0 && !S.own.includes("feather")) S.own.push("feather");
   return true;
 }
 try {

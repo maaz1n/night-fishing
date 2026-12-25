@@ -188,6 +188,12 @@ export function remark(p, name) {
   if (p.lit) options.push("Is it glowing, or is that the moon?");
   if (p.grade === 3) options.push(`I didn't know they grew that big.`);
   if (f.r === 3) options.push(`${the(f.name)}. So it's true.`);
+  if (f.hid)
+    options.push(
+      `I've never even heard of ${the(f.name).replace(/^The/, "the")}.`,
+      "Where did they find that one?",
+      "It isn't in any of my books.",
+    );
   return pick(options);
 }
 // Where a speech bubble goes over somebody at x: inside the screen, with its tail over their head.

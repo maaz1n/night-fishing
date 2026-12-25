@@ -1,4 +1,4 @@
-import { PPM, WATERS, CH2, RW, TROPHY, FISH, litOf, LINE, ODD, WX } from "./data.js";
+import { PPM, WATERS, CH2, RW, TROPHY, FISH, litOf, LINE, WX } from "./data.js";
 import { S, G } from "./state.js";
 import { $, R, clamp, lerp, pick, TAU, rng, mix } from "./util.js";
 import { A } from "./audio.js";
@@ -6,6 +6,7 @@ import { toast, UI } from "./ui.js";
 import { tool, clearWay } from "./voyage.js";
 import { bigOne } from "./mastery.js";
 import { horizon } from "./voyage-art.js";
+import { lureWeight, hiddenIn } from "./lures.js";
 
 /* ---------- Scene ---------- */
 const cv = $("cv"),
@@ -404,7 +405,7 @@ function choose(d, force, at = G.hk) {
     if (f.r) w *= 1 + farOut(at) * 0.15;
     if (G.wx === "meteors" && f.r) w *= 1.7;
     if (!S.sp[f.id]) w *= 1.25;
-    if (ODD.includes(f.form) && tool("bait", "rag")) w *= 3;
+    w *= lureWeight(f);
     tot += w;
     c.push([f, w]);
   }
@@ -484,9 +485,15 @@ function stock(first) {
   while (G.fish.length < n && g++ < (first ? 200 : 2)) addFish(first);
 }
 function comeMoonlit() {
-  const c = FISH.filter(
+  // a hidden kind, once sketched, can come moonlit too, but only to its own lure
+  const c = [...FISH, hiddenIn(S.loc)].filter(
     (f) =>
-      f.w === S.loc && f.r < 3 && S.sp[f.id] && f.d0 + 1 < reach() && !homeward(f, G.hk),
+      f.w === S.loc &&
+      f.r < 3 &&
+      S.sp[f.id] &&
+      (!f.hid || S.wear.bait === f.hid) &&
+      f.d0 + 1 < reach() &&
+      !homeward(f, G.hk),
   );
   if (!c.length) {
     G.moonT = 25;

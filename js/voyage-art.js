@@ -669,12 +669,21 @@ function sounder(c, t) {
   for (const o of G.fish) {
     if (o.x < 0 || o.x > W) continue;
     const big = o.legend || o.lit,
-      nw = !S.sp[o.f.id];
+      nw = !S.sp[o.f.id],
+      hid = o.f.hid && !o.peek;
     c.globalAlpha = (big ? 1 : 0.85) * o.a;
-    c.fillStyle = big ? "#fff" : nw ? "#ffd362" : "#8fc7e6";
+    c.fillStyle = big ? "#fff" : hid ? "#e7b6ff" : nw ? "#ffd362" : "#8fc7e6";
     c.beginPath();
     const X = x - 2 + (o.x / W) * 16;
-    if (big) {
+    if (hid) {
+      // a hidden kind: a small turning diamond
+      const y = Y(o.d),
+        k = 3.6 + Math.sin(t * 5) * 0.8;
+      c.moveTo(X, y - k);
+      c.lineTo(X + k * 0.7, y);
+      c.lineTo(X, y + k);
+      c.lineTo(X - k * 0.7, y);
+    } else if (big) {
       c.ellipse(x + 5, Y(o.d), 8 + Math.sin(t * 4), 4, 0, 0, TAU);
     } else if (nw) c.rect(X - 2.2, Y(o.d) - 2.2, 4.4, 4.4);
     else c.arc(X, Y(o.d), 1.8, 0, TAU);

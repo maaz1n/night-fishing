@@ -52,7 +52,7 @@ function played() {
   const s = state.S;
   Object.assign(s, {
     coins: 4321, earned: 9000, caught: 70, open: 7, loc: 5, letters: 15, mus: 2, sent: 3, epoch: 2,
-    rev: 90, own: ["cat", "spoon"], wear: { friend: "cat", bait: null }, lr: ["L0", "F0"],
+    rev: 90, own: ["cat", "spoon", "feather"], wear: { friend: "cat", bait: null }, lr: ["L0", "F0"],
     ticket: "refund", sights: { 5: 1, 6: "legacy" }, art: { r_bell: 1 }, cross: 1, full: true, raised: 1,
   });
   for (const f of FISH.slice(0, 44)) s.sp[f.id] = { n: 2, best: f.c0, w: 1 };

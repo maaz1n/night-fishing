@@ -9,6 +9,7 @@ const LETTERS = [
   {
     t: "The left side leaks",
     pic: "boat",
+    gift: "feather",
     x: `Dear A.,
 
 I still have our little boat at Lantern Cove. The left side leaks, so I've taken your old seat on the right. You always did know where to sit.

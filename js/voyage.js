@@ -199,6 +199,7 @@ function draw(n, extra, say) {
     const o = arrive(better(G.hook, n), G.hook + R(-0.8, 0.8));
     if (o) {
       if (G.cur) G.cur.st = "swim";
+      G.techAt = G.t;
       lureIn(o);
     }
   }

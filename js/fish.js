@@ -716,6 +716,15 @@ function drawFish(c, f, L, t, mode, col, pose) {
       c.moveTo(0.04, -0.04);
       c.bezierCurveTo(-0.05, -0.12, -0.19, -0.13, -0.19, 0);
       c.bezierCurveTo(-0.19, 0.13, -0.05, 0.12, 0.04, 0.04);
+    } else if (o.tail === "veil") {
+      // a fan far bigger than the fish, frilled at the edge
+      c.moveTo(0.03, -0.04);
+      c.quadraticCurveTo(-0.1, -th * 0.9, -0.38, -th * 2);
+      for (let i = 1; i <= 4; i++) {
+        const y = -th * 2 + i * th;
+        c.quadraticCurveTo(-0.58, y - th * 0.5, -0.42 - (i % 2) * 0.05, y);
+      }
+      c.quadraticCurveTo(-0.1, th * 0.9, 0.03, 0.04);
     } else {
       c.moveTo(0.03, -0.04);
       c.quadraticCurveTo(-0.08, -0.06, -0.17, -th * 0.8);
@@ -723,6 +732,16 @@ function drawFish(c, f, L, t, mode, col, pose) {
       c.quadraticCurveTo(-0.08, 0.06, 0.03, 0.04);
     }
     c.fill();
+    if (o.tail === "veil" && !flat) {
+      c.strokeStyle = o.a;
+      c.lineWidth = 0.012;
+      c.beginPath();
+      for (let i = 0; i < 7; i++) {
+        c.moveTo(-0.02, 0);
+        c.quadraticCurveTo(-0.22, (i - 3) * th * 0.35, -0.44, (i - 3) * th * 0.58);
+      }
+      c.stroke();
+    }
     c.restore();
     // fins behind body
     c.fillStyle = C("f");
@@ -982,6 +1001,75 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.ellipse(0.27, -h * 0.72, 0.13, h * 0.34, 0.32, 0, TAU);
         c.fill();
       }
+      // the hidden kinds
+      if (o.pat === "moss") {
+        for (let i = 0; i < 14; i++) {
+          c.beginPath();
+          c.arc(0.27 - i * 0.042, -h * 0.86 + R2(r, 0, 0.05), R2(r, 0.025, 0.045), 0, TAU);
+          c.fill();
+        }
+        c.fillStyle = "#fffbe8";
+        for (let i = 0; i < 7; i++) {
+          c.beginPath();
+          c.arc(R2(r, -0.24, 0.24), R2(r, -h * 0.82, -h * 0.55), 0.012, 0, TAU);
+          c.fill();
+        }
+      }
+      if (o.pat === "mirror") {
+        const a = c.globalAlpha;
+        c.globalAlpha = a * 0.7;
+        c.fillStyle = "#ffffff";
+        for (const [x, w] of [
+          [0.2, 0.05],
+          [0.04, 0.08],
+          [-0.13, 0.035],
+        ]) {
+          c.beginPath();
+          c.moveTo(x, -h);
+          c.lineTo(x + w, -h);
+          c.lineTo(x + w - 0.12, h);
+          c.lineTo(x - 0.12, h);
+          c.fill();
+        }
+        c.globalAlpha = a;
+      }
+      if (o.pat === "bolt") {
+        c.strokeStyle = o.f;
+        c.lineWidth = 0.024;
+        c.beginPath();
+        c.moveTo(0.3, -h * 0.5);
+        c.lineTo(0.16, -h * 0.05);
+        c.lineTo(0.06, -h * 0.42);
+        c.lineTo(-0.08, h * 0.1);
+        c.lineTo(-0.16, -h * 0.3);
+        c.lineTo(-0.3, 0.02);
+        c.moveTo(0.06, -h * 0.42);
+        c.lineTo(0, -h * 0.9);
+        c.moveTo(-0.08, h * 0.1);
+        c.lineTo(-0.03, h * 0.62);
+        c.stroke();
+      }
+      if (o.pat === "gears") {
+        c.strokeStyle = o.a;
+        c.lineWidth = 0.014;
+        for (const [x, y, g] of [
+          [0.12, -h * 0.3, h * 0.42],
+          [-0.12, h * 0.12, h * 0.32],
+          [-0.25, -h * 0.45, h * 0.2],
+        ]) {
+          c.beginPath();
+          for (let i = 0; i <= 20; i++) {
+            const u = (i * TAU) / 20,
+              k = g * (i % 2 ? 0.8 : 1);
+            i ? c.lineTo(x + Math.cos(u) * k, y + Math.sin(u) * k) : c.moveTo(x + k, y);
+          }
+          c.closePath();
+          c.stroke();
+          c.beginPath();
+          c.arc(x, y, g * 0.3, 0, TAU);
+          c.stroke();
+        }
+      }
       if (o.pat === "craters")
         [
           [-0.05, -0.2, 0.075],
@@ -1116,8 +1204,10 @@ function paintInto(cv, f, known, scale = 1, t = 0.3, pose) {
       : tall
         ? 1
         : { naut: 0.86, turtle: f.o.bell ? 0.86 : 0.66 }[f.form] || 0.62;
-  const L = Math.min(w * 0.84 * (0.62 + 0.38 * clamp(f.px / 110, 0, 1)), (h * 0.92) / hh) * scale;
-  c.translate(tall || f.form === "ray" ? 0 : L * 0.02, f.o.bell ? L * 0.06 : 0);
+  // a veil tail reaches well past the usual tail
+  const veil = f.o.tail === "veil" ? 1.38 : 1,
+    L = (Math.min(w * 0.84 * (0.62 + 0.38 * clamp(f.px / 110, 0, 1)), (h * 0.92) / hh) * scale) / veil;
+  c.translate(tall || f.form === "ray" ? 0 : L * (0.02 + (veil - 1) / 2), f.o.bell ? L * 0.06 : 0);
   if (known) {
     c.save();
     c.globalAlpha = 0.16;

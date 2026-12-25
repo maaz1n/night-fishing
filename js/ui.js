@@ -1,4 +1,5 @@
 import { shop, canUpgrade } from "./gear.js";
+import { unseen, hiddenIn, hiddenFound, lureFor, hiddenPrize, useLure, owned as lureOwned, paintLure } from "./lures.js";
 import { museum, catchNote, catchActions, chooseTank } from "./museum.js";
 import { HOLD, keep, specimen, unlocked, tankName, newStars, claimable, wanted } from "./aquarium.js";
 import { askShort, askWhere } from "./visitors.js";
@@ -15,6 +16,8 @@ import {
   LINE,
   DECOR,
   WXN,
+  HIDDEN,
+  LURES,
 } from "./data.js";
 import { RELICS } from "./relics.js";
 import { S, G, resetSave } from "./state.js";
@@ -58,6 +61,26 @@ const marks = (f) => {
 const home = (id) => {
   const p = S.aquarium.fish.find((p) => p.id === id && p.tank !== HOLD);
   return p && tankName(p.tank);
+};
+const kindOf = (f) => (f.hid ? "Hidden" : RAR[f.r]);
+// A water's hidden kind, under the other eight. It says more as the water's page fills, and once
+// its lure is in the tackle box.
+function hiddenEntry(f) {
+  const e = S.sp[f.id],
+    l = lureFor(f),
+    clue = seenIn(f.w) >= 4,
+    lure = lureOwned(l);
+  if (e)
+    return `<h3 class="hid-rule"><span>Hidden discovery</span></h3><div class="grid"><button class="fishb hid" data-f="${f.id}"><canvas></canvas><b>${f.name}</b>${marks(f)}<span>${e.w ? "" : "New. "}${e.best} cm best${home(f.id) ? " · On display" : ""}</span></button></div>`;
+  return `<h3 class="hid-rule"><span>Hidden discovery</span></h3><div class="hid-mystery"><canvas data-h="${f.id}" aria-hidden="true"></canvas><p class="letter">${f.hint}</p><dl><div><dt>Lure</dt><dd>${lure ? `<canvas data-lure="${l.id}" aria-hidden="true"></canvas>${l.name}` : "Not known"}</dd></div><div><dt>Depth</dt><dd>${clue ? `${f.d0} to ${f.d1} m` : "Not known"}</dd></div></dl><p class="${clue ? "letter" : "lead"}">${clue ? f.clue : "Sketch four kinds here for a clue."}</p></div>`;
+}
+// What the museum sends for hidden discoveries
+const FOUND = {
+  pearl: "Two kinds nobody had drawn before. The museum's painter borrowed your sketches for a week and gave them back with a tin of paint that will not keep to one colour.",
+  stars: "Four hidden kinds. The museum's lamp maker pricked a lantern all over with tiny holes, one for every star she could see from the roof.",
+  chest: "Six hidden kinds. Somebody found an old sea chest in the museum's stores and thought the fish might like something to hide in.",
+  gold: "Dear fisher,\n\nEight kinds that were never in any book, each one found on the end of the right lure in the right water. We have given them a room of their own, with a sign over the door that says only: Look closer.\n\nThe rod is from all of us.\n\nThe Night Museum",
+  celest: "Every mark on every hidden kind. Somebody at the museum sat up for three nights sewing little stars onto a length of rope.",
 };
 const UI = {
   open: null,
@@ -142,10 +165,15 @@ const UI = {
         // Only look through the sketchbook again when something has been saved
         this.leafed = `${S.epoch} ${S.rev}`;
         const w = finished();
+        let prize;
         if (reward(w)) {
           save();
           A.win(3);
           this.show("bound", w);
+        } else if ((prize = hiddenPrize())) {
+          save();
+          A.win(3);
+          this.show("hidden", prize);
         }
       }
     }
@@ -247,8 +275,9 @@ const UI = {
         l = here ? "Take lantern" : G.hang ? "Move lantern" : "Hang lantern";
       if ($("hang").textContent !== l) $("hang").textContent = l;
     }
-    // rowing
+    // rowing, and changing lures while the line is up
     $("row").classList.toggle("away", m !== "idle" || !!this.open || !!G.fading);
+    this.lureButton(m);
     $("rowIn").classList.toggle("end", G.at <= 0);
     $("rowOut").classList.toggle("end", G.at >= 1);
     this.where();
@@ -270,6 +299,46 @@ const UI = {
       if (Math.abs(S.coins - this.shown) < 0.6) this.shown = S.coins;
       $("coinN").textContent = fmt(this.shown);
     }
+  },
+  // The lure on the line, between the oars, once there is more than the bare hook to choose from
+  lureButton(m) {
+    const b = $("lureBtn"),
+      any = LURES.some(lureOwned),
+      key = `${any} ${S.wear.bait || ""}`;
+    if (m !== "idle" && $("lurePick").hidden === false) this.pickLure(false);
+    if (key === this.lureKey) return;
+    this.lureKey = key;
+    b.hidden = !any;
+    if (!any) return;
+    const l = LURES.find((l) => l.id === S.wear.bait);
+    b.setAttribute("aria-label", `Lure: ${l ? l.name : "bare hook"}. Change lure`);
+    paintLure(b.querySelector("canvas"), l ? l.id : "hook");
+  },
+  // A short list of the lures already in the tackle box. Buying and reading about them is in Gear.
+  pickLure(show = $("lurePick").hidden) {
+    const P = $("lurePick");
+    P.hidden = !show;
+    $("lureBtn").setAttribute("aria-expanded", String(show));
+    if (!show) return;
+    const list = [{ id: "", name: "Bare hook" }, ...LURES.filter(lureOwned)];
+    P.innerHTML = list
+      .map(
+        (l) =>
+          `<button data-pick="${l.id}" aria-pressed="${(S.wear.bait || "") === l.id}"><canvas aria-hidden="true"></canvas>${l.name}</button>`,
+      )
+      .join("");
+    P.querySelectorAll("[data-pick]").forEach((b) => {
+      paintLure(b.querySelector("canvas"), b.dataset.pick || "hook");
+      b.onclick = () => {
+        useLure(b.dataset.pick || null);
+        save();
+        A.tap();
+        this.pickLure(false);
+        $("lureBtn").focus({ preventScroll: true });
+        this.refresh();
+      };
+    });
+    (P.querySelector("[aria-pressed=true]") || P.firstElementChild).focus({ preventScroll: true });
   },
   wayHint() {
     if (S.loc >= CH2) return wayTip();
@@ -326,7 +395,7 @@ const UI = {
   refresh() {
     this.where();
     document.querySelector("[data-open=museum]").classList.toggle("dot", S.aquarium.till >= 1);
-    document.querySelector("[data-open=shop]").classList.toggle("dot", canUpgrade());
+    document.querySelector("[data-open=shop]").classList.toggle("dot", canUpgrade() || unseen().length > 0);
     document.querySelector("[data-open=mail]").classList.toggle("dot", unread() > 0 || canSend());
     document.querySelector("[data-open=map]").classList.toggle("dot", canPass(S.open));
     document.querySelector("[data-open=book]").classList.toggle(
@@ -386,7 +455,8 @@ const UI = {
       C = $("card"),
       tags = [];
     const p = specimen(f, e.cm, e.q, e.weather);
-    if (e.isNew) tags.push("New in your sketchbook");
+    if (e.isNew && f.hid) tags.push("Hidden discovery");
+    else if (e.isNew) tags.push("New in your sketchbook");
     else if (e.litNew) tags.push("First moonlit sketch of its kind");
     if (e.trophy) tags.push("First trophy of its kind");
     else if (e.rec && !tags.length) tags.push("Your largest yet");
@@ -398,7 +468,7 @@ const UI = {
     ]
       .filter(Boolean)
       .join(", ");
-    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags.join("<br>")}</p>` : ""}<h2>${f.name}</h2>${e.isNew ? `<p class="note">${f.note}</p>` : ""}<dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd class="kind${f.r}">${RAR[f.r]}</dd></div><div><dt>You earned</dt><dd class="earned">+${fmt(e.pay + e.bonus)}</dd></div></dl>${extra ? `<p class="extra">${extra[0].toUpperCase() + extra.slice(1)}</p>` : ""}${S.caught === 1 ? '<p class="lead">The Night Museum buys your sketches, so the fish can swim home.</p>' : ""}${catchNote(p, save)}${catchActions(p)}`;
+    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags.join("<br>")}</p>` : ""}<h2>${f.name}</h2>${e.isNew ? `<p class="note">${f.note}</p>` : ""}<dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd class="kind${f.hid ? "h" : f.r}">${kindOf(f)}</dd></div><div><dt>You earned</dt><dd class="earned">+${fmt(e.pay + e.bonus)}</dd></div></dl>${extra ? `<p class="extra">${extra[0].toUpperCase() + extra.slice(1)}</p>` : ""}${S.caught === 1 ? '<p class="lead">The Night Museum buys your sketches, so the fish can swim home.</p>' : ""}${catchNote(p, save)}${catchActions(p)}`;
     C.scrollTop = 0;
     C.classList.add("on");
     $("veil").classList.add("on");
@@ -483,7 +553,8 @@ const UI = {
       ferry = S.open > CH2;
     if (ferry) tabs.push([99, "Finds"]);
     if (!tabs.some((t) => t[0] === this.tab)) this.tab = S.loc;
-    let h = `<p class="lead">${seen()} of ${FISH.length} fish sketched. ${S.caught} caught. ${S.aquarium.fish.length} at the museum.${S.moonlit ? ` ${FISH.filter((f) => S.sp[f.id] && S.sp[f.id].m).length} seen moonlit.` : ""}</p><div class="tabs">${tabs.map((t) => `<button data-t="${t[0]}" aria-pressed="${t[0] === this.tab}">${t[1]}</button>`).join("")}</div>`;
+    const hn = hiddenFound();
+    let h = `<p class="lead">${seen()} of ${FISH.length} fish sketched${hn ? `, and ${hn} of ${HIDDEN.length} hidden kinds` : ""}. ${S.caught} caught. ${S.aquarium.fish.length} at the museum.${S.moonlit ? ` ${FISH.filter((f) => S.sp[f.id] && S.sp[f.id].m).length} seen moonlit.` : ""}</p><div class="tabs">${tabs.map((t) => `<button data-t="${t[0]}" aria-pressed="${t[0] === this.tab}">${t[1]}</button>`).join("")}</div>`;
     if (this.tab === 99) {
       const n = Object.keys(S.art).length;
       h += `<p class="lead">${n ? `${n} of ${RELICS.length} things from the old ferry. They go to the museum; you keep the drawings.` : "Things from the old ferry turn up in the weed out here. Look for a glint, stop beside it and wait."}</p><div class="grid">${RELICS.map((r) => `<div class="fishb" data-r="${r.id}"><canvas></canvas><b>${S.art[r.id] ? r.name : "Not yet found"}</b><span>${S.art[r.id] ? r.note : r.w < S.open ? `${WATERS[r.w].name}, ${r.d0} to ${r.d1}&nbsp;m` : "Further along"}</span></div>`).join("")}</div>`;
@@ -507,8 +578,13 @@ const UI = {
         const e = S.sp[f.id];
         return `<button class="fishb" data-f="${f.id}"><canvas></canvas><b>${e ? f.name : "Not yet seen"}</b>${e ? marks(f) : ""}<span>${e ? (e.w ? "" : "New. ") + `${e.best} cm best${home(f.id) ? " · On display" : ""}` : f.r === 3 ? `Rises with ${WXN[WATERS[f.w].legend]}` : `${f.d0} to ${f.d1} m`}</span></button>`;
       }).join("")}</div>`;
+      const hf = hiddenIn(this.tab);
+      h += hiddenEntry(hf);
+      L.push(hf);
       B.innerHTML = h;
-      B.querySelectorAll(".fishb").forEach((b) => {
+      B.querySelectorAll("[data-h]").forEach((cv) => paintInto(cv, BY[cv.dataset.h], false));
+      B.querySelectorAll(".hid-mystery [data-lure]").forEach((cv) => paintLure(cv, cv.dataset.lure));
+      B.querySelectorAll("button.fishb").forEach((b) => {
         const f = BY[b.dataset.f];
         paintInto(b.querySelector("canvas"), f, !!S.sp[f.id]);
         b.onclick = () => {
@@ -552,7 +628,7 @@ const UI = {
       goal = (k, title, value, text) =>
         `<div class="row"><h3>${mark(k, has(f, k))}${title}</h3><p>${value}</p><p style="grid-column:1/-1">${text}</p></div>`;
     B.innerHTML = `<canvas style="width:100%;height:170px;display:block"></canvas><p class="letter" style="margin:8px 0 14px">${e ? f.note : f.r === 3 ? `Something large. It rises with ${WXN[WATERS[f.w].legend]}.` : "Only an outline so far."}</p>
-  <div class="row"><h3>Lives at</h3><p>${WATERS[f.w].name}, ${f.d0} to ${f.d1} m</p></div><div class="row"><h3>Kind</h3><p>${RAR[f.r]}</p></div>${e ? `<div class="row"><h3>On the line</h3><p style="grid-column:1/-1">${styleOf(f).t}</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${home(f.id) || "Not on display"}</p></div>` : ""}${goal("studied", "Studies", `${st} of 3`, st === 3 ? `Caught ${e.n} times. You know this one well.` : `Caught ${e.n} ${e.n === 1 ? "time" : "times"}. Next study at ${STUDIES[st - 1]}, with a coin bonus.`)}${goal("trophy", "Largest", `${e.best} cm`, has(f, "trophy") ? "A trophy." : `A trophy is ${trophyCm(f)} cm or longer. ${st > 1 ? "You know where to look for the big ones now." : "The big ones are easier to find after the second study."}`)}${f.r < 3 && !e.m ? goal("moonlit", "Moonlit", "Not yet", S.open > 2 ? "Now and then a pale one swims by. A message says how deep." : `Pale ones are seen once you can reach ${WATERS[2].name}.`) : ""}` : ""}${e && e.m ? `<div class="row" style="display:block"><h3>${mark("moonlit", true)}Moonlit</h3><canvas id="lit" style="width:100%;height:120px;display:block;margin-top:6px;border-radius:9px 7px 10px 6px;background:#22305f"></canvas></div>` : ""}<button class="wide alt" style="margin-top:18px">${this.from == null ? "Back to sketchbook" : "Back to the museum"}</button>`;
+  <div class="row"><h3>Lives at</h3><p>${WATERS[f.w].name}, ${f.d0} to ${f.d1} m</p></div><div class="row"><h3>Kind</h3><p>${kindOf(f)}</p></div>${f.hid ? `<div class="row"><h3>Comes to</h3><p>${lureFor(f).name}</p></div>` : ""}${e ? `<div class="row"><h3>On the line</h3><p style="grid-column:1/-1">${styleOf(f).t}</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${home(f.id) || "Not on display"}</p></div>` : ""}${goal("studied", "Studies", `${st} of 3`, st === 3 ? `Caught ${e.n} times. You know this one well.` : `Caught ${e.n} ${e.n === 1 ? "time" : "times"}. Next study at ${STUDIES[st - 1]}, with a coin bonus.`)}${goal("trophy", "Largest", `${e.best} cm`, has(f, "trophy") ? "A trophy." : `A trophy is ${trophyCm(f)} cm or longer. ${st > 1 ? "You know where to look for the big ones now." : "The big ones are easier to find after the second study."}`)}${f.r < 3 && !e.m ? goal("moonlit", "Moonlit", "Not yet", S.open > 2 ? (f.hid ? `Now and then a pale one swims by, if the ${lureFor(f).name.toLowerCase()} is on the line.` : "Now and then a pale one swims by. A message says how deep.") : `Pale ones are seen once you can reach ${WATERS[2].name}.`) : ""}` : ""}${e && e.m ? `<div class="row" style="display:block"><h3>${mark("moonlit", true)}Moonlit</h3><canvas id="lit" style="width:100%;height:120px;display:block;margin-top:6px;border-radius:9px 7px 10px 6px;background:#22305f"></canvas></div>` : ""}<button class="wide alt" style="margin-top:18px">${this.from == null ? "Back to sketchbook" : "Back to the museum"}</button>`;
     paintInto(B.querySelector("canvas"), f, !!e);
     if (e && e.m) paintInto($("lit"), litOf(f), true);
     B.querySelector(".wide").onclick = () => {
@@ -626,6 +702,19 @@ const UI = {
       this.close();
     };
   },
+  hidden(B, d) {
+    const id = d.chest ? "chest" : d.id;
+    $("sh").textContent = d.hidden === 8 ? "Look closer" : "Hidden discoveries";
+    B.innerHTML = `<p class="letter">${FOUND[id]}</p><p class="tip"><b>${d.name}</b>${d.text}${d.chest ? "" : " It is with your boat things, under Gear."}</p><div class="lfoot">${d.chest ? '<button class="wide">Back to the water</button>' : '<button class="wide alt">Later</button><button class="wide">Use it now</button>'}</div>`;
+    const [later, use] = B.querySelectorAll("button");
+    later.onclick = () => this.close();
+    if (use)
+      use.onclick = () => {
+        S.wear[d.slot] = d.id;
+        save();
+        this.close();
+      };
+  },
   full(B) {
     $("sh").textContent = "The first five waters";
     B.innerHTML = `<p class="letter">All forty kinds from Lantern Cove to The Long Deep, drawn from life.\n\nYour pages hang in the long room by the window, where the lamps are kept low. People stand there longer than they mean to.\n\nThe water is still here whenever you like.</p><button class="wide" style="margin-top:20px">Back to the water</button>`;
@@ -645,7 +734,7 @@ const UI = {
       go = L.go && canPass(L.go) && !fare(L.go) ? L.go : 0,
       F = found(),
       nx = F[F.indexOf(id) + 1],
-      g = L.gift && DECOR.find((d) => d.id === L.gift),
+      g = L.gift && [...DECOR, ...LURES].find((d) => d.id === L.gift),
       tf = L.tip && BY[L.tip];
     $("sh").textContent = L.t;
     let caption;
@@ -657,7 +746,7 @@ const UI = {
     else caption = id === "E0" ? "From Ansel to you" : "From Bea and Ansel to you";
     B.innerHTML = `<p class="lead">${caption}</p>
       <div class="ltr${mus ? " mus" : ""}"><canvas></canvas><p></p></div>
-      ${g ? `<p class="tip"><b>Tucked inside: ${g.name}</b>It is with your boat things, under Gear.</p>` : ""}
+      ${g ? `<p class="tip"><b>Tucked inside: ${g.name}</b>${g.slot === "bait" ? `${g.note} It is with your tackle, under Gear.` : "It is with your boat things, under Gear."}</p>` : ""}
       ${tf ? `<p class="tip"><b>Worth remembering</b>${tf.name} rises with ${WXN[WATERS[tf.w].legend]}, at ${tf.d0} to ${tf.d1} m in ${WATERS[tf.w].name}.</p>` : ""}
       ${L.go ? `<p class="tip"><b>${L.go === CH2 ? "Tucked inside: a ferry ticket" : "The next stop"}</b>${L.go === CH2 && S.ticket === "refund" ? `You already know the way to ${WATERS[CH2].name}, so your fare of ${fmt(WATERS[CH2].cost)} coins has been paid back.` : `${WATERS[L.go].name}. ${go ? "The passage is paid. You can also find it under Waters." : "It is under Waters."}`}</p>` : ""}
       <div class="lfoot">${go ? `<button class="wide alt" data-x="${fresh ? "keep" : "back"}">${fresh ? "Later" : "All letters"}</button><button class="wide" data-x="go">Row there</button>` : fresh ? `<button class="wide" data-x="keep">Keep the letter</button>` : `<button class="wide alt" data-x="back">All letters</button>${nx ? `<button class="wide" data-x="next">Next</button>` : ""}`}</div>`;

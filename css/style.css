@@ -415,6 +415,57 @@ button:focus-visible {
 #row .end {
   opacity: 0.35;
 }
+#row #lureBtn {
+  width: 50px;
+  height: 50px;
+  align-self: center;
+  border-radius: 50% 46% 52% 48%;
+}
+#row #lureBtn canvas,
+#lurePick canvas {
+  width: 30px;
+  height: 36px;
+}
+#lurePick {
+  position: absolute;
+  bottom: 66px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(calc(100vw - 32px), 404px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 20px 16px 21px 17px;
+  box-shadow: 0 6px 24px #060920a0;
+  pointer-events: auto;
+}
+#lurePick[hidden] {
+  display: none;
+}
+#row #lurePick button {
+  width: 74px;
+  height: auto;
+  min-height: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 2px;
+  font-size: 12.5px;
+  line-height: 1.15;
+  background: none;
+  border-radius: 13px 11px 14px 10px;
+}
+#row #lurePick button[aria-pressed=true] {
+  background: var(--paper2);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
 #dim {
   position: absolute;
   left: 50%;
@@ -596,6 +647,63 @@ button:focus-visible {
 .fishb span {
   font-size: 14.5px;
   color: var(--soft);
+}
+/* A water's hidden kind, under the other eight */
+.hid-rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 20px 0 4px;
+  font: 400 15px var(--serif);
+  font-style: italic;
+  color: #6b357a;
+}
+.hid-rule::before,
+.hid-rule::after {
+  content: "";
+  flex: 1;
+  border-top: 1.5px dashed #b49ac0;
+}
+.fishb.hid b {
+  color: #5b2a6a;
+}
+.hid-mystery {
+  text-align: center;
+}
+.hid-mystery > canvas {
+  width: 70%;
+  height: 84px;
+  display: block;
+  margin: 0 auto;
+}
+.hid-mystery .letter {
+  font-size: 16px;
+  text-align: left;
+}
+.hid-mystery > .letter:first-of-type {
+  text-align: center;
+  font-style: italic;
+}
+.hid-mystery dl {
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  margin: 8px 0;
+}
+.hid-mystery dt {
+  font-size: 13px;
+  color: var(--soft);
+}
+.hid-mystery dd {
+  margin: 0;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.hid-mystery dd canvas {
+  width: 20px;
+  height: 26px;
 }
 .row {
   display: grid;
@@ -853,6 +961,149 @@ button:focus-visible {
 .boat-option small {
   display: inline-block;
   color: #80522d;
+}
+/* Tackle: the lure being looked at stays in view above the box of them */
+.gear-tabs .dot {
+  position: relative;
+}
+.gear-tabs .dot::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c8792f;
+}
+.lure-show {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 4px 12px;
+  align-items: center;
+  margin: 0 -20px;
+  padding: 10px 20px 12px;
+  background: var(--paper);
+  border-bottom: 1.5px dashed #9fb1c4;
+}
+.lure-show canvas {
+  width: 64px;
+  height: 86px;
+  border-radius: 14px 11px 15px 10px;
+  background: radial-gradient(circle at 50% 55%, #2f4f80, #162b54 70%);
+}
+.lure-show h3 {
+  font-size: 19px;
+}
+.lure-show p {
+  font-size: 14.5px;
+  color: var(--soft);
+  margin: 2px 0 0;
+}
+.lure-show .lure-note {
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--ink);
+}
+.lure-show .lure-secret {
+  color: #6b357a;
+}
+.lure-show .buy {
+  min-width: 84px;
+}
+.lure-show .lock {
+  max-width: 96px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--soft);
+}
+.gear-list > h3 small {
+  font: 400 15px var(--sans);
+  color: var(--soft);
+  margin-left: 6px;
+}
+.lure-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 10px 0 6px;
+}
+.lure {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px 9px;
+  border-radius: 14px 11px 15px 12px;
+  background: var(--paper2);
+  min-width: 0;
+}
+.lure[aria-pressed=true] {
+  box-shadow: inset 0 0 0 2.5px var(--ink);
+}
+.lure canvas {
+  width: 44px;
+  height: 52px;
+}
+.lure b {
+  font: 700 14px/1.2 var(--sans);
+  text-align: center;
+}
+.lure span {
+  font-size: 13.5px;
+  color: var(--soft);
+}
+.lure em {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  font: 700 11px var(--sans);
+  font-style: normal;
+  color: #fff;
+  background: #c8792f;
+  padding: 1px 5px;
+  border-radius: 7px;
+}
+.tackle > .row:last-child {
+  border: none;
+}
+@media (max-width: 369px) {
+  .lure-show {
+    grid-template-columns: 48px 1fr auto;
+  }
+  .lure-show canvas {
+    width: 48px;
+    height: 70px;
+  }
+  .lure b {
+    font-size: 13px;
+  }
+}
+@media (max-height: 640px) {
+  .lure-show {
+    padding: 6px 20px 8px;
+  }
+  .lure-show canvas {
+    height: 64px;
+  }
+  .lure-show h3 {
+    font-size: 17px;
+  }
+  .lure-show p {
+    font-size: 13.5px;
+  }
+  .lure-show .lure-secret {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  .lure-show p:not(.lure-note) {
+    display: none;
+  }
 }
 @media (max-width: 369px) {
   .gear .upgrade {
@@ -1146,6 +1397,9 @@ div.lrow {
 }
 #card .kind3 {
   color: #8f4a00;
+}
+#card .kindh {
+  color: #8a3f8f;
 }
 .wide {
   width: 100%;

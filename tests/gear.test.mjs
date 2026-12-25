@@ -9,7 +9,7 @@ function element(id) {
   if (!elements.has(id)) elements.set(id, {
     innerHTML: "", style: {}, classList: { add: noop, toggle: noop },
     getContext: () => context, getBoundingClientRect: () => ({ width: 390, height: 800 }),
-    querySelector: element, contains: () => false,
+    querySelector: element, querySelectorAll: () => [], contains: () => false,
   });
   return elements.get(id);
 }
@@ -27,7 +27,7 @@ const { UI } = await import("../js/ui.js");
 const { canUpgrade } = await import("../js/gear.js");
 const scene = await import("../js/scene.js");
 const menu = element("gear");
-menu.querySelector = (q) => q === "canvas" && !menu.innerHTML.includes("<canvas") ? null : element(q);
+menu.querySelector = (q) => q === ".boat-preview canvas" && !menu.innerHTML.includes("boat-preview") ? null : element(q);
 function open() {
   UI.shop({ firstElementChild: menu });
   return menu.innerHTML;
@@ -103,13 +103,51 @@ test("previewing is free, earned items stay gated and each boat slot has a free 
   assert.equal(saved.wear.paint, "red");
 });
 
-test("tackle unlocks with the bay and swapping lures leaves both tools equipped", () => {
+test("lures come with the first bottle and the waters, and each lure is looked at before it stops being new", () => {
+  start({ coins: 0 });
+  assert.doesNotMatch(menu.innerHTML, /data-tab="Tackle"/);
+  const s = start({ open: 2, coins: 500, own: ["feather"] });
+  assert.match(menu.innerHTML, /data-tab="Tackle" aria-pressed="false" class=" dot"/);
+  press({ tab: "Tackle" });
+  // the bare hook is first, and is what is on the line
+  assert.match(menu.innerHTML, /Bare hook/);
+  assert.match(menu.innerHTML, /Lures <small>1 of 8/);
+  assert.doesNotMatch(menu.innerHTML, /Brass sounder/);
+  // the glass beetle is not sold yet, and says where it will be
+  press({ lure: "beetle" });
+  assert.match(menu.innerHTML, /Sold once you can reach Glass Lake/);
+  assert.doesNotMatch(menu.innerHTML, /data-lureuse/);
+  menu.onclick({ target: { closest: () => ({ dataset: { lureuse: "" } }) } });
+  assert.equal(s.own.includes("beetle"), false);
+  press({ lure: "silver" });
+  assert.match(menu.innerHTML, /Something in Reed Marsh will only come to this/);
+  press({ lureuse: "" });
+  assert.equal(saved.coins, 320);
+  assert.equal(saved.wear.bait, "silver");
+  assert.deepEqual(saved.lseen, ["silver"]);
+  press({ lure: "feather" });
+  press({ lureuse: "" });
+  assert.equal(saved.wear.bait, "feather");
+  assert.equal(saved.peek, 1);
+  assert.equal(saved.coins, 320);
+  press({ lure: "" });
+  press({ lureuse: "" });
+  assert.equal(saved.wear.bait, null);
+  assert.doesNotMatch(menu.innerHTML, /class=" dot"/);
+});
+
+test("route tackle: swapping lures leaves both tools equipped", () => {
   start({ open: 6, coins: 15000 });
   press({ tab: "Tackle" });
-  for (const tool of ["spoon", "sounder", "sinker", "rag", "spoon"]) press({ tool });
+  const lure = (id) => (press({ lure: id }), press({ lureuse: "" }));
+  lure("spoon");
+  press({ tool: "sounder" });
+  press({ tool: "sinker" });
+  lure("rag");
+  lure("spoon");
   assert.equal(saved.coins, 0);
   assert.deepEqual(saved.wear, { bait: "spoon", sonar: "sounder", hang: "sinker" });
-  press({ tool: "spoon" });
+  press({ lureuse: "" });
   assert.equal(saved.wear.bait, null);
   assert.equal(saved.own.length, 4);
 });

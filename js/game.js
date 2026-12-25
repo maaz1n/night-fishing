@@ -28,6 +28,7 @@ import {
 } from "./scene.js";
 import { toast, UI } from "./ui.js";
 import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep, giveTicket } from "./voyage.js";
+import { encounter, lureReach, peek } from "./lures.js";
 
 /* ---------- Rules ---------- */
 const level = () => LEVELS[S.level];
@@ -235,6 +236,7 @@ function lifted() {
     const f = better(d, 2),
       o = f && addFish(false, d, f);
     if (o) {
+      G.techAt = G.t;
       o.x = at;
       o.a = 0.6;
       o.q = Math.max(o.q, Math.random());
@@ -290,6 +292,7 @@ function lifted() {
           (z) => (z.lit || z.legend) && Math.hypot(z.x - G.hk, (z.d - G.hook) * PPM) < lampR(),
         )
       ) {
+        G.techAt = G.t;
         lureIn(o);
         G.wait = 0;
       }
@@ -410,6 +413,7 @@ function step(dt) {
     !G.fish.some((o) => o.lit || o.legend)
   )
     comeMoonlit();
+  if (S.peek === 1 && !UI.open && !G.fading) peek();
   // bottle
   if (G.mode !== "title" && G.mode !== "cross") {
     if (!G.bottle) {
@@ -504,7 +508,7 @@ function step(dt) {
     if (o.lit && o.st === "swim" && (o.life -= dt) <= 0) o.leave = true;
     if (o.st === "swim") {
       // a fish that has strayed turns round, and swims on for a bit before the current has it again
-      const turn = stray(o.f, o.d, o.x);
+      const turn = o.peek ? 0 : stray(o.f, o.d, o.x);
       if (turn) {
         o.dir = turn;
         o.back = 2.5;
@@ -664,7 +668,7 @@ function hookLogic(dt) {
     for (const o of G.fish) {
       if (o.st !== "swim" || o.shy > 0 || o.leave || o.x < -10 || o.x > W + 10) continue;
       const D = Math.hypot(o.x - G.hk, (o.d - G.hook) * PPM);
-      if (D > sense(S.up.lure) * 2.6) continue;
+      if (D > sense(S.up.lure) * 2.6 * lureReach()) continue;
       const q =
         (o.legend ? 20 : 0) +
         (o.lit ? 12 : 0) +
@@ -683,6 +687,7 @@ function hookLogic(dt) {
       b = addFish(false, d, choose(d, true));
     }
     if (b) {
+      G.techAt = G.t;
       lureIn(b);
       G.wait = 0;
       G.still = 0;
@@ -694,7 +699,7 @@ function hookLogic(dt) {
     if (G.up) return;
     const cu = Math.abs(current(G.hook)),
       jig = G.jig > 0,
-      s = sense(S.up.lure) * (G.wx === "rain" ? 1.25 : 1) * (jig ? 1.3 : 1);
+      s = sense(S.up.lure) * (G.wx === "rain" ? 1.25 : 1) * (jig ? 1.3 : 1) * lureReach();
     let best = null,
       bd = 1e9;
     for (const o of G.fish) {
@@ -784,7 +789,14 @@ function hookLogic(dt) {
     }
   }
 }
+// This water's own way of fishing has just been used, which helps with its hidden kind
+const technique = () =>
+  G.t - (G.techAt ?? -9) < 0.6 ||
+  (S.loc === 0 && shallow(G.hk) > 0.3) ||
+  (S.loc === 3 && Math.abs(current(G.hook)) > 0.35);
 function lureIn(o) {
+  // the hidden kind may come instead, and the other swims on
+  o = encounter(o, technique()) || o;
   if (Math.abs(current(G.hook)) > 0.35) {
     o.q = Math.max(o.q, Math.random());
     learnt();
@@ -1122,8 +1134,8 @@ function land() {
   const cm = Math.round(lerp(f.c0, f.c1, o.q)),
     steady = G.zoneT > 0 ? G.zone / G.zoneT : 0,
     good = steady >= 0.55;
-  let pay =
-    1.12 * RV[f.r] * WATERS[f.w].mult * (0.85 + o.q * 0.6) * (1 + (good ? 0.3 : steady * 0.3));
+  const worth = RV[f.r] * WATERS[f.w].mult * (f.hid ? 1.5 : 1);
+  let pay = 1.12 * worth * (0.85 + o.q * 0.6) * (1 + (good ? 0.3 : steady * 0.3));
   const wise = G.rdT > 0.8 && G.rd / G.rdT >= 0.8;
   if (wise) pay *= 1.2;
   if (G.wx === "mist") pay *= 1.2;
@@ -1148,7 +1160,7 @@ function land() {
     trophy = !big && has(f, "trophy");
   let bonus = 0,
     bt = "";
-  const base = RV[f.r] * WATERS[f.w].mult;
+  const base = worth;
   if (isNew) {
     bonus = Math.round(base * 1.5);
     bt = "First sketch";
