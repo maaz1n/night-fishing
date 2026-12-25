@@ -2,6 +2,7 @@ import { KEY, S, adopt, G } from "./state.js";
 import { enterWater } from "./scene.js";
 import { awayPay } from "./game.js";
 import { UI } from "./ui.js";
+import { A } from "./audio.js";
 
 /* ---------- Save ---------- */
 let cloud = null,
@@ -9,15 +10,29 @@ let cloud = null,
   cloudBusy = false,
   cloudDirty = false,
   cloudLast = 0,
-  lastAway = 0;
+  lastAway = 0,
+  saveFailed = false; // the browser would not store the last save
 
 function save() {
   S.rev++;
   S.last = Date.now();
+  store();
+  cloudDirty = true;
+}
+// Writes the save to this browser
+function store() {
   try {
     localStorage.setItem(KEY, JSON.stringify(S));
+    saveFailed = false;
+  } catch (e) {
+    saveFailed = true;
+  }
+}
+// Ask the browser not to clear the save when it runs short of space. Most decide without asking.
+async function protect() {
+  try {
+    if (!(await navigator.storage.persisted())) await navigator.storage.persist();
   } catch (e) {}
-  cloudDirty = true;
 }
 async function pushCloud(force) {
   if (
@@ -62,15 +77,26 @@ function applyPending() {
   if (!pendingSave || !(G.mode === "title" || G.mode === "idle") || UI.open) return;
   if (ahead(pendingSave, S)) {
     adopt(pendingSave);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(S));
-    } catch (e) {}
+    store();
     pendingSave = null;
     enterWater(S.loc, true);
     UI.refresh();
     if (G.mode === "idle") awayPay();
   }
   pendingSave = null;
+}
+// Puts back a copy the player saved. It counts as newer than anything stored elsewhere.
+function restore(copy) {
+  const epoch = Math.max(S.epoch, copy.epoch || 0) + 1;
+  adopt(copy);
+  S.epoch = epoch;
+  store();
+  cloudDirty = true;
+  G.note = null;
+  enterWater(S.loc, true);
+  A.apply();
+  UI.refresh();
+  awayPay();
 }
 async function bootCloud() {
   try {
@@ -85,4 +111,17 @@ async function bootCloud() {
   } catch (e) {}
 }
 
-export { cloud, cloudReady, save, pushCloud, ahead, pullCloud, applyPending, bootCloud };
+export {
+  cloud,
+  cloudReady,
+  saveFailed,
+  save,
+  store,
+  protect,
+  restore,
+  pushCloud,
+  ahead,
+  pullCloud,
+  applyPending,
+  bootCloud,
+};

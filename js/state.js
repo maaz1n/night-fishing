@@ -43,6 +43,7 @@ const fresh = () => ({
   mus: 0,
   sent: 0,
   sound: true,
+  vibrate: true,
   music: true,
   vol: 0.7,
   level: "normal",
@@ -137,4 +138,4 @@ const G = {
   dim: 0,
 };
 
-export { KEY, S, adopt, G, resetSave };
+export { KEY, S, fresh, adopt, G, resetSave };

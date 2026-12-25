@@ -803,6 +803,19 @@ div.lrow {
   background: var(--paper2);
   color: var(--ink);
 }
+.backup {
+  padding: 14px 0 16px;
+}
+.backup h3 {
+  font-size: 19px;
+}
+#bk {
+  display: grid;
+  gap: 10px;
+}
+#bkT:not(:empty) {
+  margin-top: 10px;
+}
 #vol {
   width: 150px;
   height: 44px;

@@ -4,6 +4,8 @@ A calm one-thumb fishing game for the browser, made for phones. Lower a line fro
 
 **[Play it here](https://maaz1n.github.io/night-fishing/)**. It can be installed to your home screen and works offline.
 
+Progress is saved in the browser. Settings can save a copy to a file and restore it, on the same device or another.
+
 ## Controls
 
 Hold to lower the line and let go to stop. Tap when a fish bites, then hold to reel while it rests and let go when it runs.

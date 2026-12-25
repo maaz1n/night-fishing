@@ -753,7 +753,7 @@ const A = {
 };
 const buzz = (p) => {
   try {
-    S.sound && navigator.vibrate && navigator.vibrate(p);
+    S.vibrate && navigator.vibrate && navigator.vibrate(p);
   } catch (e) {}
 };
 

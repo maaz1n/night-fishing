@@ -17,7 +17,8 @@ import {
 } from "./data.js";
 import { RELICS } from "./relics.js";
 import { S, G, resetSave } from "./state.js";
-import { cloudReady, save, pushCloud, applyPending } from "./save.js";
+import { cloudReady, saveFailed, save, restore, pushCloud, applyPending } from "./save.js";
+import { saveCopy, unpack } from "./backup.js";
 import { $, fmt, seen, seenIn, complete, reunited, onRoute, tapGuard } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { paintInto, swimInto } from "./fish.js";
@@ -114,7 +115,10 @@ const UI = {
       this.show("letter", { id, fresh: true });
     }
     if (G.mode === "idle" && !this.open && !G.fading) {
-      if (!S.offered && canSend()) {
+      if (saveFailed && !cloudReady && !this.warned) {
+        this.warned = true;
+        toast("This browser is not saving your progress. <b>Save a copy</b> in Settings.", 8000);
+      } else if (!S.offered && canSend()) {
         S.offered = true;
         save();
         this.show("send");
@@ -790,6 +794,7 @@ const UI = {
       row("sound", "Sound", "Water, fish and music") +
       row("music", "Music", "A slow tune for each water") +
       `<div class="row"><h3 id="l-vol">Music volume</h3><input type="range" id="vol" min="5" max="100" value="${Math.round(S.vol * 100)}" aria-labelledby="l-vol"></div>` +
+      (navigator.vibrate ? row("vibrate", "Vibration", "Bites and pulls, even with sound off") : "") +
       `<div class="row pick"><div><h3 id="l-level">Difficulty</h3><p id="lvT" aria-live="polite">${LEVELS[S.level].text}</p></div><div class="tabs" role="group" aria-labelledby="l-level">${Object.entries(
         LEVELS,
       )
@@ -797,7 +802,10 @@ const UI = {
           ([k, l]) => `<button data-level="${k}" aria-pressed="${k === S.level}">${l.name}</button>`,
         )
         .join("")}</div></div>` +
-      `<p class="lead" style="margin:16px 0">${cloudReady ? "Your progress is saved to your account." : "Your progress is saved on this device."}</p><p style="margin-bottom:16px"><claude-share></claude-share></p><div id="rs"><button class="wide alt">Start over</button></div>`;
+      (cloudReady
+        ? `<p class="lead" style="margin:16px 0">Your progress is saved to your account.</p>`
+        : `<div class="backup"><h3>Backup</h3><p class="lead">${saveFailed ? "This browser is not saving your progress. Save a copy before you leave." : "Your progress is saved in this browser only. Save a copy to keep it safe or move it to another device."}</p><div id="bk"><button class="wide alt" id="bkS">Save a copy</button><button class="wide alt" id="bkR">Restore a copy</button><input type="file" id="bkF" accept=".json,application/json" hidden></div><p id="bkT" role="status"></p></div>`) +
+      `<p style="margin-bottom:16px"><claude-share></claude-share></p><div id="rs"><button class="wide alt">Start over</button></div>`;
     B.querySelectorAll("[data-s]").forEach(
       (b) =>
         (b.onclick = () => {
@@ -807,6 +815,7 @@ const UI = {
           A.apply();
           save();
           A.tap();
+          if (k === "vibrate") buzz(25);
         }),
     );
     const levels = B.querySelectorAll("[data-level]");
@@ -825,6 +834,7 @@ const UI = {
       A.apply();
     };
     $("vol").onchange = () => save();
+    if (!cloudReady) this.backup();
     $("rs").firstChild.onclick = () => {
       $("rs").innerHTML =
         `<p style="margin-bottom:10px;font-weight:700">This clears your sketchbook, aquarium, coins and gear. It cannot be undone.</p><button class="wide" id="rY" style="background:#a33d3a">Clear everything</button><button class="wide alt" id="rN" style="margin-top:10px">Keep my progress</button>`;
@@ -835,6 +845,7 @@ const UI = {
         S.epoch = o.epoch + 1;
         S.rev = 1;
         S.sound = o.sound;
+        S.vibrate = o.vibrate;
         S.music = o.music;
         S.vol = o.vol;
         S.level = o.level;
@@ -844,6 +855,40 @@ const UI = {
         enterWater(0);
         this.shown = -1;
         this.tab = 0;
+      };
+    };
+  },
+  backup() {
+    const say = (t) => ($("bkT").textContent = t);
+    $("bkS").onclick = async () => {
+      A.tap();
+      const name = await saveCopy();
+      if (name && $("bkT")) say(`Look for ${name} in your downloads.`);
+    };
+    $("bkR").onclick = () => {
+      A.tap();
+      $("bkF").click();
+    };
+    $("bkF").onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      e.target.value = ""; // so the same file can be picked again
+      const copy = unpack(await file.text().catch(() => ""));
+      if (this.open !== "set" || !$("bkF")) return;
+      if (!copy) return say("That file is not a copy of Night Fishing, or it is damaged.");
+      const about = (o) =>
+        `${Object.keys(o.sp || {}).length} of ${FISH.length} fish and ${fmt(o.coins || 0)} coins`;
+      say("");
+      $("bk").innerHTML =
+        `<p><b>Copy from ${new Date(copy.saved).toLocaleDateString()}:</b> ${about(copy.save)}.</p><p><b>Now:</b> ${about(S)}.</p><p>Restoring replaces everything in this game. It cannot be undone.</p><button class="wide" id="bkY">Restore this copy</button><button class="wide alt" id="bkN">Keep my progress</button>`;
+      $("bkN").focus();
+      $("bkN").onclick = () => this.re();
+      $("bkY").onclick = () => {
+        restore(copy.save);
+        this.close();
+        this.shown = -1;
+        this.tab = S.loc;
+        toast("Your copy is restored.");
       };
     };
   },

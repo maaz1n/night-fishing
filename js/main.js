@@ -1,9 +1,11 @@
 import { settle } from "./aquarium.js";
-import { KEY, S, adopt, G } from "./state.js";
+import { S, adopt, G } from "./state.js";
 import {
   cloud,
   cloudReady,
   save,
+  store,
+  protect,
   pushCloud,
   ahead,
   pullCloud,
@@ -160,6 +162,7 @@ $("bGo").onclick = () => {
   awayPay();
   UI.refresh();
   applyPending();
+  if (S.caught) protect();
   // Bea's ferry letter, for anyone whose first story is already finished
   setTimeout(() => {
     if (!UI.open) UI.invite();
@@ -173,9 +176,7 @@ document.addEventListener("visibilitychange", () => {
     if (G.mode !== "title") {
       settle();
       S.last = Date.now();
-      try {
-        localStorage.setItem(KEY, JSON.stringify(S));
-      } catch (e) {}
+      store();
     }
     pushCloud(true);
     A.ctx && A.ctx.suspend && A.ctx.suspend().catch(() => {});
