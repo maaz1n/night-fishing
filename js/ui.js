@@ -9,6 +9,7 @@ import {
   litOf,
   styleOf,
   GEAR,
+  LEVELS,
   LINE,
   DECOR,
   TOOLS,
@@ -807,6 +808,13 @@ const UI = {
       row("sound", "Sound", "Water, fish and music") +
       row("music", "Music", "A slow tune for each water") +
       `<div class="row"><h3 id="l-vol">Music volume</h3><input type="range" id="vol" min="5" max="100" value="${Math.round(S.vol * 100)}" aria-labelledby="l-vol"></div>` +
+      `<div class="row pick"><div><h3 id="l-level">Difficulty</h3><p id="lvT" aria-live="polite">${LEVELS[S.level].text}</p></div><div class="tabs" role="group" aria-labelledby="l-level">${Object.entries(
+        LEVELS,
+      )
+        .map(
+          ([k, l]) => `<button data-level="${k}" aria-pressed="${k === S.level}">${l.name}</button>`,
+        )
+        .join("")}</div></div>` +
       row("gentle", "Easy hook", "Fish hook themselves, so there is nothing to time") +
       row("calm", "Calm line", "The line never snaps and fish never get away") +
       `<p class="lead" style="margin:16px 0">${cloudReady ? "Your progress is saved to your account." : "Your progress is saved on this device."}</p><p style="margin-bottom:16px"><claude-share></claude-share></p><div id="rs"><button class="wide alt">Start over</button></div>`;
@@ -817,6 +825,17 @@ const UI = {
           S[k] = !S[k];
           b.setAttribute("aria-checked", S[k]);
           A.apply();
+          save();
+          A.tap();
+        }),
+    );
+    const levels = B.querySelectorAll("[data-level]");
+    levels.forEach(
+      (b) =>
+        (b.onclick = () => {
+          S.level = b.dataset.level;
+          levels.forEach((o) => o.setAttribute("aria-pressed", o === b));
+          $("lvT").textContent = LEVELS[S.level].text;
           save();
           A.tap();
         }),
@@ -838,6 +857,7 @@ const UI = {
         S.sound = o.sound;
         S.music = o.music;
         S.vol = o.vol;
+        S.level = o.level;
         S.gentle = o.gentle;
         S.calm = o.calm;
         save();

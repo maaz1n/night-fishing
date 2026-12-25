@@ -1,4 +1,4 @@
-import { CH2, FISH, WATERS } from "./data.js";
+import { CH2, FISH, LEVELS, WATERS } from "./data.js";
 
 /* ---------- State ---------- */
 // S: the saved game. G: everything about the current moment on the water.
@@ -45,6 +45,7 @@ const fresh = () => ({
   sound: true,
   music: true,
   vol: 0.7,
+  level: "normal",
   gentle: false,
   calm: false,
   last: Date.now(),
@@ -67,6 +68,7 @@ function adopt(o) {
   S = Object.assign(f, JSON.parse(JSON.stringify(o)));
   S.up = Object.assign(fresh().up, S.up);
   S.aquarium = Object.assign(fresh().aquarium, S.aquarium);
+  if (!Object.hasOwn(LEVELS, S.level)) S.level = "normal";
   // Exhibits used to hold a single ornament.
   for (const t of Object.values(S.aquarium.tanks))
     if (!Array.isArray(t.decor)) t.decor = t.decor ? [t.decor] : [];

@@ -515,6 +515,17 @@ button:focus-visible {
   font-size: 15px;
   color: var(--soft);
 }
+.pick {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.pick .tabs {
+  margin: 0;
+  padding: 0;
+}
+.pick .tabs button {
+  flex: 1;
+}
 .buy {
   background: var(--ink);
   color: #fff;

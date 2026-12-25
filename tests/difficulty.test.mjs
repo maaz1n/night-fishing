@@ -1,0 +1,167 @@
+// Run with node --test tests/difficulty.test.mjs. No server, audio or player storage.
+import assert from "node:assert/strict";
+import test from "node:test";
+
+let now = 0, stored = null;
+const noop = () => {};
+const canvas = new Proxy({}, { get: (o, k) => o[k] ?? (() => canvas) });
+const elements = new Map();
+function element(id) {
+  if (!elements.has(id)) {
+    const attrs = {};
+    elements.set(id, {
+      style: {}, dataset: {}, children: [], attrs, classList: { toggle: noop, add: noop, remove: noop },
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      append: noop, replaceChildren: noop, focus: noop, getContext: () => canvas,
+      getBoundingClientRect: () => ({ width: 390, height: 800 }),
+      querySelector: element,
+      // the difficulty buttons, read back from the markup
+      querySelectorAll(q) {
+        if (q !== "[data-level]") return [];
+        return [...this.innerHTML.matchAll(/data-level="(\w+)" aria-pressed="(\w+)"/g)].map((m) => {
+          const b = element("level-" + m[1]);
+          b.dataset.level = m[1];
+          b.attrs["aria-pressed"] = m[2];
+          return b;
+        });
+      },
+      get firstChild() { return element(id + ">first"); },
+    });
+  }
+  return elements.get(id);
+}
+Object.assign(globalThis, {
+  document: { getElementById: element, createElement: element, querySelector: element },
+  matchMedia: () => ({ matches: false }),
+  devicePixelRatio: 1, setTimeout: noop, requestAnimationFrame: noop,
+});
+performance.now = () => now;
+Object.defineProperty(globalThis, "localStorage", {
+  value: { getItem: () => null, setItem: (_, value) => { stored = JSON.parse(value); } },
+});
+
+const state = await import("../js/state.js");
+const { G } = state;
+const { UI } = await import("../js/ui.js");
+const game = await import("../js/game.js");
+const scene = await import("../js/scene.js");
+const { BY, LEVELS } = await import("../js/data.js");
+const { rng } = await import("../js/util.js");
+const initial = structuredClone(G);
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+
+// A fish at the hook, about to bite.
+function start(level) {
+  Math.random = rng(1);
+  state.resetSave();
+  Object.assign(state.S, { caught: 45, sound: false, music: false });
+  if (level) state.S.level = level;
+  Object.assign(G, structuredClone(initial));
+  UI.open = null;
+  scene.resize();
+  scene.enterWater(0, true);
+  const fish = scene.addFish(false, 8, BY.sprat);
+  Object.assign(fish, { st: "come", at: true, q: 0.5 });
+  Object.assign(G, { mode: "wait", hook: 8, fish: [fish], cur: fish, nibLeft: 0, nibT: 0 });
+}
+function tick() {
+  now += 1000 / 60;
+  game.step(1 / 60);
+}
+// Seconds until the bite is over, one way or the other.
+function biteTime() {
+  tick();
+  assert.equal(G.mode, "bite");
+  let t = 0;
+  while (G.mode === "bite") {
+    tick();
+    t += 1 / 60;
+  }
+  return t;
+}
+
+test("new, old and damaged saves play at Normal, and a chosen level is kept", () => {
+  start();
+  assert.equal(state.S.level, "normal");
+  const old = structuredClone(state.S);
+  delete old.level;
+  for (const save of [old, ...["impossible", "toString", null, 3].map((level) => ({ ...old, level }))]) {
+    state.S.level = "hard";
+    state.adopt(save);
+    assert.equal(state.S.level, "normal");
+  }
+  state.adopt({ ...old, level: "hard" });
+  assert.equal(state.S.level, "hard");
+});
+
+test("Normal keeps the original numbers", () => {
+  const { bite, pull, give, stamina } = LEVELS.normal;
+  assert.deepEqual([bite, pull, give, stamina], [2.3, 1, 1, 1]);
+  start();
+  near(game.snapAt(), 0.8);
+  near(game.slackAt(), 2);
+  state.S.caught = 0;
+  near(game.snapAt(), 0.8 * 1.8);
+  near(game.slackAt(), 3.2);
+});
+
+test("each level changes the bite, the pull, the line and the fish's stamina", () => {
+  const got = {};
+  for (const level of Object.keys(LEVELS)) {
+    start(level);
+    const t = biteTime();
+    assert.equal(G.mode, "wait");
+    assert.ok(Math.abs(t - LEVELS[level].bite) < 0.05, `${level} ${t}`);
+
+    start(level);
+    game.setHook();
+    G.hold = true;
+    const ten = G.ten;
+    tick();
+    got[level] = { pull: G.ten - ten, tired: 1 - G.sta, snap: game.snapAt(), slack: game.slackAt() };
+  }
+  const { easy, normal, hard } = got;
+  assert.ok(easy.pull < normal.pull && normal.pull < hard.pull);
+  for (const k of ["tired", "snap", "slack"])
+    assert.ok(easy[k] > normal[k] && normal[k] > hard[k], k);
+});
+
+test("Easy hook waits the same moment at every level", () => {
+  for (const level of Object.keys(LEVELS)) {
+    start(level);
+    state.S.gentle = true;
+    const t = biteTime();
+    assert.equal(G.mode, "reel");
+    assert.ok(Math.abs(t - 0.6) < 0.05, `${level} ${t}`);
+  }
+});
+
+test("Calm line never loses a fish on Hard", () => {
+  for (const hold of [true, false]) {
+    start("hard");
+    state.S.calm = true;
+    game.setHook();
+    for (let i = 0; i < 60 * 20 && G.mode === "reel"; i++) {
+      G.hold = hold;
+      tick();
+    }
+    assert.ok(["reel", "card"].includes(G.mode), G.mode);
+  }
+});
+
+test("a level picked in Settings is saved and survives starting over", () => {
+  start();
+  G.mode = "idle";
+  UI.show("set");
+  assert.equal(element("level-normal").attrs["aria-pressed"], "true");
+  element("level-hard").onclick();
+  assert.equal(stored.level, "hard");
+  assert.equal(element("level-hard").attrs["aria-pressed"], "true");
+  assert.equal(element("level-normal").attrs["aria-pressed"], "false");
+  assert.equal(element("lvT").textContent, LEVELS.hard.text);
+  state.S.coins = 500;
+  element("rs").firstChild.onclick();
+  element("rY").onclick();
+  assert.equal(state.S.coins, 0);
+  assert.equal(stored.level, "hard");
+});
