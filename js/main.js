@@ -57,7 +57,7 @@ for (const id in ROWS)
 addEventListener("contextmenu", (e) => e.preventDefault());
 addEventListener("keydown", (e) => {
   if (e.target.matches?.("input, select") && !["Escape", "Tab"].includes(e.key)) return;
-  if (e.key === "Escape" && !$("lurePick").hidden) {
+  if (e.key === "Escape" && !UI.open && !$("lurePick").hidden) {
     UI.pickLure(false);
     $("lureBtn").focus({ preventScroll: true });
     return;
@@ -136,11 +136,16 @@ $("lureBtn").onclick = () => {
   A.tap();
   UI.pickLure();
 };
-// the lure list closes at a tap anywhere else
+// the lure list closes at a tap anywhere else, and one on the water does only that
 addEventListener(
   "pointerdown",
   (e) => {
-    if (!$("lurePick").hidden && !e.target.closest?.("#lurePick, #lureBtn")) UI.pickLure(false);
+    if ($("lurePick").hidden || e.target.closest?.("#lurePick, #lureBtn")) return;
+    UI.pickLure(false);
+    if (e.target === cv) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
   },
   true,
 );

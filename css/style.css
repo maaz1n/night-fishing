@@ -433,6 +433,8 @@ button:focus-visible {
   translate: -50% 0;
   width: max-content;
   max-width: min(calc(100vw - 32px), 404px);
+  max-height: calc(100dvh - 258px);
+  overflow-y: auto;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -465,6 +467,34 @@ button:focus-visible {
 #row #lurePick button[aria-pressed=true] {
   background: var(--paper2);
   box-shadow: inset 0 0 0 2px var(--ink);
+}
+@media (max-height: 500px) {
+  #lurePick {
+    bottom: 58px;
+    max-height: calc(100dvh - 246px);
+    gap: 2px;
+    padding: 4px;
+  }
+  #lurePick canvas {
+    width: 26px;
+    height: 28px;
+  }
+  #row #lurePick button {
+    min-height: 58px;
+    padding: 3px 1px;
+    font-size: 12px;
+  }
+}
+/* A phone on its side has room for one row and no more */
+@media (max-height: 500px) and (min-width: 540px) {
+  #lurePick {
+    max-width: 100%;
+    flex-wrap: nowrap;
+  }
+  #row #lurePick button {
+    flex: 0 1 74px;
+    min-width: 0;
+  }
 }
 #dim {
   position: absolute;
@@ -1096,12 +1126,8 @@ button:focus-visible {
   .lure-show p {
     font-size: 13.5px;
   }
-  .lure-show .lure-secret {
-    display: none;
-  }
-}
-@media (max-height: 500px) {
-  .lure-show p:not(.lure-note) {
+  /* what it does matters more than what is said about it */
+  .lure-show .lure-note {
     display: none;
   }
 }

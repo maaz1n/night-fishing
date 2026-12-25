@@ -1,6 +1,6 @@
 import { GEAR, DECOR, TOOLS, LURES, HIDDEN, WATERS, LINE, POT, PPM, grip, sense, lightRadius } from "./data.js";
 import { S, G } from "./state.js";
-import { $, fmt, onRoute, calm } from "./util.js";
+import { $, fmt, onRoute, tapGuard, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { save } from "./save.js";
 import { stock } from "./scene.js";
@@ -196,6 +196,9 @@ function seen(l) {
 // Choices belong to this visit only. Only an explicit purchase or equip action changes the save.
 function shop(B, refresh) {
   let tab = "Upgrades", slot = "paint", choice, items, canvas, balance, wear, sel = lureBy(S.wear.bait || "");
+  // "Put away" takes the place of the button that was just tapped, so the second half of a double tap
+  // is not meant for it
+  let ready = () => true;
   $("sh").innerHTML = 'Gear <span id="gear-balance" aria-live="polite"></span>';
   B.innerHTML = '<div class="gear"></div>';
   const root = B.firstElementChild;
@@ -243,12 +246,15 @@ function shop(B, refresh) {
     if ("lureuse" in d) {
       const cost = sel.id && !S.own.includes(sel.id) ? sel.cost : 0;
       if (sel.id && !known(sel)) return;
+      const off = (S.wear.bait || "") === sel.id;
+      if (off && !ready()) return;
       if (cost) {
         if (S.coins < cost) return;
         S.coins -= cost;
         S.own.push(sel.id);
       }
-      useLure((S.wear.bait || "") === sel.id ? null : sel.id || null);
+      useLure(off ? null : sel.id || null);
+      if (!off) ready = tapGuard();
       save();
       if (cost) {
         A.coin();
@@ -272,13 +278,16 @@ function shop(B, refresh) {
       if (cost == null || S.coins < cost) return;
       S.up[d.up]++;
     } else {
-      const item = d.tool ? TOOLS.find((q) => q.id === d.tool) : choice;
+      const item = d.tool ? TOOLS.find((q) => q.id === d.tool) : choice,
+        off = equipped(item);
+      if (off && !ready()) return;
       if (!owned(item)) {
         cost = item.cost;
         if (cost == null || S.coins < cost) return;
         S.own.push(item.id);
       }
-      S.wear[item.slot] = equipped(item) ? null : item.id;
+      S.wear[item.slot] = off ? null : item.id;
+      if (!off) ready = tapGuard();
     }
     S.coins -= cost;
     save();

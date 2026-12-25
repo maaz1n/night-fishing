@@ -175,11 +175,15 @@ test("with its lure at its depth, the hidden kind comes within twenty tries unti
   }
   game.lureIn(fish());
   assert.equal(G.cur.f, f);
-  assert.equal(s.hunt[f.id], 0);
+  // if it gets away it is still promised
+  game.lureIn(fish());
+  assert.equal(G.cur.f, f);
+  assert.equal(s.hunt[f.id], lures.PITY - 1);
   // out of its depth, nothing counts
   G.hook = f.d1 + 3;
   game.lureIn(fish());
-  assert.equal(s.hunt[f.id], 0);
+  assert.ok(!G.cur.f.hid);
+  assert.equal(s.hunt[f.id], lures.PITY - 1);
   // once sketched there is no promise, only the chance
   G.hook = berth(f);
   s.sp[f.id] = { n: 1, best: f.c0 };
@@ -331,5 +335,13 @@ test("a hidden kind, once sketched, can come moonlit to its own lure", () => {
     if (G.fish.some((o) => o.f.id === f.id && o.lit)) met++;
   }
   assert.ok(met > 5, `${met}`);
+  // with another lure on, or none, it loses interest, and the rest stay
+  while (!G.fish.some((o) => o.f.hid)) scene.comeMoonlit();
+  const other = scene.addFish(false, 5, BY.perch);
+  lures.useLure(f.hid);
+  assert.ok(G.fish.every((o) => !o.leave));
+  lures.useLure(null);
+  assert.ok(G.fish.every((o) => !!o.leave === !!o.f.hid));
+  assert.ok(!other.leave);
   assert.equal(litOf(f).hid, f.hid);
 });

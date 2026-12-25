@@ -305,7 +305,7 @@ const UI = {
     const b = $("lureBtn"),
       any = LURES.some(lureOwned),
       key = `${any} ${S.wear.bait || ""}`;
-    if (m !== "idle" && $("lurePick").hidden === false) this.pickLure(false);
+    if ((m !== "idle" || this.open) && $("lurePick").hidden === false) this.pickLure(false);
     if (key === this.lureKey) return;
     this.lureKey = key;
     b.hidden = !any;

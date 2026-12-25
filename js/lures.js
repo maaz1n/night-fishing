@@ -27,6 +27,8 @@ const owned = (l) => S.own.includes(l.id),
 // Put a lure on the line, or take it off with null. The first feather earns a glimpse of something.
 function useLure(id) {
   S.wear.bait = id;
+  // a hidden kind that came moonlit to another lure loses interest
+  for (const o of G.fish) if (o.f.hid && o.f.hid !== id) o.leave = true;
   if (id === "feather" && !S.peek) S.peek = 1;
 }
 
@@ -78,7 +80,8 @@ function hunting() {
     : null;
 }
 // A fish is coming to the hook. Sometimes the hidden kind comes instead, and until it has been
-// sketched it always comes within twenty tries. Returns the fish to bring in, if it is a new one.
+// sketched it always comes within twenty tries. One that gets away leaves the count as it was, so a
+// promised one is still promised. Returns the fish to bring in, if it is a new one.
 function encounter(o, tech) {
   const f = !o.f.hid && !o.legend && !o.lit && hunting();
   if (!f) return null;
@@ -91,7 +94,6 @@ function encounter(o, tech) {
   const low = Math.max(f.d0, Math.min(f.d1, floorAt(G.hk) - 1)),
     h = addFish(false, clamp(G.hook + R(-0.6, 0.6), f.d0, low), f);
   if (!h) return null;
-  S.hunt[f.id] = 0;
   // one chance: if it gets away it swims off, and does not come back to the hook
   h.leave = true;
   h.a = 0;

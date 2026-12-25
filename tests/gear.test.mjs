@@ -136,7 +136,33 @@ test("lures come with the first bottle and the waters, and each lure is looked a
   assert.doesNotMatch(menu.innerHTML, /class=" dot"/);
 });
 
-test("route tackle: swapping lures leaves both tools equipped", () => {
+test("the second half of a double tap does not put away what the first half put on", (t) => {
+  let now = 1000;
+  t.mock.method(performance, "now", () => now);
+  const s = start({ open: 6, coins: 5000 });
+  press({ tab: "Tackle" });
+  press({ lure: "silver" });
+  press({ lureuse: "" });
+  now += 150;
+  press({ lureuse: "" });
+  assert.equal(s.wear.bait, "silver");
+  assert.equal(s.coins, 4820);
+  now += 500;
+  press({ lureuse: "" });
+  assert.equal(s.wear.bait, null);
+  press({ tool: "sounder" });
+  now += 150;
+  press({ tool: "sounder" });
+  assert.equal(s.wear.sonar, "sounder");
+  now += 500;
+  press({ tool: "sounder" });
+  assert.equal(s.wear.sonar, null);
+  assert.equal(s.coins, 820);
+});
+
+test("route tackle: swapping lures leaves both tools equipped", (t) => {
+  let now = 1000;
+  t.mock.method(performance, "now", () => now);
   start({ open: 6, coins: 15000 });
   press({ tab: "Tackle" });
   const lure = (id) => (press({ lure: id }), press({ lureuse: "" }));
@@ -147,6 +173,7 @@ test("route tackle: swapping lures leaves both tools equipped", () => {
   lure("spoon");
   assert.equal(saved.coins, 0);
   assert.deepEqual(saved.wear, { bait: "spoon", sonar: "sounder", hang: "sinker" });
+  now += 500;
   press({ lureuse: "" });
   assert.equal(saved.wear.bait, null);
   assert.equal(saved.own.length, 4);

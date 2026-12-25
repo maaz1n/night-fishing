@@ -1146,7 +1146,10 @@ function land() {
     mail = ferryN(),
     big = has(f, "trophy"),
     rec = e && cm > e.best;
-  if (isNew) S.sp[f.id] = { n: 1, best: cm, w: 0 };
+  if (isNew) {
+    S.sp[f.id] = { n: 1, best: cm, w: 0 };
+    delete S.hunt[f.id];
+  }
   else {
     e.n++;
     if (rec) e.best = cm;

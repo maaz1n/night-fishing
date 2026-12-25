@@ -16,7 +16,7 @@ Lures are kept for good once bought, work in every water, and only one can be on
 - The effects change which fish come, never what a legend needs, and the Attraction upgrade works the same with any lure.
 - Saves have always had `own` and `wear.bait`, and the three ferry lures keep their ids. Anyone who opened the first bottle before the feather was in it gets one when the save loads.
 - **Tackle** has a tab in Gear from the first lure there is to have. Each lure is marked new until it has been looked at there (`lseen` in the save), and Gear has a dot until then. Tools have their own section once the ferry route is open.
-- With at least one lure, a button between the oars changes lures while the line is up. Buying and reading about them is only in Gear.
+- With at least one lure, a button between the oars changes lures while the line is up. Buying and reading about them is only in Gear. A tap on the water closes the list without lowering the line.
 - The lure on the line is drawn just above the hook, and moves in its own way. With reduced motion it is still.
 
 The rules are in `js/lures.js`, the list is `LURES` in `js/data.js`, and the menu is in `js/gear.js`.
@@ -38,8 +38,8 @@ Each water has one hidden kind that only comes to one lure, at its own depth and
 
 - Whenever a fish starts to come to the hook, with the right lure at the right depth, the hidden kind may come instead: 8% of the time, 12% in its weather, 16% just after the water's own way of fishing, and 25% with both.
 - Until it is sketched it always comes within 20 tries. `hunt` in the save counts them.
-- If it gets away it swims off and does not come back to the hook. It does not count as a try either way.
-- It is never stocked, never forced to bite and never comes moonlit without its lure. Once sketched, it can come moonlit to its lure.
+- If it gets away it swims off and does not come back to the hook. It leaves `hunt` as it was, so if it was the promised one, the next fish to come is too. Landing it clears the count.
+- It is never stocked, never forced to bite and never comes moonlit without its lure. Once sketched, it can come moonlit to its lure, and leaves if the lure is changed.
 - Before it is landed it shows only as a shimmer, a chime the first time each night, and a violet mark on the brass sounder. The card says **Hidden discovery**.
 - The first time the feather goes on, a golden tail heads into the Lantern Cove shallows and takes no bait (`peek` in the save).
 
