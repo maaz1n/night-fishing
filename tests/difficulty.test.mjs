@@ -94,6 +94,21 @@ test("new, old and damaged saves play at Normal, and a chosen level is kept", ()
   assert.equal(state.S.level, "hard");
 });
 
+test("saves with the old Easy hook or Calm line switch on move to Easy", () => {
+  start();
+  const old = structuredClone(state.S);
+  for (const on of [{ gentle: true, calm: false }, { gentle: false, calm: true }]) {
+    state.adopt({ ...old, level: "hard", ...on });
+    assert.equal(state.S.level, "easy");
+    assert.ok(!("gentle" in state.S) && !("calm" in state.S));
+    // a level picked afterwards is kept
+    state.adopt({ ...structuredClone(state.S), level: "hard" });
+    assert.equal(state.S.level, "hard");
+  }
+  state.adopt({ ...old, level: "hard", gentle: false, calm: false });
+  assert.equal(state.S.level, "hard");
+});
+
 test("Normal keeps the original numbers", () => {
   const { bite, pull, give, stamina } = LEVELS.normal;
   assert.deepEqual([bite, pull, give, stamina], [2.3, 1, 1, 1]);
@@ -110,7 +125,7 @@ test("each level changes the bite, the pull, the line and the fish's stamina", (
   for (const level of Object.keys(LEVELS)) {
     start(level);
     const t = biteTime();
-    assert.equal(G.mode, "wait");
+    assert.equal(G.mode, level === "easy" ? "reel" : "wait");
     assert.ok(Math.abs(t - LEVELS[level].bite) < 0.05, `${level} ${t}`);
 
     start(level);
@@ -126,26 +141,18 @@ test("each level changes the bite, the pull, the line and the fish's stamina", (
     assert.ok(easy[k] > normal[k] && normal[k] > hard[k], k);
 });
 
-test("Easy hook waits the same moment at every level", () => {
-  for (const level of Object.keys(LEVELS)) {
-    start(level);
-    state.S.gentle = true;
-    const t = biteTime();
-    assert.equal(G.mode, "reel");
-    assert.ok(Math.abs(t - 0.6) < 0.05, `${level} ${t}`);
-  }
-});
-
-test("Calm line never loses a fish on Hard", () => {
+test("Easy never loses a fish, and the line slips when it is too tight", () => {
   for (const hold of [true, false]) {
-    start("hard");
-    state.S.calm = true;
+    start("easy");
     game.setHook();
+    let slipped = false;
     for (let i = 0; i < 60 * 20 && G.mode === "reel"; i++) {
       G.hold = hold;
       tick();
+      slipped ||= G.slip > 0;
     }
     assert.ok(["reel", "card"].includes(G.mode), G.mode);
+    assert.equal(slipped, hold);
   }
 });
 

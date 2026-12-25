@@ -1752,13 +1752,15 @@ const GEAR = {
 };
 // bite: seconds to tap. pull: how fast the line tightens. give: how long it lasts when too tight
 // or too loose. stamina: how long fish take to tire. Coins are the same at every level.
+// On Easy a fish hooks itself when the bite time is up, and the line slips instead of snapping.
 const LEVELS = {
   easy: {
     name: "Easy",
-    text: "More time to tap, and a more forgiving line",
-    bite: 3,
+    text: "Fish hook themselves and never get away",
+    auto: true,
+    bite: 0.6,
     pull: 0.85,
-    give: 1.4,
+    give: Infinity,
     stamina: 0.85,
   },
   normal: {

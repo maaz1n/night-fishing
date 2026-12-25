@@ -46,8 +46,6 @@ const fresh = () => ({
   music: true,
   vol: 0.7,
   level: "normal",
-  gentle: false,
-  calm: false,
   last: Date.now(),
   full: false,
   told: 0, // the last water the player has been told they can reach
@@ -74,6 +72,10 @@ function adopt(o) {
   S.up = Object.assign(fresh().up, S.up);
   S.aquarium = Object.assign(fresh().aquarium, S.aquarium);
   if (!Object.hasOwn(LEVELS, S.level)) S.level = "normal";
+  // Easy hook and Calm line used to be switches of their own. Easy now does both.
+  if (S.gentle || S.calm) S.level = "easy";
+  delete S.gentle;
+  delete S.calm;
   // Exhibits used to hold a single ornament.
   for (const t of Object.values(S.aquarium.tanks))
     if (!Array.isArray(t.decor)) t.decor = t.decor ? [t.decor] : [];

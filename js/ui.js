@@ -164,7 +164,7 @@ const UI = {
                 ? "End of your line"
                 : "Close to the bottom"
               : "";
-    else if (m === "bite") h = "Tap!";
+    else if (m === "bite") h = LEVELS[S.level].auto ? "A bite!" : "Tap!";
     else if (m === "reel")
       h =
         G.ten > 0.88
@@ -797,8 +797,6 @@ const UI = {
           ([k, l]) => `<button data-level="${k}" aria-pressed="${k === S.level}">${l.name}</button>`,
         )
         .join("")}</div></div>` +
-      row("gentle", "Easy hook", "Fish hook themselves, so there is nothing to time") +
-      row("calm", "Calm line", "The line never snaps and fish never get away") +
       `<p class="lead" style="margin:16px 0">${cloudReady ? "Your progress is saved to your account." : "Your progress is saved on this device."}</p><p style="margin-bottom:16px"><claude-share></claude-share></p><div id="rs"><button class="wide alt">Start over</button></div>`;
     B.querySelectorAll("[data-s]").forEach(
       (b) =>
@@ -840,8 +838,6 @@ const UI = {
         S.music = o.music;
         S.vol = o.vol;
         S.level = o.level;
-        S.gentle = o.gentle;
-        S.calm = o.calm;
         save();
         pushCloud(true);
         this.close();

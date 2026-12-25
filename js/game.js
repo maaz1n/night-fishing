@@ -374,7 +374,7 @@ function step(dt) {
   }
   if (m === "bite") {
     G.biteT -= dt;
-    if (S.gentle && G.biteT < level().bite - 0.6) {
+    if (G.biteT <= 0 && level().auto) {
       setHook();
     } else if (G.biteT <= 0) {
       G.cur.st = "flee";
@@ -881,7 +881,7 @@ function reel(dt) {
     A.note(1250, { to: 900, d: 0.18, g: 0.07, type: "triangle" });
   }
   G.slack = G.ten < 0.1 ? G.slack + dt : Math.max(0, G.slack - dt * 0.7);
-  if (S.calm) {
+  if (level().give === Infinity) {
     G.slack = Math.min(G.slack, 0.9);
     if (G.ten >= 1) {
       G.strain = 0;

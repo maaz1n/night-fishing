@@ -448,9 +448,8 @@ function gauge(c, x, y) {
   c.beginPath();
   c.arc(x, y, r, at(0), at(0.1));
   c.stroke();
-  const wn = S.calm
-    ? 0
-    : G.ten > 0.6 && G.strain > 0
+  const wn =
+    G.ten > 0.6 && G.strain > 0
       ? G.strain / snapAt()
       : G.ten < 0.3 && G.slack > 0.25
         ? G.slack / slackAt()
