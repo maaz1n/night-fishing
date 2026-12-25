@@ -1,0 +1,29 @@
+# Night Fishing
+
+A calm one-thumb fishing game for the browser, made for phones. Lower a line from a lantern-lit boat, sell sketches of your catches to the Night Museum, and release the fish or keep them in your aquarium. There are 64 fish and other sea creatures across eight night waters.
+
+**[Play it here](https://maaz1n.github.io/night-fishing/)**. It can be installed to your home screen and works offline.
+
+## Controls
+
+Hold to lower the line and let go to stop. Tap when a fish bites, then hold to reel while it rests and let go when it runs.
+
+On a keyboard, use Space or Enter to hold and tap, Up to raise the line, and Escape to bring it in.
+
+## Development
+
+Plain HTML, CSS and JavaScript, with no dependencies or build step. Serve the folder with any static server:
+
+```sh
+python3 -m http.server
+```
+
+Run the tests with a recent version of Node:
+
+```sh
+node --test tests/*.mjs
+```
+
+When you add a file the game loads, list it in `sw.js` so it works offline. New scripts also need a `modulepreload` link in `index.html`.
+
+The design notes are in [docs](docs), and they contain spoilers.
