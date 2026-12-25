@@ -167,3 +167,10 @@ export function remark(p, name) {
   if (f.r === 3) options.push(`${the(f.name)}. So it's true.`);
   return pick(options);
 }
+// Where a speech bubble goes over somebody at x: inside the screen, with its tail over their head.
+// When they leave the screen the bubble goes with them.
+export function bubble(x, width, seen, edge = 12, corner = 20) {
+  const inside = Math.max(edge, Math.min(seen - edge - width, x - width / 2)),
+    left = Math.max(x - width + corner, Math.min(x - corner, inside));
+  return { left, tail: x - left };
+}

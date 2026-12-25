@@ -12,6 +12,7 @@ export const newLife = () => ({
   pick: 0,
   hello: null, // the last tap on a fish
   people: 0, // visitors at the glass
+  visitors: [], // where each of them was last drawn
   w: 0,
   h: 0,
   clock: 0,

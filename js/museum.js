@@ -1,10 +1,10 @@
 import { S } from "./state.js";
 import { BY, WATERS, WXN, litOf } from "./data.js";
-import { $, fmt, calm, tapGuard } from "./util.js";
+import { $, fmt, calm, pick, tapGuard } from "./util.js";
 import { paintInto } from "./fish.js";
 import { paintTank, paintOrnament, fishAt } from "./aquarium-art.js";
 import { newLife, dropFood, greet } from "./swim.js";
-import { remark, askTitle, askFrom, askLine, askGoal } from "./visitors.js";
+import { remark, bubble, askTitle, askFrom, askLine, askGoal } from "./visitors.js";
 import { A } from "./audio.js";
 import {
   newStars,
@@ -389,25 +389,50 @@ export function museum(el, saveChanges, openSketch, start) {
     const n = stats(i).visitors;
     return n ? Math.max(1, Math.min(5, Math.round(Math.sqrt(n) / 2.4))) : 0;
   };
-  // Somebody at the glass says something, then it is quiet for a while.
-  function chatter(i) {
-    let slot = -1;
+  // In fullscreen somebody at the glass says something, then it is quiet for a while. The bubble
+  // stays over their head as they sway or the tank is panned.
+  function chatter(i, box) {
+    const life = lifeOf(i);
+    let who = -1,
+      speaking = false,
+      next = 0;
     return (time) => {
-      const now = Math.floor(time / 7);
-      if (now === slot) return;
-      slot = now;
-      const box = el.querySelector(`[data-says="${i}"]`),
-        fish = residents(i);
-      if (!box) return;
-      box.classList.toggle("on", now % 2 === 1 && fish.length > 0);
-      if (now % 2 === 0 || !fish.length) return;
-      const known = fish.filter((p) => p.name || p.fav),
-        from = known.length && Math.random() < 0.6 ? known : fish,
-        p = from[Math.floor(Math.random() * from.length)];
-      box.innerHTML = remark(p, escapeName(p.name));
+      const seen = box.parentElement.clientWidth;
+      next ||= time + 2;
+      if (speaking) {
+        const v = life.visitors[who];
+        if (time >= next || !v || v.stay < 0.5 || v.x < 0 || v.x > seen) {
+          speaking = false;
+          next = time + 7;
+        }
+      } else if (time >= next) {
+        const fish = residents(i),
+          near = life.visitors.flatMap((v, j) =>
+            v.stay === 1 && v.x > 24 && v.x < seen - 24 ? [j] : [],
+          );
+        // With nobody in view, the next one to be seen speaks.
+        if (fish.length && near.length) {
+          const known = fish.filter((p) => p.name || p.fav),
+            p = pick(known.length && Math.random() < 0.6 ? known : fish);
+          who = pick(near);
+          box.innerHTML = remark(p, escapeName(p.name));
+          // Wrapped text would leave the bubble wider than its words.
+          const text = document.createRange();
+          text.selectNodeContents(box);
+          box.style.width = "";
+          box.style.width = Math.ceil(text.getBoundingClientRect().width) + "px";
+          speaking = true;
+          next = time + 7;
+        }
+      }
+      box.classList.toggle("on", speaking);
+      const v = life.visitors[who];
+      if (!v) return;
+      const { left, tail } = bubble(v.x, box.offsetWidth, seen);
+      box.style.setProperty("--tail", tail + "px");
+      box.style.transform = `translate(${left}px, calc(${v.top - 14}px - 100%))`;
     };
   }
-  const says = (i) => `<q class="says" data-says="${i}" aria-hidden="true"></q>`;
 
   /* ---------- The gallery ---------- */
   // Hints live in the save so returning players can go straight to the controls.
@@ -459,7 +484,7 @@ export function museum(el, saveChanges, openSketch, start) {
   // the strip that scrolls a wide tank past the canvas.
   function liveTank(cv, i, wide = 1, pan = null) {
     const life = lifeOf(i),
-      talk = chatter(i),
+      talk = pan && chatter(i, el.querySelector(".says")),
       people = crowd(i);
     let swimmers = [];
     life.pick = 0;
@@ -484,7 +509,7 @@ export function museum(el, saveChanges, openSketch, start) {
     return (time) => {
       const left = pan?.scrollLeft || 0;
       swimmers = paintTank(cv, a.tanks[i], residents(i), time, { life, people, wide, left });
-      if (i === at) talk(time);
+      talk?.(time);
       return swimmers;
     };
   }
@@ -514,7 +539,7 @@ export function museum(el, saveChanges, openSketch, start) {
       list
         .map(
           (i) =>
-            `<div class="tank exhibit" data-tank="${i}"><canvas role="img" aria-label="${tankName(i)}, ${residents(i).length} fish"></canvas>${says(i)}</div>`,
+            `<div class="tank exhibit" data-tank="${i}"><canvas role="img" aria-label="${tankName(i)}, ${residents(i).length} fish"></canvas></div>`,
         )
         .join("") +
       "</div>" +
@@ -906,7 +931,7 @@ export function museum(el, saveChanges, openSketch, start) {
     show(
       `<div class="tank watching"><div class="pan" ${wide > 1 ? `tabindex="0" role="group" aria-label="${tankName(i)}, scroll sideways to look around"` : ""}>` +
         `<div style="--wide:${wide}"><canvas role="img" aria-label="${tankName(i)}"></canvas></div></div>` +
-        says(i) +
+        '<div class="says" aria-hidden="true"></div>' +
         btn("‹ Back", () => home(), "over") +
         (wide > 1
           ? btn("‹", () => look(-1), "look", false, 'aria-label="Look left"') +

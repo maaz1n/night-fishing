@@ -122,6 +122,19 @@ export function paintOrnament(c, n, x, y, t, rand, dark) {
   c.restore();
 }
 
+// Visitors on this side of the glass. They come close, stay a while and wander off. `x` is across
+// the screen, `top` is the top of the head or hat, and `stay` is 1 for somebody right at the glass.
+export function atTheGlass(people, w, h, seen, left, t) {
+  return Array.from({ length: people }, (_, j) => {
+    const own = rng(70 + j),
+      size = Math.min(h * 0.2, seen * 0.17) * (j % 3 === 1 ? 0.66 : 0.9 + own() * 0.15),
+      stay = calm ? 1 : Math.max(0, Math.min(1, 1.1 + 1.5 * Math.sin(t * 0.07 + j * 2.1 + 1))),
+      x = w * standing(j) - left + Math.sin(t * 0.19 + j * 2) * 5,
+      y = h + size * (1.05 - stay) + Math.sin(t * 0.8 + j) * 0.8;
+    return { x, y, size, stay, top: y - size * (j % 3 ? 0.97 : 1.06) };
+  });
+}
+
 // Paint the exhibit independently of the fishing camera and random stream.
 // Returns where each fish was drawn, so a tap can find one.
 // A tank can be several screens wide. Then the canvas is a window onto it, `left` from its left end.
@@ -217,13 +230,8 @@ export function paintTank(
     c.stroke();
     for (const x of [18, seen - 18]) for (const y of [18, h - 18]) oval(x, y, 3, 3, "#ffe791");
   }
-  // Visitors on this side of the glass. They come close, stay a while and wander off.
-  for (let j = 0; j < people; j++) {
-    const own = rng(70 + j),
-      size = Math.min(h * 0.2, seen * 0.17) * (j % 3 === 1 ? 0.66 : 0.9 + own() * 0.15),
-      stay = calm ? 1 : Math.max(0, Math.min(1, 1.1 + 1.5 * Math.sin(t * 0.07 + j * 2.1 + 1))),
-      x = w * standing(j) - left + Math.sin(t * 0.19 + j * 2) * 5,
-      y = h + size * (1.05 - stay) + Math.sin(t * 0.8 + j) * 0.8;
+  life.visitors = atTheGlass(people, w, h, seen, left, t);
+  life.visitors.forEach(({ x, y, size }, j) => {
     c.fillStyle = "#070c22";
     c.beginPath();
     c.arc(x, y - size * 0.74, size * 0.23, 0, TAU);
@@ -233,7 +241,7 @@ export function paintTank(
     c.fill();
     if (j % 3 === 0) c.fillRect(x - size * 0.34, y - size * 0.86, size * 0.68, size * 0.07);
     if (j % 3 === 0) c.fillRect(x - size * 0.2, y - size * 1.06, size * 0.4, size * 0.22);
-  }
+  });
   return swimmers;
 }
 

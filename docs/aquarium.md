@@ -19,6 +19,7 @@ Tap a swimming fish or select it in **Fish** to open a small sheet with its name
 - In fullscreen a large exhibit is wider than the screen, one screen for every eight places up to three. Swipe, drag, use the arrows at the sides or the arrow keys to look around. It opens where most of the fish are. The gallery always shows the whole exhibit.
 - **Upgrades** groups new exhibits under **Tanks** and museum improvements under **Facilities**. **Decorate** holds scenery, ornaments and the premium frame.
 - **Requests** puts claimable rewards first. Completed standing requests are folded away. Introductory hints are remembered in the save.
+- Visitors talk only in fullscreen, in a speech bubble over the head of somebody in view. The bubble follows them as the tank is panned. The gallery stays quiet.
 - Favourites get a heart, are mentioned more by visitors and are never moved by **Arrange**.
 - Tap the water name and count to see the eight kinds in the closest set. Outlines mark missing species. Tap a species to open the sketchbook. The sketchbook says what is on display and where.
 - An exhibit suggests the one change that would help it most: scenery, a fish in the holding tanks, or the kinds missing from a set.

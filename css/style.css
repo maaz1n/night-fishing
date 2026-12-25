@@ -944,22 +944,37 @@ div.lrow {
   outline-color: var(--moon);
   outline-offset: -4px;
 }
-/* What somebody at the glass says */
+/* What somebody at the glass says, in a bubble over their head */
 .says {
   position: absolute;
-  left: 10px;
-  bottom: 24%;
-  max-width: 78%;
-  padding: 5px 12px;
-  border-radius: 14px 15px 15px 4px;
-  color: #eef3ff;
-  background: #0b1130c9;
-  font-size: 15px;
+  left: 0;
+  top: 0;
+  box-sizing: content-box;
+  width: max-content;
+  max-width: min(232px, 70%);
+  padding: 7px 14px;
+  border-radius: 17px 15px 18px 14px;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 16px;
   line-height: 1.3;
-  text-align: left;
+  text-align: center;
+  text-wrap: balance;
   opacity: 0;
   transition: opacity 0.6s;
+  will-change: transform;
   pointer-events: none;
+}
+.says::after {
+  content: "";
+  position: absolute;
+  left: var(--tail);
+  top: calc(100% - 1px);
+  width: 16px;
+  height: 10px;
+  margin-left: -8px;
+  background: inherit;
+  clip-path: polygon(0 0, 100% 0, 45% 100%);
 }
 .says.on {
   opacity: 1;
@@ -1288,9 +1303,6 @@ div.lrow {
   top: calc(12px + env(safe-area-inset-top));
   right: auto;
   left: 12px;
-}
-.watching .says {
-  bottom: 30%;
 }
 /* A wide tank scrolls sideways while its canvas stays put and paints what is in view. */
 .pan {
