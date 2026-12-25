@@ -258,6 +258,7 @@ test("special fish stay on approach through a discovery and overlapping weed", (
       const s = start();
       s.up.line = 5;
       scene.enterWater(w, true);
+      G.at = 1; // out in deep water
       const fish = scene.addFish(false, d, BY[id]);
       fish.x = G.hk - 130;
       fish[flag] = true;
@@ -279,6 +280,7 @@ test("a dropped find stays within reach and requires another move to hook", () =
   for (const d of [7, 39.4]) {
     start();
     sail(5);
+    G.at = 1; // out in deep water
     G.mode = "wait";
     G.hook = d;
     G.relic = { id: "r_punch", d, l: 110, s: 1 };
@@ -322,9 +324,17 @@ function fishStop(w) {
         else if (w === 6 && G.win && !G.win.done) target = G.win.d + 1.6;
         else if (w === 7 && G.rib) target = G.rib.d;
         else { tick(); continue; }
-      } else target = depths[cast++ % depths.length];
+      } else {
+        // small ones by the shore, and big ones as far out as they need
+        target ??= depths[cast++ % depths.length];
+        G.row = scene.reach() < target + 1 && G.at < 1 ? 1 : target < 8 && G.at > 0.2 ? -1 : 0;
+        if (G.row) { tick(); continue; }
+      }
       game.press();
-    } else if (G.mode === "lower" && G.hook >= target) game.release();
+    } else if (G.mode === "lower" && G.hook >= Math.min(target, scene.reach())) {
+      game.release();
+      target = undefined;
+    }
     else if (G.mode === "wait" && !s.sights[w]) {
       if (w === 6 && G.win?.lo && !G.up) game.raiseOn();
       if (w === 7) {

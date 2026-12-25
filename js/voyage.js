@@ -4,7 +4,7 @@ import { S, G } from "./state.js";
 import { save } from "./save.js";
 import { R, clamp, pick, seen, reunited, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
-import { W, reach, addFish, choose, stock } from "./scene.js";
+import { W, reach, offset, floorAt, beside, addFish, choose, stock } from "./scene.js";
 import { better, lureIn, learnt, setHook } from "./game.js";
 import { ferryN, routeReady } from "./letters.js";
 import { toast, UI } from "./ui.js";
@@ -43,7 +43,28 @@ function clearWay() {
 /* ----- flowers, windows and the ribbon ----- */
 const UNDER = [0.3, 3.8], // how far below an open flower its light reaches
   RIBBON = 2.8; // half the height of the ribbon
-const flowerX = (s) => G.hx + s * Math.min(W * 0.27, 104);
+// The stems and the houses stand in the water at even gaps, and go by as the boat rows.
+// s is which way a stem leans, or which side of the hook something is on.
+function stems() {
+  const gap = 2 * Math.min(W * 0.27, 104),
+    o = offset() - G.hx,
+    l = [];
+  for (let n = Math.floor((o - 60) / gap) - 1; (n + 0.5) * gap - o < W + 60; n++) {
+    const x = (n + 0.5) * gap - o;
+    if (x > -60) l.push({ x, s: n % 2 ? -1 : 1 });
+  }
+  return l;
+}
+// the nearest stem that is not right behind the line
+const flowerX = (s) =>
+    stems()
+      .map((q) => q.x)
+      .filter((x) => (x - G.hx) * s > 24)
+      .sort((a, b) => (a - b) * s)[0],
+  houseX = (n) => n * W - offset(),
+  // the nearest house far enough to that side to throw its light across the hook
+  house = (s) =>
+    s ? Math.ceil((G.hx + W * 0.2 + offset()) / W) : Math.floor((G.hx - W * 0.2 + offset()) / W);
 // a depth near the hook if it is down, or near the surface if the boat is idle
 function nearby(a, b, lo) {
   const top = reach() - b;
@@ -67,7 +88,10 @@ function wayStep(dt) {
         G.wayT = R(3, 6);
       }
     } else if (quiet() && (G.wayT -= dt) <= 0) {
-      G.bloom = { d: nearby(12, 3.2, 2.4), s: pick([-1, 1]), l: 15, a: 0, k: 0 };
+      const d = nearby(12, 3.2, 2.4),
+        side = pick([-1, 1]),
+        s = floorAt(flowerX(side)) > d + 1.5 ? side : 1; // it is always deeper out to sea
+      G.bloom = { d, s, x: flowerX(s), l: 15, a: 0, k: 0 };
       [554, 740, 880].forEach((f, i) => A.note(f, { t: i * 0.14, a: 0.03, d: 0.9, g: 0.035 }));
       if (!S.play[5] && !G.parade) G.parade = { t: 0, d: G.bloom.d + 2.4 };
     }
@@ -86,8 +110,11 @@ function wayStep(dt) {
       }
     } else if (quiet() && (G.wayT -= dt) <= 0) {
       const d = WINDOWS.filter((d) => d < reach() - 1.4),
-        c = G.mode === "wait" ? d.filter((d) => Math.abs(d - G.hook) < 8) : d.filter((d) => d < 16);
-      G.win = { d: pick(c.length ? c : d), s: pick([0, 1]), l: 22, a: 0 };
+        c = G.mode === "wait" ? d.filter((d) => Math.abs(d - G.hook) < 8) : d.filter((d) => d < 16),
+        at = pick(c.length ? c : d),
+        side = pick([0, 1]),
+        s = floorAt(houseX(house(side))) > at + 2 ? side : 1;
+      G.win = { d: at, s, n: house(s), l: 22, a: 0 };
       A.note(392, { a: 0.02, d: 0.7, g: 0.05, type: "triangle" });
       A.note(587, { t: 0.1, a: 0.02, d: 0.9, g: 0.04 });
     }
@@ -109,9 +136,9 @@ const WINDOWS = Array.from({ length: 10 }, (_, i) => 4.5 + i * 6);
 const inRibbon = () => !!G.rib && Math.abs(G.hook - G.rib.d) < RIBBON;
 
 function arrive(f, d) {
-  const o = f && addFish(false, clamp(d, 1.2, WATERS[S.loc].floor - 0.8), f);
+  const o = f && addFish(false, clamp(d, 1.2, floorAt(G.hk) - 0.8), f);
   if (!o) return null;
-  o.x = G.hk - o.dir * R(125, 180);
+  beside(o, R(125, 180));
   o.a = 0.15;
   o.q = Math.max(o.q, Math.random());
   return o;
@@ -378,7 +405,9 @@ export {
   wayLogic,
   wayTip,
   inRibbon,
+  stems,
   flowerX,
+  houseX,
   RIBBON,
   WINDOWS,
   HANG,

@@ -31,6 +31,8 @@ Sightings are optional: they only move the story on. The sketches and sighting c
 
 No price needs a legend. Each water has six common and uncommon kinds within reach of a 55 m line, which anyone who has met The Moon's Twin already owns, so the story's own goals never need an upgrade, a rare fish or a legend. A legend not yet sketched brings its weather by the second change of weather in a visit.
 
+The boat rows between the shore and deep water, as it does everywhere, and the depths in the table are at the deep end. Moonflower Bay slopes gently, Sunken City goes down in a step, and Aurora Sound falls away fastest of all. Flowers, windows and finds only appear where the hook can reach, wherever the boat is. The landing bell stands at the deep end. In `js/data.js`, `slope` is the shape of the sea bed and `homes` is how deep the sea bed has to be for each kind. Rowing is in `js/game.js` and the sea bed in `js/scene.js`.
+
 Species, depths and notes are in `js/data.js`. Besides fish there are a crab, two turtles, an octopus and a nautilus. Two new things can happen on the line:
 
 - **Shell** (turtles): rest the line until it looks out.
@@ -40,7 +42,7 @@ Species, depths and notes are in `js/data.js`. Besides fish there are a crab, tw
 
 - Two further upgrades for each piece of gear. Line goes to 92 m, then 110 m.
 - One lure at a time: herring spoon (faster bites), rag shrimp (more odd creatures), moon spinner (more moonlit fish).
-- Brass sounder: a strip showing what is at every depth, with kinds not yet sketched in gold.
+- Brass sounder: a strip showing what is at every depth, with kinds not yet sketched in gold. It only shows what is near the boat.
 - Sinking lantern: hangs at any depth, where fish gather and bite sooner.
 - For the boat: small owl, flower lantern, aurora paint.
 

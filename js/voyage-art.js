@@ -3,15 +3,14 @@ import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix, calm } from "./util.js";
 import { drawFish, paintInto } from "./fish.js";
 import { asCatch, drawRelic } from "./relics.js";
-import { W, H, US, SURF } from "./scene.js";
-import { reach } from "./scene.js";
-import { flowerX, RIBBON, WINDOWS, HANG, CROSS, WATCH_TIME } from "./voyage.js";
+import { W, H, US, SURF, reach, span, offset, adrift, floorAt } from "./scene.js";
+import { stems, flowerX, houseX, RIBBON, WINDOWS, HANG, CROSS, WATCH_TIME } from "./voyage.js";
 
 /* ---------- Painting the ferry route ---------- */
 const PINK = "#f6b3d2";
 
 /* ----- the shore, painted once onto the sky ----- */
-function horizon(c, w, r, base, ridge) {
+function horizon(c, w, any, r, base, ridge) {
   if (S.loc === 5) {
     ridge(w.hill[0], 38, 14, 0.012);
     ridge(w.hill[1], 15, 8, 0.02);
@@ -48,8 +47,8 @@ function horizon(c, w, r, base, ridge) {
   } else if (S.loc === 6) {
     // the town they moved up the hill
     ridge(w.hill[0], 62, 16, 0.009);
-    for (let i = 0; i < 22; i++) {
-      const x = r() * W,
+    for (let i = 0; i < 33; i++) {
+      const x = any(),
         y = base - 34 - r() * 34;
       c.fillStyle = "#39426a";
       c.fillRect(x, y, 9, 9);
@@ -72,6 +71,7 @@ function horizon(c, w, r, base, ridge) {
       c.lineTo(x + wd, base);
       c.fill();
     };
+    roof(W * -0.16, 42, 30);
     roof(W * 0.1, 46, 34);
     roof(W * 0.86, 38, 26);
     roof(W * 0.98, 40, 38);
@@ -125,6 +125,8 @@ function horizon(c, w, r, base, ridge) {
       c.lineTo(x - wd * 0.26, base - h * 0.74);
       c.fill();
     };
+    peak(W * 1.24, 58, 90, mix(w.hill[0], w.hill[1], 0.4));
+    peak(W * -0.2, 110, 120, w.hill[0]);
     peak(W * 0.02, 96, 120, w.hill[0]);
     peak(W * 0.98, 118, 130, w.hill[0]);
     peak(W * 0.76, 66, 90, mix(w.hill[0], w.hill[1], 0.4));
@@ -140,14 +142,13 @@ function wayBack(c, sy, t) {
   else ribbon(c, sy, t);
 }
 function flowers(c, sy, t) {
-  const fl = WATERS[5].floor,
-    b = G.bloom,
-    d0 = Math.max(1.6, -sy / PPM - 2),
-    d1 = Math.min(fl, (H - sy) / PPM + 2);
-  if (d1 < d0) return;
-  for (const s of [-1, 1]) {
-    const x0 = flowerX(s) + s * 20,
-      at = (d) => x0 + Math.sin(d * 0.3 + t * 0.35 + s) * 7;
+  const b = G.bloom,
+    d0 = Math.max(1.6, -sy / PPM - 2);
+  for (const { x: sx, s } of stems()) {
+    const x0 = sx + s * 20,
+      d1 = Math.min(floorAt(x0) + 0.4, (H - sy) / PPM + 2);
+    if (d1 < d0) continue;
+    const at = (d) => x0 + Math.sin(d * 0.3 + t * 0.35 + s) * 7;
     c.strokeStyle = "#3f7a72";
     c.lineWidth = 3.4;
     c.lineCap = "round";
@@ -187,7 +188,7 @@ function flowers(c, sy, t) {
     }
   }
   if (!b || b.a < 0.01) return;
-  const x = flowerX(b.s),
+  const x = b.x ?? flowerX(b.s),
     y = sy + b.d * PPM,
     a = b.a,
     px = lerp(x, G.hx, 0.72),
@@ -244,8 +245,7 @@ function moonflower(c, x, y, r, a, t) {
 }
 const wall = (i, s) => W * (0.15 + 0.045 * Math.sin(i * 2.7 + s * 2.1)) + 6;
 function ruins(c, sy, t) {
-  const fl = WATERS[6].floor,
-    lit = G.win;
+  const lit = G.win;
   // towers further off
   c.fillStyle = "#1b3f58";
   c.globalAlpha = 0.5;
@@ -254,15 +254,17 @@ function ruins(c, sy, t) {
     [0.68, 46, 17],
     [0.52, 26, 38],
   ]) {
-    const y = sy + d * PPM - G.cam * 0.06,
-      b = Math.min(H + 20, sy + fl * PPM);
+    // they are far off, so they go by slowly
+    const X = adrift(W * x + offset() * 0.65),
+      y = sy + d * PPM - G.cam * 0.06,
+      b = Math.min(H + 20, sy + floorAt(X + wd) * PPM);
     if (y > H || b < y) continue;
-    c.fillRect(W * x - wd / 2, Math.max(-20, y), wd, b - Math.max(-20, y));
+    c.fillRect(X - wd / 2, Math.max(-20, y), wd, b - Math.max(-20, y));
     if (y > -60) {
       c.beginPath();
-      c.moveTo(W * x - wd / 2 - 4, y);
-      c.lineTo(W * x, y - wd * 0.9);
-      c.lineTo(W * x + wd / 2 + 4, y);
+      c.moveTo(X - wd / 2 - 4, y);
+      c.lineTo(X, y - wd * 0.9);
+      c.lineTo(X + wd / 2 + 4, y);
       c.fill();
     }
   }
@@ -271,10 +273,17 @@ function ruins(c, sy, t) {
     const y = sy + d * PPM,
       h = 6 * PPM;
     if (y > H + h || y < -h) return;
-    for (const s of [0, 1]) {
-      const wd = wall(i, s),
-        X = (x) => (s ? W - x : x),
-        R = (x, yy, w, hh) => c.fillRect(s ? W - x - w : x, yy, w, hh);
+    // Each house is drawn in two halves, either side of its middle. From the start, one fills each
+    // edge of the screen.
+    const first = Math.floor(offset() / W);
+    for (let k = 0; k < 6; k++) {
+      const n = first + (k >> 1),
+        s = k % 2,
+        mid = houseX(n),
+        wd = wall(i, s);
+      if (mid < -W * 0.25 || mid > W * 1.25 || floorAt(mid + W * 0.2) < d - 3) continue;
+      const X = (x) => mid + (s ? -x : x),
+        R = (x, yy, w, hh) => c.fillRect(s ? mid - x - w : mid + x, yy, w, hh);
       c.fillStyle = "#1a3a52";
       R(-4, y - h / 2, wd + 4, h + 1);
       c.fillStyle = "#24506a";
@@ -286,7 +295,7 @@ function ruins(c, sy, t) {
       c.fillStyle = "#204760";
       for (let k = 0; k < 5; k++)
         R(((k * 37 + i * 13) % Math.max(20, wd - 16)) + 1, y - h / 2 + 24 + k * 30, 13, 6);
-      const on = lit && lit.s === s && lit.d === d ? lit.a : 0,
+      const on = lit && lit.s === s && lit.n === n && lit.d === d ? lit.a : 0,
         wx = wd * 0.52,
         ww = 26 * US,
         wh = 40;
@@ -316,7 +325,7 @@ function ruins(c, sy, t) {
       c.stroke();
       if (on > 0.02) {
         // light thrown right across the street
-        const far = X(W * 0.86),
+        const far = X(Math.max(W * 0.86, Math.abs(G.hx - mid) + W * 0.2)),
           g = c.createLinearGradient(X(wx), 0, far, 0);
         g.addColorStop(0, "rgba(255,222,150,.5)");
         g.addColorStop(0.6, "rgba(255,216,140,.2)");
@@ -347,9 +356,9 @@ function ruins(c, sy, t) {
     }
   });
   // The landing bell stays here. The ship carried its own smaller bell.
-  const by = sy + (fl - 7) * PPM,
-    bx = W * 0.72;
-  if (by < H + 60 && by > -260) landingBell(c, bx, by, t);
+  const bx = W * 0.72 - offset() + span() * 0.3,
+    by = sy + (floorAt(bx) - 7) * PPM;
+  if (bx > -80 && bx < W + 80 && by < H + 60 && by > -260) landingBell(c, bx, by, t);
 }
 function landingBell(c, bx, by, t, alpha = 1) {
   c.save();
@@ -393,8 +402,10 @@ function ribbon(c, sy, t) {
     h = RIBBON * PPM;
   if (y > H + h * 2 || y < -h * 2) return;
   const on = G.ride > 0 ? 1 : 0.8,
+    off0 = offset(),
     wave = (x, k) =>
-      Math.sin(x * 0.014 + t * 0.5 + k) * 11 + Math.sin(x * 0.031 - t * 0.33 + k) * 5;
+      Math.sin((x + off0) * 0.014 + t * 0.5 + k) * 11 +
+      Math.sin((x + off0) * 0.031 - t * 0.33 + k) * 5;
   c.save();
   c.lineCap = "butt";
   // strands of colour, each a soft stack of wide strokes
@@ -695,7 +706,7 @@ function sounder(c, t) {
 function wayTop(c, sy, t) {
   if (S.loc === 5)
     for (let i = 0; i < 6; i++) {
-      const x = [0.04, 0.14, 0.25, 0.79, 0.9, 0.985][i] * W,
+      const x = adrift([0.04, 0.14, 0.25, 0.79, 0.9, 0.985][i] * W),
         y = sy + 1 + Math.sin(t + i);
       c.fillStyle = i % 2 ? "#3f7a72" : "#54907c";
       c.beginPath();
@@ -711,7 +722,7 @@ function wayTop(c, sy, t) {
     }
   if (S.loc === 7)
     for (let i = 0; i < 4; i++) {
-      const x = [0.03, 0.17, 0.84, 1.0][i] * W,
+      const x = adrift([0.03, 0.17, 0.84, 1.0][i] * W),
         s = [26, 15, 13, 20][i],
         y = sy + Math.sin(t * 0.8 + i * 2) * 1.4;
       c.fillStyle = "#8fbdd4";

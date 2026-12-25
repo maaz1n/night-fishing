@@ -1,6 +1,6 @@
-import { WATERS, CH2, RW, FISH, litOf, LINE, ODD, WX } from "./data.js";
+import { PPM, WATERS, CH2, RW, FISH, litOf, LINE, ODD, WX } from "./data.js";
 import { S, G } from "./state.js";
-import { $, R, clamp, pick, TAU, rng, mix } from "./util.js";
+import { $, R, clamp, lerp, pick, TAU, rng, mix } from "./util.js";
 import { A } from "./audio.js";
 import { toast, UI } from "./ui.js";
 import { tool, clearWay } from "./voyage.js";
@@ -15,6 +15,7 @@ let W = 390,
   SURF = 330,
   US = 1,
   bg = null,
+  shore = null,
   decor = [],
   stars = [];
 
@@ -32,13 +33,63 @@ function resize() {
   G.hk = G.hx + (G.drift || 0);
   buildWater();
 }
+/* ----- a sea bed that falls away ----- */
+// The boat keeps its place on the screen and the sea moves under it, so x is always a place on the
+// screen. G.at is how far out the boat is, from 0 to 1.
+const START = 0.5, // where it sets out from
+  // pixels from one end of the boat's run to the other
+  span = () => Math.max(780, W * 2),
+  // how far everything in the water has gone by since the start
+  offset = () => (G.at - START) * span(),
+  // where something in the water is now, coming round again for ever
+  adrift = (x) => {
+    const n = W * 1.2,
+      m = W * 0.1;
+    return ((((x - offset() + m) % n) + n) % n) - m;
+  };
+function floorAt(x) {
+  const q = WATERS[S.loc].slope,
+    u = G.at + (x - G.hx) / span();
+  if (u <= q[0][0]) return q[0][1];
+  for (let i = 1; i < q.length; i++) {
+    const [a, d0] = q[i - 1],
+      [b, d1] = q[i];
+    if (u < b) return d0 + (d1 - d0) * (0.5 - 0.5 * Math.cos((Math.PI * (u - a)) / (b - a)));
+  }
+  return q[q.length - 1][1];
+}
+// Which way a kind has to go for water it likes: 1 out to sea, -1 in to shore, 0 it is home
+function homeward(f, x) {
+  const h = WATERS[S.loc].homes[f.id],
+    d = h && floorAt(x);
+  return !h ? 0 : d < h[0] ? 1 : d > h[1] ? -1 : 0;
+}
+// The same, for a fish at this depth, which cannot swim into the sea bed either
+const walks = (f) => f.form === "crab",
+  stray = (f, d, x) => (!walks(f) && floorAt(x) < d + 0.8 ? 1 : homeward(f, x));
+// 1 in the shallows, where there are more fish but they are small, falling to 0 half way down
+const shallow = (x) => clamp((0.46 - floorAt(x) / WATERS[S.loc].floor) / 0.25, 0, 1),
+  // 1 in the deepest water, where they are bigger and rarer, falling to 0 half way up
+  farOut = (x) => clamp((floorAt(x) / WATERS[S.loc].floor - 0.46) / 0.43, 0, 1);
+function moor() {
+  G.at = START;
+  G.vx = G.row = 0;
+}
+// Put a fish this far to one side of the hook, where there is water for it
+function beside(o, gap) {
+  o.x = G.hk - o.dir * gap;
+  if (floorAt(o.x) < o.d + 0.8) {
+    o.dir = -1;
+    o.x = G.hk + gap;
+  }
+}
 function buildWater() {
   const w = WATERS[S.loc],
     r = rng(S.loc * 7919 + 17);
   bg = document.createElement("canvas");
   bg.width = W * DPR;
   bg.height = (SURF + 4) * DPR;
-  const c = bg.getContext("2d");
+  let c = bg.getContext("2d");
   c.scale(DPR, DPR);
   const g = c.createLinearGradient(0, 0, 0, SURF);
   g.addColorStop(0, w.sky[0]);
@@ -80,12 +131,23 @@ function buildWater() {
     c.fill();
   });
   G.moonX = mx;
+  // The land slides by as the boat rows, more slowly than the water. It has a picture of its own,
+  // a quarter of a screen wider on each side.
+  shore = document.createElement("canvas");
+  shore.width = W * 1.5 * DPR;
+  shore.height = (SURF + 4) * DPR;
+  c = shore.getContext("2d");
+  c.scale(DPR, DPR);
+  c.translate(W * 0.25, 0);
+  const west = -W * 0.25,
+    east = W * 1.25,
+    any = () => west + r() * (east - west);
   const base = SURF + 3,
     ridge = (col, h, amp, f, jag) => {
       c.fillStyle = col;
       c.beginPath();
-      c.moveTo(0, base);
-      for (let x = 0; x <= W + 6; x += 6) {
+      c.moveTo(west, base);
+      for (let x = west; x <= east + 6; x += 6) {
         let y = Math.sin(x * f + h) * amp + Math.sin(x * f * 2.3 + h * 2) * amp * 0.45;
         if (jag)
           y =
@@ -93,7 +155,7 @@ function buildWater() {
             Math.abs(((x * f * 0.9 + h) % 2) - 1) * amp * 0.7;
         c.lineTo(x, base - h - y);
       }
-      c.lineTo(W, base);
+      c.lineTo(east, base);
       c.fill();
     };
   if (S.loc === 0) {
@@ -187,8 +249,8 @@ function buildWater() {
     ridge(w.hill[1], 7, 3, 0.05);
     c.strokeStyle = w.hill[1];
     c.lineCap = "round";
-    for (let i = 0; i < 58; i++) {
-      const x = r() < 0.5 ? r() * W * 0.24 : W * (0.72 + r() * 0.3),
+    for (let i = 0; i < 90; i++) {
+      const x = r() < 0.6 ? lerp(west, W * 0.24, r()) : W * (0.72 + r() * 0.3),
         hh = 26 + r() * 54;
       c.lineWidth = 1.8;
       c.beginPath();
@@ -224,14 +286,16 @@ function buildWater() {
         c.fill();
       }
     };
+    peak(W * -0.18, 96, 104, w.hill[0], 1);
+    peak(W * 1.22, 74, 100, w.hill[0], 1);
     peak(W * 0.12, 104, 110, w.hill[0], 1);
     peak(W * 0.55, 82, 96, w.hill[0], 1);
     peak(W * 0.95, 122, 120, w.hill[0], 1);
     peak(W * 0.34, 128, 104, mix(w.hill[0], w.hill[1], 0.4), 1);
     ridge(w.hill[1], 12, 5, 0.03);
     c.fillStyle = w.hill[1];
-    for (let i = 0; i < 46; i++) {
-      const x = r() * W,
+    for (let i = 0; i < 69; i++) {
+      const x = any(),
         hh = 14 + r() * 22;
       c.beginPath();
       c.moveTo(x - hh * 0.24, base - 8);
@@ -270,20 +334,20 @@ function buildWater() {
     c.beginPath();
     c.ellipse(W * 0.1, base, 84, 20, 0, 0, TAU);
     c.fill();
-    c.beginPath();
-    c.ellipse(W * 0.93, base, 66, 15, 0, 0, TAU);
-    c.fill();
     palm(W * 0.08, base - 14, 74, 16);
     palm(W * 0.15, base - 12, 54, -12);
     palm(W * 0.04, base - 12, 50, -10);
+    c.beginPath();
+    c.ellipse(W * 0.93, base, 66, 15, 0, 0, TAU);
+    c.fill();
     palm(W * 0.92, base - 10, 60, -16);
     palm(W * 0.97, base - 8, 44, 8);
   }
   if (S.loc === 4) {
     c.globalAlpha = 0.55;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 8; i++) {
       c.fillStyle = w.hill[i % 2];
-      const x = r() * W,
+      const x = any(),
         y = base - 14 - r() * 34;
       for (let k = 0; k < 5; k++) {
         c.beginPath();
@@ -293,13 +357,13 @@ function buildWater() {
     }
     c.globalAlpha = 1;
   }
-  if (S.loc >= CH2) horizon(c, w, r, base, ridge);
+  if (S.loc >= CH2) horizon(c, w, any, r, base, ridge);
   stars = [];
   for (let i = 0; i < 64; i++) stars.push([r() * W, r() * SURF * 0.62, 0.6 + r() * 1.1, r() * TAU]);
   // sea bed decoration
   decor = [];
-  const n = Math.round(W / 20);
-  for (let i = 0; i < n; i++) decor.push({ x: r() * W, k: r(), h: r(), p: r() * TAU });
+  const far = span() / 2 + W * 1.2;
+  for (let x = -far; x < far; x += 9 + r() * 14) decor.push({ x, k: r(), h: r(), p: r() * TAU });
 }
 function enterWater(i, quiet) {
   S.loc = i;
@@ -314,6 +378,7 @@ function enterWater(i, quiet) {
   G.cam = 0;
   G.bottle = null;
   G.dim = 0;
+  moor();
   clearWay();
   buildWater();
   stock(true);
@@ -325,15 +390,16 @@ function enterWater(i, quiet) {
     if (WATERS[i].play && (S.play[i] || 0) < 2) toast(WATERS[i].play);
   }
 }
-const reach = () => Math.min(LINE[S.up.line], WATERS[S.loc].floor - 0.6);
-function choose(d, force) {
+const reach = () => Math.min(LINE[S.up.line], floorAt(G.hx) - 0.6);
+function choose(d, force, at = G.hk) {
   const l = S.up.lure;
   let tot = 0;
   const c = [];
   for (const f of FISH) {
-    if (f.w !== S.loc || f.r === 3 || d < f.d0 || d > f.d1) continue;
+    if (f.w !== S.loc || f.r === 3 || d < f.d0 || d > f.d1 || homeward(f, at)) continue;
     let w = RW[f.r];
     if (f.r) w *= 1 + l * 0.16 * f.r;
+    if (f.r) w *= 1 + farOut(at) * 0.15;
     if (G.wx === "meteors" && f.r) w *= 1.7;
     if (!S.sp[f.id]) w *= 1.25;
     if (ODD.includes(f.form) && tool("bait", "rag")) w *= 3;
@@ -345,44 +411,80 @@ function choose(d, force) {
   for (const [f, w] of c) if ((x -= w) <= 0) return f;
   return c.length ? c[0][0] : null;
 }
+// Somewhere for a new fish to come from, out of sight
+function opening(first) {
+  if (first) return R(0, W);
+  const v = Math.abs(G.vx) > 0.02 && Math.random() < 0.85 ? Math.sign(G.vx) : 0;
+  if (!v && Math.random() < 0.4) return R(0, W);
+  return (v || (Math.random() < 0.5 ? -1 : 1)) > 0 ? W + 50 : -50;
+}
+// The nearest place for this fish at this depth: past either edge, or else the first that suits it
+function berth(f, d, dir) {
+  for (const s of [-dir, dir]) {
+    const x = s < 0 ? -f.px : W + f.px;
+    if (!stray(f, d, x)) return x;
+  }
+  for (let k = 130; k < span(); k += 20)
+    for (const s of [-dir, dir]) if (!stray(f, d, G.hk + s * k)) return G.hk + s * k;
+  return W + f.px;
+}
 function addFish(first, d, f, force) {
-  if (d == null)
-    d =
-      G.hang && Math.random() < 0.35
-        ? clamp(G.hang.d + R(-4, 4), 1.6, WATERS[S.loc].floor - 1.2)
-        : R(1.6, WATERS[S.loc].floor - 1.2);
   const forced = arguments.length === 4;
-  f = f || choose(d, forced);
-  if (!f) return null;
+  let x = null;
+  if (d == null) {
+    x = opening(first);
+    const low = floorAt(x) - 1.2;
+    d =
+      G.hang && !first && Math.random() < 0.35
+        ? clamp(G.hang.d + R(-4, 4), 1.6, Math.max(1.6, low))
+        : R(1.6, Math.max(1.6, low));
+    // never in plain sight
+    const y = SURF - G.cam + d * PPM;
+    if (!first && x > 0 && x < W && y > -50 && y < H + 50) return null;
+  }
+  f = f || choose(d, forced, x ?? G.hk);
+  if (!f || (x != null && stray(f, d, x))) return null;
+  const side = Math.random() < 0.5 ? 1 : -1;
+  if (x == null) x = berth(f, d, side);
   // crabs keep to the bottom
-  if (f.form === "crab") d = WATERS[S.loc].floor - 0.55;
-  const dir = Math.random() < 0.5 ? 1 : -1,
-    o = {
-      f,
-      d,
-      home: d,
-      x: first ? R(0, W) : dir > 0 ? -f.px : W + f.px,
-      dir,
-      v: R(13, 30) * ({ jelly: 0.4, crab: 0.5, turtle: 0.7, naut: 0.6 }[f.form] || 1),
-      p: R(0, 99),
-      st: "swim",
-      shy: 0,
-      q: Math.pow(Math.random(), 1.5),
-      a: first ? 1 : 0,
-      rot: 0,
-    };
+  if (walks(f)) d = floorAt(x) - 0.55;
+  const o = {
+    f,
+    d,
+    home: d,
+    x,
+    dir: x < 0 ? 1 : x > W ? -1 : side,
+    v: R(13, 30) * ({ jelly: 0.4, crab: 0.5, turtle: 0.7, naut: 0.6 }[f.form] || 1),
+    p: R(0, 99),
+    st: "swim",
+    shy: 0,
+    q: Math.pow(Math.random(), 1.5),
+    a: first ? 1 : 0,
+    rot: 0,
+  };
+  // the big ones are further out
+  if (Math.random() < farOut(x) * 0.4) o.q = Math.max(o.q, Math.random());
+  o.q *= 1 - shallow(x) * 0.5;
   G.fish.push(o);
   return o;
 }
 const popN = () =>
-  Math.round(WATERS[S.loc].floor * (0.42 + S.up.lamp * 0.045) * clamp(W / 390, 1, 1.4));
+  Math.round(
+    ((floorAt(0) + floorAt(G.hx) * 2 + floorAt(W)) / 4) *
+      (0.42 + S.up.lamp * 0.045) *
+      (1 + shallow(G.hx) * 0.6) *
+      clamp(W / 390, 1, 1.4),
+  );
 function stock(first) {
   let n = popN(),
     g = 0;
   while (G.fish.length < n && g++ < (first ? 200 : 2)) addFish(first);
 }
 function comeMoonlit() {
-  const c = FISH.filter((f) => f.w === S.loc && f.r < 3 && S.sp[f.id] && f.d0 + 1 < reach());
+  const c = FISH.filter(
+    (f) =>
+      f.w === S.loc && f.r < 3 && S.sp[f.id] && f.d0 + 1 < reach() && !homeward(f, G.hk),
+  );
   if (!c.length) {
     G.moonT = 25;
     return;
@@ -411,12 +513,18 @@ function setWx(k) {
     toast(WX[k].say);
     if (WATERS[S.loc].legend === k) {
       const L = FISH.find((f) => f.w === S.loc && f.r === 3);
-      const d = R(L.d0, Math.max(L.d0 + 0.5, Math.min(L.d1, Math.max(reach(), L.d0 + 0.5))));
+      // it keeps to its own water, which may be a row away
+      const far = Math.min(LINE[S.up.line], WATERS[S.loc].floor - 0.6);
+      const d = R(L.d0, Math.max(L.d0 + 0.5, Math.min(L.d1, Math.max(far, L.d0 + 0.5))));
       const o = addFish(false, d, L);
       o.legend = true;
       o.v = 16;
       setTimeout(
-        () => G.fish.includes(o) && toast(`Something large is moving at ${Math.round(d)} m.`),
+        () =>
+          G.fish.includes(o) &&
+          toast(
+            `Something large is moving at ${Math.round(d)} m${homeward(L, G.hk) > 0 ? ", out in deeper water" : ""}.`,
+          ),
         3200,
       );
     }
@@ -435,9 +543,20 @@ export {
   SURF,
   US,
   bg,
+  shore,
   decor,
   stars,
   resize,
+  START,
+  span,
+  offset,
+  adrift,
+  beside,
+  floorAt,
+  homeward,
+  stray,
+  shallow,
+  moor,
   enterWater,
   reach,
   choose,

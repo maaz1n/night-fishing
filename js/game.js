@@ -6,9 +6,27 @@ import { R, clamp, lerp, pick, fmt, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { mouth, hangs } from "./fish.js";
 import { ITEM, NOTE_AT, nextLetter, ferryN } from "./letters.js";
-import { W, H, SURF, reach, choose, addFish, popN, stock, comeMoonlit, setWx } from "./scene.js";
+import {
+  W,
+  H,
+  SURF,
+  US,
+  span,
+  offset,
+  beside,
+  floorAt,
+  stray,
+  shallow,
+  reach,
+  choose,
+  addFish,
+  popN,
+  stock,
+  comeMoonlit,
+  setWx,
+} from "./scene.js";
 import { toast, UI } from "./ui.js";
-import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep, giveTicket } from "./voyage.js";
+import { houseX, tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep, giveTicket } from "./voyage.js";
 
 /* ---------- Rules ---------- */
 const level = () => LEVELS[S.level];
@@ -44,7 +62,16 @@ const bump = (d, a, b) => {
   ];
 const current = (d) =>
   S.loc === 3 ? BANDS.reduce((v, b) => v + b[2] * bump(d, b[0], b[1]), 0) : 0;
-const stands = () => [W * 0.16, W * 0.88],
+// The reeds grow in stands, one after another, and go by as the boat rows
+function stands() {
+  const gap = W * 0.72,
+    o = offset() - W * 0.16,
+    l = [];
+  for (let k = Math.floor((o - 80) / gap); k * gap - o < W + 80; k++)
+    if (k * gap - o > -80) l.push({ k, x: k * gap - o });
+  return l;
+}
+const rustling = () => G.rus && stands().find((s) => s.k === G.rus.k),
   lampR = () => (95 + S.up.lamp * 26) * (1 + 1.5 * (G.flare || 0));
 const learnt = () => (S.play[S.loc] = (S.play[S.loc] || 0) + 1);
 const inReeds = (o) =>
@@ -52,7 +79,7 @@ const inReeds = (o) =>
   !o.lit &&
   !o.legend &&
   (o.st === "swim" || o.st === "flee") &&
-  stands().some((x) => Math.abs(o.x - x) < 44);
+  stands().some(({ x }) => Math.abs(o.x - x) < 44);
 function better(d, n) {
   let b = null,
     v = -1;
@@ -67,12 +94,51 @@ function better(d, n) {
   }
   return b;
 }
+/* ----- rowing ----- */
+const ROW = 0.11; // of the whole run in a second
+function rowStep(dt) {
+  const go = G.mode === "idle" && !UI.open && !G.fading ? G.row : 0;
+  G.vx += (go * ROW - G.vx) * Math.min(1, dt * 2.6);
+  const was = G.at;
+  G.at = clamp(was + G.vx * dt, 0, 1);
+  if (G.at === was) {
+    G.vx = 0;
+    return;
+  }
+  // the boat stays where it is on the screen and everything else goes by
+  const dx = (G.at - was) * span();
+  for (const o of G.fish) o.x -= dx;
+  for (const p of G.parts) p.x -= dx;
+  if (G.bottle) G.bottle.x -= dx;
+  if (G.bloom) G.bloom.x -= dx;
+  // Bea and Ansel row after you
+  G.pals = clamp((G.pals || 0) - dx, -W, W);
+  // what hangs in the water comes up with the sea bed
+  if (G.hang) G.hang.d = Math.min(G.hang.d, Math.max(1.6, floorAt(G.hx - 112 * US) - 1.5));
+  if (G.relic) G.relic.d = Math.min(G.relic.d, reach() - 0.6);
+  if (G.win && Math.abs(houseX(G.win.n) - G.hx) > W * 1.3) G.win.l = 0;
+  if (!go) return;
+  S.rowed += Math.abs(G.at - was);
+  if ((G.stroke = (G.stroke || 0) - dt) <= 0) {
+    G.stroke = 1.1;
+    splash(G.hx - (78 + go * 30) * US, 1);
+    A.note(210, { to: 130, d: 0.16, g: 0.03, type: "triangle" });
+  }
+}
+// The slope rises on the shore side, so the hook and the fish on it are kept out of the rock
+function clear(x, dx) {
+  while (dx < 0 && floorAt(x + dx) < G.hook + 0.6) dx = Math.min(0, dx + 3);
+  return dx;
+}
 function waterStep(dt) {
+  rowStep(dt);
+  G.pals = (G.pals || 0) * (1 - Math.min(1, dt * 0.7));
   wayStep(dt);
   G.drift =
     (G.drift || 0) +
     (current(G.hook) * Math.min(W * 0.27, 120) - (G.drift || 0)) * Math.min(1, dt * 1.5);
   if (G.mode === "idle" || G.mode === "title") G.drift = 0;
+  G.drift = clear(G.hx, G.drift);
   G.hk = G.hx + G.drift;
   if (G.flare > 0) G.flare = Math.max(0, G.flare - dt / 3.4);
   if (S.loc === 2) {
@@ -80,12 +146,14 @@ function waterStep(dt) {
     G.hookP = G.hook;
   }
   if (S.loc === 1) {
-    const u = G.rus;
-    if (u) {
+    const u = G.rus,
+      s = rustling();
+    if (u && !s) G.rus = null;
+    else if (u) {
       u.l -= dt;
       if (Math.random() < dt * 9)
         G.parts.push({
-          x: stands()[u.k] + R(-20, 20),
+          x: s.x + R(-20, 20),
           y: u.d * PPM + R(-14, 14),
           vx: R(-14, 14),
           vy: R(-26, -8),
@@ -102,11 +170,18 @@ function waterStep(dt) {
       !UI.open &&
       (G.rusT = (G.rusT == null ? 3 : G.rusT) - dt) <= 0
     ) {
-      const d =
-        G.mode === "wait"
-          ? clamp(G.hook + R(-4.5, 4.5), 2.2, reach() - 0.4)
-          : R(2.4, Math.min(reach() - 0.4, 13));
-      G.rus = { k: (Math.random() * 2) | 0, d, l: 11 };
+      // in a stand that goes down as far as the hook, if there is one
+      const all = stands().filter(({ x }) => x > -10 && x < W + 10 && floorAt(x) > 3.6),
+        far = all.filter(({ x }) => floorAt(x) > (G.mode === "wait" ? G.hook + 1 : 6)),
+        to = pick(far.length ? far : all);
+      G.rusT = 3;
+      if (!to) return;
+      const low = Math.min(reach() - 0.4, floorAt(to.x) - 1),
+        d =
+          G.mode === "wait"
+            ? clamp(G.hook + R(-4.5, 4.5), 2.2, low)
+            : R(2.4, Math.max(2.5, Math.min(low, 13)));
+      G.rus = { k: to.k, d, l: 11 };
       for (let i = 0; i < 4; i++)
         A.note(R(700, 1100), { t: i * 0.07, d: 0.05, g: 0.03, type: "triangle" });
     }
@@ -116,7 +191,8 @@ function waterStep(dt) {
 function lifted() {
   if (S.loc === 1 && G.rus && Math.abs(G.rus.d - G.hook) < 2.7 && !(G.cur && G.cur.at)) {
     const u = G.rus,
-      d = u.d;
+      d = u.d,
+      at = rustling().x;
     if (G.cur) {
       G.cur.st = "swim";
       G.cur = null;
@@ -126,7 +202,7 @@ function lifted() {
     const f = better(d, 2),
       o = f && addFish(false, d, f);
     if (o) {
-      o.x = stands()[u.k];
+      o.x = at;
       o.a = 0.6;
       o.q = Math.max(o.q, Math.random());
       o.dir = o.x < G.hk ? 1 : -1;
@@ -168,11 +244,11 @@ function lifted() {
     G.flare = 1;
     if (G.hook > 6) learnt();
     // the light draws one curious fish in from the dark
-    const d = clamp(G.hook + R(-2.5, 2.5), 2, WATERS[4].floor - 1),
+    const d = clamp(G.hook + R(-2.5, 2.5), 2, floorAt(G.hk) - 1),
       f = better(d, 2),
       o = f && G.hook > 6 && addFish(false, d, f);
     if (o) {
-      o.x = G.hk + o.dir * -R(130, 190);
+      beside(o, R(130, 190));
       o.a = 0;
       o.q = Math.max(o.q, Math.random());
       if (
@@ -395,7 +471,13 @@ function step(dt) {
     if (o.shy > 0) o.shy -= dt;
     if (o.lit && o.st === "swim" && (o.life -= dt) <= 0) o.leave = true;
     if (o.st === "swim") {
-      if (S.loc === 3 && !o.lit && !o.legend) {
+      // a fish that has strayed turns round, and swims on for a bit before the current has it again
+      const turn = stray(o.f, o.d, o.x);
+      if (turn) {
+        o.dir = turn;
+        o.back = 2.5;
+      } else if (o.back > 0) o.back -= dt;
+      if (S.loc === 3 && !o.lit && !o.legend && !(o.back > 0)) {
         const q = current(o.d);
         if (Math.abs(q) > 0.2) {
           o.dir = Math.sign(q);
@@ -404,17 +486,26 @@ function step(dt) {
       }
       o.x += o.dir * o.v * dt;
       const walks = o.f.form === "crab";
+      if (walks) o.home = floorAt(o.x) - 0.55;
       o.d += (o.home + (walks ? 0 : Math.sin(o.p * 0.5) * 0.35) - o.d) * Math.min(1, dt);
       o.rot *= 1 - Math.min(1, dt * 3);
-      const e = o.f.px * 0.7 + 10;
-      if ((o.dir > 0 && o.x > W + e) || (o.dir < 0 && o.x < -e)) {
+      const e = o.f.px * 0.7 + 10,
+        out = Math.max(-o.x, o.x - W) - e;
+      if (out > 0 && (o.leave || (out > W * 0.35 && !o.legend && !o.lit))) {
+        G.fish.splice(i, 1);
+        continue;
+      }
+      if (o.back > 0) {
+        // already on its way home
+      } else if ((o.dir > 0 && o.x > W + e) || (o.dir < 0 && o.x < -e)) {
         if (o.leave) {
           G.fish.splice(i, 1);
           continue;
         }
         if (o.legend || o.lit || Math.random() < 0.45) {
           o.dir *= -1;
-          if (!o.legend && !o.lit && !walks) o.home = clamp(o.home + R(-1.5, 1.5), o.f.d0, o.f.d1);
+          if (!o.legend && !o.lit && !walks)
+            o.home = clamp(o.home + R(-1.5, 1.5), o.f.d0, o.f.d1);
         } else {
           G.fish.splice(i, 1);
           continue;
@@ -424,7 +515,11 @@ function step(dt) {
       o.x += o.dir * 95 * dt;
       o.rot *= 1 - Math.min(1, dt * 4);
       if (o.shy < 7.5) o.st = "swim";
+      if (floorAt(o.x + o.dir * 14) < o.d + 0.6) o.dir = 1;
     } else if (o.st === "come") {
+      // beside the reef there is only room for it on the open side of the hook
+      const wall = floorAt(G.hk - o.f.px) < G.hook + 0.8;
+      if (wall) o.dir = -1;
       const [mx] = mouth(o.f),
         tx = G.hk - o.dir * mx * o.f.px,
         ty = G.hook - (mouth(o.f)[1] * o.f.px) / PPM + 0.2;
@@ -436,7 +531,7 @@ function step(dt) {
           o.at = true;
         } else {
           const sp = Math.min(D * 2.2 + 14, 82 + S.up.lure * 8);
-          if (Math.abs(dx) > 24) o.dir = G.hk > o.x ? 1 : -1;
+          if (Math.abs(dx) > 24 && !wall) o.dir = G.hk > o.x ? 1 : -1;
           o.x += (dx / D) * sp * dt;
           o.d += ((dy / D) * sp * dt) / PPM;
         }
@@ -476,6 +571,12 @@ function step(dt) {
       o.x = G.hk + (G.jx || 0) - (mx * ca - my * sa);
       o.d = G.hook - (mx * sa + my * ca) / PPM;
     }
+    // out of the rock, except to reach a hook that is right beside it
+    if (
+      o.st !== "hooked" &&
+      !(o.st === "come" && Math.abs(o.x - G.hk) < o.f.px)
+    )
+      o.d = Math.min(o.d, floorAt(o.x) - 0.5);
   }
   if (m !== "cross") stock(false);
   if (G.fish.length > popN() + 3 && Math.random() < dt) {
@@ -493,7 +594,7 @@ function step(dt) {
         : clamp(
             G.hook * PPM + SURF - H * (m === "reel" ? 0.5 : 0.46),
             0,
-            w.floor * PPM + SURF - H * 0.86,
+            floorAt(G.hx) * PPM + SURF - H * 0.86,
           );
   G.cam += (Math.max(0, want) - G.cam) * Math.min(1, dt * (calm ? 9 : 4.2));
   // particles
@@ -518,11 +619,13 @@ function step(dt) {
   UI.tick(dt);
 }
 const legendMet = () => FISH.some((f) => f.w === S.loc && f.r === 3 && S.sp[f.id]);
+// fish are shy right under the boat: 0 at 4.5 m, rising to 1 at the surface
+const hull = () => clamp(1 - G.hook / 4.5, 0, 1);
 function hookLogic(dt) {
   if (wayLogic(dt)) return;
   if (!G.cur && S.loc === 2) {
     if (G.up || G.wait < 0.4) return;
-    G.still += (dt * (G.wx === "rain" ? 1.3 : 1) * (1 + S.up.lure * 0.07)) / 3.5;
+    G.still += (dt * (1 - hull() * 0.8) * (G.wx === "rain" ? 1.3 : 1) * (1 + S.up.lure * 0.07)) / 3.5;
     if (G.still < 1) return;
     let b = null,
       v = -1e9;
@@ -544,7 +647,7 @@ function hookLogic(dt) {
       }
     }
     if (!b) {
-      const d = clamp(G.hook + R(-0.6, 0.6), 1.2, WATERS[2].floor - 1);
+      const d = clamp(G.hook + R(-0.6, 0.6), 1.2, floorAt(G.hk) - 1);
       b = addFish(false, d, choose(d, true));
     }
     if (b) {
@@ -580,7 +683,9 @@ function hookLogic(dt) {
       (1 + cu * 1.2) *
       (tool("bait", "spoon") ? 1.5 : 1) *
       (byLamp(G.hook) ? 1.6 : 1) *
-      (S.loc === 1 ? (G.rus ? 0.18 : 0.55) : 1);
+      (S.loc === 1 ? (G.rus ? 0.18 : 0.55) : 1) *
+      (1 + shallow(G.hk) * 0.3) *
+      (1 - hull());
     if (best && G.wait > 0.5 && Math.random() < dt * rate * (best.legend || best.lit ? 3 : 1)) {
       if (jig && (S.jigs || 0) < 3) {
         S.jigs = (S.jigs || 0) + 1;
@@ -597,6 +702,8 @@ function hookLogic(dt) {
         (S.loc === 1 ? (G.rus ? 11 : 7) : 5.5) -
           S.up.lure * 0.5 -
           cu * 1.8 -
+          shallow(G.hk) * 0.5 +
+          hull() * 6 -
           (tool("bait", "spoon") ? 0.8 : 0) -
           (byLamp(G.hook) ? 0.8 : 0),
       )
@@ -606,13 +713,13 @@ function hookLogic(dt) {
       for (const q of G.fish) {
         if (q.st !== "swim" || q.shy > 0 || q.leave) continue;
         const dd = Math.abs(q.d - G.hook);
-        if (dd < 5 && q.x > -60 && q.x < W + 60 && dd < bd) {
+        if (dd < 5 + Math.max(0, G.wait - 7) * 1.5 && q.x > -60 && q.x < W + 60 && dd < bd) {
           bd = dd;
           o = q;
         }
       }
       if (!o) {
-        o = addFish(false, clamp(G.hook + R(-0.6, 0.6), 1.2, WATERS[S.loc].floor - 1), null, true);
+        o = addFish(false, clamp(G.hook + R(-0.6, 0.6), 1.2, floorAt(G.hk) - 2), null, true);
       }
       if (o) lureIn(o);
     }
@@ -819,7 +926,7 @@ function reel(dt) {
     }
   }
   G.ten = clamp(G.ten, 0, 1);
-  G.hook = Math.min(G.hook, WATERS[S.loc].floor - 0.8, G.hookedAt + 7);
+  G.hook = Math.min(G.hook, floorAt(G.hx) - 0.8, G.hookedAt + 7);
   const well =
     k === "rush"
       ? hold
@@ -868,6 +975,7 @@ function reel(dt) {
         1,
         dt * (k === "twist" || k === "dig" ? 7 : k === "run" ? 3.6 * Math.max(1, F.sway) : 2.4),
       );
+  G.jx = clear(G.hk, G.jx);
   if (G.reelT > 0.7) {
     G.zoneT += dt;
     if (inz) G.zone += dt;

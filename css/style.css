@@ -342,6 +342,42 @@ button:focus-visible {
 #ctl:has(#hang:not([hidden])) button {
   font-size: clamp(14px, 3.9vw, 16px);
 }
+#row {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 184px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+#row button {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 24px 21px 25px 20px;
+  background: #141c3dd9;
+  pointer-events: auto;
+  touch-action: none;
+  transition: opacity 0.3s;
+}
+#row svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#row button:active {
+  background: #2a3768;
+}
+#row .end {
+  opacity: 0.35;
+}
 #dim {
   position: absolute;
   left: 50%;

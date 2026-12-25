@@ -49,6 +49,7 @@ const fresh = () => ({
   level: "normal",
   last: Date.now(),
   full: false,
+  rowed: 0, // how much the player has rowed about, until the hint has done its job
   told: 0, // the last water the player has been told they can reach
   offered: false, // whether the game has offered to send Bea's letters
   // Bea's ferry ticket. "bay" covers Moonflower Bay and "refund" has paid its fare back.
@@ -104,6 +105,10 @@ const G = {
   cam: 0,
   hook: 0,
   hx: 200,
+  // rowing: how far out the boat is (0 to 1), its speed, the way it is told to go
+  at: 0.5,
+  vx: 0,
+  row: 0,
   hv: 0,
   hold: false,
   holdT: 0,

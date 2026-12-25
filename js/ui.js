@@ -23,7 +23,7 @@ import { $, fmt, seen, seenIn, complete, reunited, onRoute, tapGuard } from "./u
 import { A, buzz } from "./audio.js";
 import { paintInto, swimInto } from "./fish.js";
 import { ITEM, NOTE_AT, FERRY, ferryN, found, unread, canSend, doodle } from "./letters.js";
-import { enterWater, stock } from "./scene.js";
+import { enterWater, stock, floorAt } from "./scene.js";
 import { TOP, current } from "./game.js";
 import { SIGHT, fare, charted, canPass, wayTip, canCross } from "./voyage.js";
 import { chart, paintRelic } from "./voyage-art.js";
@@ -133,10 +133,16 @@ const UI = {
       m = G.mode;
     let h = "";
     if (this.sayT > 0) h = this.say;
-    else if (m === "idle" && !this.open) h = n < 3 ? "Hold anywhere to lower your line" : "";
+    else if (m === "idle" && !this.open)
+      h =
+        n < 3
+          ? "Hold anywhere to lower your line"
+          : S.rowed < 0.25
+            ? "Hold an arrow to row. Bigger fish live further out"
+            : "";
     else if (m === "lower")
       h = G.end
-        ? LINE[S.up.line] < WATERS[S.loc].floor
+        ? LINE[S.up.line] < floorAt(G.hx)
           ? "End of your line"
           : "Close to the bottom"
         : n < 3
@@ -164,7 +170,7 @@ const UI = {
           : !S.raised && !G.cur && !G.hold
             ? "Hold Raise to lift the hook a little"
             : G.end && G.hold
-              ? LINE[S.up.line] < WATERS[S.loc].floor
+              ? LINE[S.up.line] < floorAt(G.hx)
                 ? "End of your line"
                 : "Close to the bottom"
               : "";
@@ -220,6 +226,11 @@ const UI = {
         l = here ? "Take lantern" : G.hang ? "Move lantern" : "Hang lantern";
       if ($("hang").textContent !== l) $("hang").textContent = l;
     }
+    // rowing
+    $("row").classList.toggle("away", m !== "idle" || !!this.open || !!G.fading);
+    $("rowIn").classList.toggle("end", G.at <= 0);
+    $("rowOut").classList.toggle("end", G.at >= 1);
+    this.where();
     const cr = m === "cross",
       dim = $("dim"),
       dl = cr ? "Skip" : "Dim the lantern";
@@ -264,8 +275,13 @@ const UI = {
               ? "It is dark. Lift the hook to brighten its light"
               : "";
   },
+  // the water, and how deep it is under the boat
+  where() {
+    const l = `${WATERS[S.loc].name}, ${Math.round(floorAt(G.hx))} m deep`;
+    if (l !== this.placed) $("place").textContent = this.placed = l;
+  },
   refresh() {
-    $("place").textContent = WATERS[S.loc].name;
+    this.where();
     const can = Object.keys(GEAR).some((k) => S.coins >= price(k));
     document.querySelector("[data-open=museum]").classList.toggle("dot", S.aquarium.till >= 1);
     document.querySelector("[data-open=shop]").classList.toggle("dot", can);

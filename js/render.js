@@ -3,7 +3,22 @@ import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix } from "./util.js";
 import { drawFish } from "./fish.js";
 import { drawRelic } from "./relics.js";
-import { cx, W, H, DPR, SURF, US, bg, decor, stars } from "./scene.js";
+import {
+  cx,
+  W,
+  H,
+  DPR,
+  SURF,
+  US,
+  bg,
+  shore,
+  decor,
+  stars,
+  START,
+  offset,
+  adrift,
+  floorAt,
+} from "./scene.js";
 import { bump, BANDS, stands, lampR, inReeds, snapAt, slackAt, nextMove } from "./game.js";
 import { HANG } from "./voyage.js";
 import {
@@ -47,6 +62,7 @@ function render() {
     w = WATERS[S.loc],
     cam = G.cam,
     sy = SURF - cam,
+    off = offset(),
     t = G.t;
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   // water body
@@ -66,6 +82,8 @@ function render() {
       c.fillRect(s[0], s[1] - cam, s[2], s[2]);
     }
     c.globalAlpha = 1;
+    const land = W * 0.5 * (G.at - START);
+    c.drawImage(shore, -W * 0.25 - land, -cam, W * 1.5, SURF + 4);
     if (S.loc === 2 || S.loc === 7) {
       c.globalCompositeOperation = "lighter";
       for (let k = 0; k < (S.loc === 7 ? 5 : 3); k++) {
@@ -86,7 +104,7 @@ function render() {
     }
     if (S.loc === 0) {
       const a = t * 0.35,
-        lx = W * 0.13,
+        lx = W * 0.13 - land,
         ly = SURF - 77 - cam;
       const ex = lx + Math.cos(a) * W * 0.9,
         bm = c.createLinearGradient(lx, 0, ex, 0);
@@ -149,13 +167,13 @@ function render() {
     }
     c.restore();
   }
-  if (S.loc === 3) streams(c, sy, t);
+  if (S.loc === 3) streams(c, sy, t, off);
   if (S.loc >= CH2) wayBack(c, sy, t);
   // drifting motes
   const gl = G.wxK === "glow" ? G.wxA : 0;
   for (let i = 0; i < 34 + gl * 40; i++) {
     const yy = (i * 197.3) % (H + 40),
-      x = (i * 89.7 + Math.sin(t * 0.3 + i) * 16 + W) % W,
+      x = wrap(i * 89.7 + Math.sin(t * 0.3 + i) * 16 - off * (0.8 + (i % 3) * 0.1), W),
       y = ((((yy - cam * (0.85 + (i % 3) * 0.05) - t * 3) % (H + 40)) + H + 40) % (H + 40)) - 20;
     if (y < sy + 6) continue;
     c.fillStyle = gl > 0.05 && i % 2 ? "#8ff5ea" : "#cfe0ff";
@@ -165,7 +183,7 @@ function render() {
     c.fill();
   }
   c.globalAlpha = 1;
-  bed(c, w, sy + fl, t);
+  bed(c, w, sy, t, off);
   hanging(c, sy, t);
   // hook light
   const hy =
@@ -354,7 +372,7 @@ function render() {
   }
   // surface
   if (sy > -14 && sy < H + 14) {
-    surface(c, sy, t, w);
+    surface(c, sy, t, w, off);
   }
   for (const p of G.parts) {
     c.globalAlpha = clamp(p.l * 1.4, 0, 0.8);
@@ -553,12 +571,15 @@ function gauge(c, x, y) {
   c.lineWidth = 2;
   c.stroke();
 }
-function surface(c, sy, t, w) {
+// The boat rows through the waves, so they go by with everything else
+const wrap = (x, n) => ((x % n) + n) % n,
+  wave = (x, t) => Math.sin(x * 0.03 + t * 1.1) * 1.7 + Math.sin(x * 0.071 - t * 0.8) * 1.1;
+function surface(c, sy, t, w, off) {
   c.fillStyle = w.water[0];
   c.beginPath();
   c.moveTo(0, sy + 12);
   for (let x = 0; x <= W + 8; x += 8)
-    c.lineTo(x, sy + Math.sin(x * 0.03 + t * 1.1) * 1.7 + Math.sin(x * 0.071 - t * 0.8) * 1.1);
+    c.lineTo(x, sy + wave(x + off, t));
   c.lineTo(W, sy + 12);
   c.globalAlpha = 0.55;
   c.fill();
@@ -567,7 +588,7 @@ function surface(c, sy, t, w) {
   c.lineWidth = 1.4;
   c.beginPath();
   for (let x = 0; x <= W + 8; x += 8) {
-    const y = sy + Math.sin(x * 0.03 + t * 1.1) * 1.7 + Math.sin(x * 0.071 - t * 0.8) * 1.1;
+    const y = sy + wave(x + off, t);
     x ? c.lineTo(x, y) : c.moveTo(x, y);
   }
   c.stroke();
@@ -583,7 +604,7 @@ function surface(c, sy, t, w) {
   if (S.loc >= CH2) wayTop(c, sy, t);
   if (S.loc === 1)
     for (let i = 0; i < 6; i++) {
-      const x = [0.05, 0.13, 0.24, 0.8, 0.9, 0.97][i] * W,
+      const x = adrift([0.05, 0.13, 0.24, 0.8, 0.9, 0.97][i] * W),
         y = sy + 1 + Math.sin(t + i) * 1;
       c.fillStyle = i % 2 ? "#3f7a55" : "#569467";
       c.beginPath();
@@ -605,7 +626,7 @@ function surface(c, sy, t, w) {
       c.stroke();
     }
 }
-function streams(c, sy, t) {
+function streams(c, sy, t, off) {
   c.lineCap = "round";
   c.strokeStyle = "#d5fff6";
   for (const [a, b, s] of BANDS) {
@@ -618,7 +639,7 @@ function streams(c, sy, t) {
         k = bump(a + (b - a) * u, a, b),
         L = 34 + ((i * 53) % 46),
         sp = 62 + ((i * 31) % 34),
-        x = ((((i * 149.3 + s * t * sp) % (W + 140)) + W + 140) % (W + 140)) - 70,
+        x = wrap(i * 149.3 + s * t * sp - off, W + 140) - 70,
         y = y0 + (y1 - y0) * u + Math.sin(t * 0.8 + i) * 4;
       c.globalAlpha = 0.2 * k;
       c.lineWidth = 1.4 + (i % 3) * 0.7;
@@ -631,9 +652,7 @@ function streams(c, sy, t) {
   c.globalAlpha = 1;
 }
 function reeds(c, sy, t) {
-  const top = Math.max(-20, sy - 2),
-    bot = Math.min(H + 20, sy + WATERS[1].floor * PPM + 6);
-  if (bot < top) return;
+  const top = Math.max(-20, sy - 2);
   const g = c.createLinearGradient(0, sy, 0, sy + 820);
   g.addColorStop(0, "#5c9668");
   g.addColorStop(0.5, "#2f6a54");
@@ -642,7 +661,7 @@ function reeds(c, sy, t) {
   g2.addColorStop(0, "#7dae68");
   g2.addColorStop(1, "#2d6350");
   const u = G.rus;
-  stands().forEach((sx, k) => {
+  stands().forEach(({ x: sx, k }) => {
     if (u && u.k === k) {
       const gy = sy + u.d * PPM,
         q = c.createRadialGradient(sx, gy, 4, sx, gy, 62);
@@ -655,7 +674,9 @@ function reeds(c, sy, t) {
     }
     c.lineCap = "round";
     for (let i = 0; i < 9; i++) {
-      const bx = sx + (i - 4) * 9.4 + Math.sin(i * 7.7 + k) * 3;
+      const bx = sx + (i - 4) * 9.4 + Math.sin(i * 7.7 + k) * 3,
+        bot = Math.min(H + 20, sy + floorAt(bx) * PPM + 10);
+      if (bot < top) continue;
       c.strokeStyle = i % 4 === 1 ? g2 : g;
       c.lineWidth = 4 + ((i * 7) % 4);
       c.beginPath();
@@ -679,14 +700,42 @@ function reeds(c, sy, t) {
   });
   c.globalAlpha = 1;
 }
-function bed(c, w, y, t) {
-  if (y > H + 90) return;
-  c.fillStyle = mix(w.bed, w.water[2], 0.35);
-  c.beginPath();
-  c.moveTo(0, H + 9);
-  for (let x = 0; x <= W + 10; x += 10) c.lineTo(x, y - 14 + Math.sin(x * 0.018 + S.loc) * 10);
-  c.lineTo(W, H + 9);
-  c.fill();
+// The sea bed: shelves near the shore, then the fall
+function bed(c, w, sy, t, off) {
+  if (sy + floorAt(-20) * PPM > H + 110) return;
+  const layer = (col, back, up) => {
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(-9, H + 9);
+    for (let x = -9; x <= W + 15; x += 6)
+      c.lineTo(x, sy + floorAt(x - back) * PPM - up + Math.sin((x + off) * 0.024) * 5);
+    c.lineTo(W + 15, H + 9);
+    c.fill();
+  };
+  layer(mix(w.bed, w.water[2], 0.35), 20, 12);
+  for (const d of decor) {
+    const x = d.x - off + G.hx;
+    if (x < -60 || x > W + 60) continue;
+    const by = sy + floorAt(x) * PPM + 2;
+    if (by < -20 || by > H + 110) continue;
+    // only coral holds on to the wall
+    const steep = floorAt(x + 9) - floorAt(x - 9) > 0.9;
+    if (!steep || d.k < 0.5) plant(c, w, steep ? { ...d, k: d.k * 0.5 } : d, x, by, t);
+  }
+  c.globalAlpha = 1;
+  const g = c.createLinearGradient(0, sy + 60, 0, sy + 1500);
+  g.addColorStop(0, mix(w.bed, S.loc === 3 ? "#d99a94" : w.sky[2], S.loc === 3 ? 0.42 : 0.24));
+  g.addColorStop(0.3, w.bed);
+  g.addColorStop(1, mix(w.bed, w.water[2], 0.6));
+  layer(g, 0, -8);
+  // ledges in the rock
+  for (let i = 1; i < 5; i++) {
+    c.globalAlpha = 0.13;
+    layer("#0c1436", -16 * i * i, -8 - 26 * i);
+  }
+  c.globalAlpha = 1;
+}
+function plant(c, w, d, x, by, t) {
   const P = [
     ["#3f6f7a", "#4d5a86"],
     ["#4d7f4c", "#6d6a3c"],
@@ -697,68 +746,57 @@ function bed(c, w, y, t) {
     ["#3f7080", "#5a7a72"],
     ["#4a7fb0", "#6fa8b8"],
   ][S.loc];
-  for (const d of decor) {
-    const by = y + 2 + Math.sin(d.x * 0.03) * 4;
-    c.strokeStyle = c.fillStyle = P[d.k > 0.5 ? 1 : 0];
-    c.globalAlpha = 0.85;
-    if (d.k < 0.55) {
-      if (S.loc >= 3 && d.k < 0.3) {
-        c.lineWidth = 6;
-        c.lineCap = "round";
-        for (let a = -1; a <= 1; a++) {
-          c.beginPath();
-          c.moveTo(d.x, by);
-          c.quadraticCurveTo(
-            d.x + a * 8,
-            by - 14 - d.h * 14,
-            d.x + a * (13 + d.h * 6),
-            by - 24 - d.h * 24 + Math.abs(a) * 6,
-          );
-          c.stroke();
-        }
-        if (S.loc === 4 || S.loc === 5) {
-          c.fillStyle = S.loc === 5 ? "#ffd3ea" : "#8ff0e6";
-          c.beginPath();
-          c.arc(d.x, by - 26 - d.h * 24, 3 + Math.sin(t * 2 + d.p), 0, TAU);
-          c.fill();
-        }
-      } else {
-        c.lineWidth = 4;
-        c.lineCap = "round";
-        const h = 30 + d.h * 70;
+  c.strokeStyle = c.fillStyle = P[d.k > 0.5 ? 1 : 0];
+  c.globalAlpha = 0.85;
+  if (d.k < 0.55) {
+    if (S.loc >= 3 && d.k < 0.3) {
+      c.lineWidth = 6;
+      c.lineCap = "round";
+      for (let a = -1; a <= 1; a++) {
         c.beginPath();
-        c.moveTo(d.x, by);
-        c.bezierCurveTo(
-          d.x + Math.sin(t * 0.7 + d.p) * 7,
-          by - h * 0.35,
-          d.x - Math.sin(t * 0.7 + d.p) * 10,
-          by - h * 0.7,
-          d.x + Math.sin(t * 0.7 + d.p + 1) * 13,
-          by - h,
+        c.moveTo(x, by);
+        c.quadraticCurveTo(
+          x + a * 8,
+          by - 14 - d.h * 14,
+          x + a * (13 + d.h * 6),
+          by - 24 - d.h * 24 + Math.abs(a) * 6,
         );
         c.stroke();
       }
+      if (S.loc === 4 || S.loc === 5) {
+        c.fillStyle = S.loc === 5 ? "#ffd3ea" : "#8ff0e6";
+        c.beginPath();
+        c.arc(x, by - 26 - d.h * 24, 3 + Math.sin(t * 2 + d.p), 0, TAU);
+        c.fill();
+      }
     } else {
-      c.fillStyle = mix(w.bed, "#8892b8", 0.12 + d.h * 0.2);
+      c.lineWidth = 4;
+      c.lineCap = "round";
+      const h = 30 + d.h * 70;
       c.beginPath();
-      c.ellipse(d.x, by + 4, 12 + d.h * 18, 8 + d.h * 12, 0, Math.PI, 0);
-      c.fill();
+      c.moveTo(x, by);
+      c.bezierCurveTo(
+        x + Math.sin(t * 0.7 + d.p) * 7,
+        by - h * 0.35,
+        x - Math.sin(t * 0.7 + d.p) * 10,
+        by - h * 0.7,
+        x + Math.sin(t * 0.7 + d.p + 1) * 13,
+        by - h,
+      );
+      c.stroke();
     }
+  } else {
+    c.fillStyle = mix(w.bed, "#8892b8", 0.12 + d.h * 0.2);
+    c.beginPath();
+    c.ellipse(x, by + 4, 12 + d.h * 18, 8 + d.h * 12, 0, Math.PI, 0);
+    c.fill();
   }
-  c.globalAlpha = 1;
-  c.fillStyle = w.bed;
-  c.beginPath();
-  c.moveTo(0, H + 9);
-  for (let x = 0; x <= W + 10; x += 10) c.lineTo(x, y + 8 + Math.sin(x * 0.027 + 2) * 6);
-  c.lineTo(W, H + 9);
-  c.fill();
-  if (y + 30 < H) c.fillRect(0, y + 20, W, H - y);
 }
 function boat(c, sy, t) {
   const s = US,
     bx = G.hx - 78 * s,
     by = sy + Math.sin(t * 1.1) * 1.8,
-    ro = Math.sin(t * 0.8) * 0.018 + (G.mode === "reel" ? 0.03 + G.ten * 0.045 : 0);
+    ro = Math.sin(t * 0.8) * 0.018 - G.vx * 0.35 + (G.mode === "reel" ? 0.03 + G.ten * 0.045 : 0);
   const dip = G.mode === "reel" ? G.ten * 0.5 : G.mode === "bite" ? 0.3 : 0;
   const tip = [88, -52 + dip * 22],
     co = Math.cos(ro),
@@ -1019,6 +1057,27 @@ function boat(c, sy, t) {
   c.moveTo(-66, -13);
   c.quadraticCurveTo(0, -6, 70, -17);
   c.stroke();
+  // the oar is only out while the boat is being rowed
+  const pull = clamp(Math.abs(G.vx) * 14, 0, 1);
+  if (pull > 0.05) {
+    const u = t * 5.7 * Math.sign(G.vx),
+      ox = 6 + Math.cos(u) * 20,
+      oy = 15 + Math.sin(u) * 6;
+    c.globalAlpha = pull;
+    c.strokeStyle = "#c79a68";
+    c.lineCap = "round";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(22, -21);
+    c.lineTo(ox, oy);
+    c.stroke();
+    c.lineWidth = 7;
+    c.beginPath();
+    c.moveTo(lerp(22, ox, 0.78), lerp(-21, oy, 0.78));
+    c.lineTo(ox, oy);
+    c.stroke();
+    c.globalAlpha = 1;
+  }
   if (S.wear.trim === "bell") {
     c.strokeStyle = "#3a2a35";
     c.lineWidth = 2.4;
@@ -1088,7 +1147,7 @@ function boat(c, sy, t) {
   return out;
 }
 function friends(c, sy, t) {
-  const x = W * 0.89,
+  const x = W * 0.89 + (G.pals || 0),
     y = sy - 1 + Math.sin(t * 1.05 + 2) * 1.3;
   c.save();
   c.translate(x, y);

@@ -15,7 +15,7 @@ import {
 import { WATERS } from "./data.js";
 import { $ } from "./util.js";
 import { A } from "./audio.js";
-import { cv, resize, enterWater, stock } from "./scene.js";
+import { cv, resize, enterWater, moor, stock } from "./scene.js";
 import { press, raiseOn, raiseOff, release, bringUp, step, takeBottle, awayPay } from "./game.js";
 import { render } from "./render.js";
 import { UI } from "./ui.js";
@@ -31,7 +31,29 @@ cv.addEventListener("pointerdown", (e) => {
   A.start();
   press();
 });
-["pointerup", "pointercancel", "blur"].forEach((n) => addEventListener(n, () => release()));
+["pointerup", "pointercancel", "blur"].forEach((n) =>
+  addEventListener(n, () => {
+    G.row = 0;
+    release();
+  }),
+);
+// Rowing: hold an arrow, on the screen or the keyboard
+const ROWS = { rowIn: -1, rowOut: 1 },
+  rowKey = (e) =>
+    e.key === "ArrowLeft"
+      ? -1
+      : e.key === "ArrowRight"
+        ? 1
+        : e.code === "Space" || e.key === "Enter"
+          ? ROWS[e.target.id] || 0
+          : 0;
+for (const id in ROWS)
+  $(id).addEventListener("pointerdown", (e) => {
+    if (e.button) return;
+    e.preventDefault();
+    A.start();
+    G.row = ROWS[id];
+  });
 addEventListener("contextmenu", (e) => e.preventDefault());
 addEventListener("keydown", (e) => {
   if (e.target.matches?.("input, select") && !["Escape", "Tab"].includes(e.key)) return;
@@ -47,13 +69,14 @@ addEventListener("keydown", (e) => {
     !e.repeat &&
     !UI.open &&
     G.mode !== "title" &&
-    (e.target === document.body || (G.mode !== "idle" && !e.target.closest?.("#ctl, #dim")))
+    (e.target === document.body || (G.mode !== "idle" && !e.target.closest?.("#ctl, #dim, #row")))
   ) {
     e.preventDefault();
     G.px = null;
     A.start();
     press();
   }
+  if (!e.repeat && !UI.open && rowKey(e)) G.row = rowKey(e);
   if (
     !e.repeat &&
     !UI.open &&
@@ -83,6 +106,7 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => {
   if (e.code === "Space" || e.key === "Enter") release();
   if (e.key === "ArrowUp") raiseOff();
+  if (rowKey(e) === G.row) G.row = 0;
 });
 $("raise").addEventListener("pointerdown", (e) => {
   if (e.button) return;
@@ -236,6 +260,7 @@ function start(d) {
   if (d && d.S && ahead(d.S, S)) adopt(d.S);
   if (S.loc >= S.open || !WATERS[S.loc]) S.loc = 0;
   clearWay();
+  moor();
   resize();
   stock(true);
   UI.shown = -1;

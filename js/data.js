@@ -1,5 +1,9 @@
 /* ---------- Data ---------- */
 const PPM = 30; // pixels per metre
+/* slope: how deep it is, from the shore (0) to as far out as the boat can row (1), and a little
+   way past the shore. Later waters fall away sooner and further, but Moonflower Bay is a gentle one.
+   homes: how deep the sea bed has to be for each kind, and how deep is too far out for it. This is
+   where it lives, whatever depth it swims at. */
 const WATERS = [
   {
     name: "Lantern Cove",
@@ -17,6 +21,22 @@ const WATERS = [
     scale: [0, 2, 4, 7, 9],
     root: 146.8,
     text: "Still water below a sleepy harbour.",
+    slope: [
+      [-0.3, 2],
+      [0, 6],
+      [0.5, 11],
+      [1, 20],
+    ],
+    homes: {
+      sprat: [0, 13],
+      perch: [0, 16],
+      goby: [0, 16],
+      wrasse: [6],
+      bream: [8],
+      mack: [13],
+      master: [15],
+      flound: [16],
+    },
   },
   {
     name: "Reed Marsh",
@@ -35,6 +55,22 @@ const WATERS = [
     root: 164.8,
     text: "Fireflies, tall reeds and warm mud.",
     play: "Fish hide in the reeds. Stop beside a rustle, then lift the hook.",
+    slope: [
+      [-0.3, 2],
+      [0, 6],
+      [0.45, 14],
+      [0.9, 30],
+    ],
+    homes: {
+      minnow: [0, 14],
+      tetra: [0, 20],
+      bass: [6],
+      carp: [8],
+      beel: [15],
+      tea: [16],
+      whisk: [18],
+      gran: [22],
+    },
   },
   {
     name: "Glass Lake",
@@ -53,6 +89,22 @@ const WATERS = [
     root: 130.8,
     text: "Cold and clear, high in the mountains.",
     play: "Fish here are wary. Keep the hook still and the best of them come closer.",
+    slope: [
+      [-0.3, 2],
+      [0, 7],
+      [0.42, 17],
+      [0.84, 42],
+    ],
+    homes: {
+      roach: [0, 17],
+      trout: [0, 30],
+      gray: [9],
+      char: [14],
+      salmon: [18],
+      ribbon: [24],
+      sturg: [32],
+      queen: [34],
+    },
   },
   {
     name: "Ember Reef",
@@ -71,6 +123,23 @@ const WATERS = [
     root: 174.6,
     text: "Warm shallows that fall away into blue.",
     play: "Currents carry your hook aside. Bigger fish feed in them, and bite sooner.",
+    slope: [
+      [-0.3, 2.5],
+      [0, 9],
+      [0.34, 15],
+      [0.66, 44],
+      [0.9, 56],
+    ],
+    homes: {
+      damsel: [0, 22],
+      tang: [0, 32],
+      pony: [10, 34],
+      parrot: [16],
+      button: [22],
+      jelly: [26],
+      lace: [38],
+      sun: [46],
+    },
   },
   {
     name: "The Long Deep",
@@ -89,6 +158,22 @@ const WATERS = [
     root: 130.8,
     text: "Open sea. Nobody has found the bottom twice.",
     play: "It is dark below. Lift the hook to brighten its light.",
+    slope: [
+      [-0.3, 3],
+      [0, 13],
+      [0.28, 25],
+      [0.62, 75],
+    ],
+    homes: {
+      hatch: [0, 32],
+      velvet: [0],
+      thread: [16],
+      ghost: [22],
+      dragon: [34],
+      lamp: [42],
+      star: [52],
+      twin: [58],
+    },
   },
   /* The ferry route. goal (kinds sketched) and task (a sighting) only bring the next ferry letter. */
   {
@@ -111,6 +196,22 @@ const WATERS = [
     root: 138.6,
     text: "Pink moonlight, warm water and petals on the tide.",
     play: "Flowers open under the water. Stop just below one and wait in its light.",
+    slope: [
+      [-0.3, 2],
+      [0, 6],
+      [0.5, 18],
+      [0.95, 40],
+    ],
+    homes: {
+      window: [0, 20],
+      petal: [0, 26],
+      lily: [6, 30],
+      teacup: [8],
+      geel: [18],
+      lampl: [24],
+      skate: [28],
+      biscuit: [34.6],
+    },
   },
   {
     name: "Sunken City",
@@ -132,6 +233,23 @@ const WATERS = [
     root: 146.8,
     text: "Somebody still lights the lamps down there. Nobody knows who.",
     play: "When a window lights up, go down past it, then raise the hook back through its light.",
+    slope: [
+      [-0.3, 3],
+      [0, 10],
+      [0.3, 22],
+      [0.4, 24],
+      [0.66, 62],
+    ],
+    homes: {
+      tile: [0],
+      penny: [0, 40],
+      keyhole: [18],
+      arch: [22],
+      clock: [28],
+      dust: [34],
+      bellk: [46],
+      porc: [48],
+    },
   },
   {
     name: "Aurora Sound",
@@ -153,6 +271,22 @@ const WATERS = [
     root: 130.8,
     text: "The last stop of the old ferry. The sky comes down to look at itself.",
     play: "A ribbon of light rises and sinks in the water. Stay inside it for a few seconds.",
+    slope: [
+      [-0.3, 4],
+      [0, 14],
+      [0.24, 32],
+      [0.7, 110],
+    ],
+    homes: {
+      dace: [0, 36],
+      smelt: [0],
+      scarf: [24, 84],
+      glass: [32],
+      naut: [36],
+      cod: [52],
+      oar: [76],
+      ferry: [82],
+    },
   },
 ];
 // the first water of the ferry route

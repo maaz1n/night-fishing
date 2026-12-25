@@ -10,7 +10,9 @@ Progress is saved in the browser. Settings can save a copy to a file and restore
 
 Hold to lower the line and let go to stop. Tap when a fish bites, then hold to reel while it rests and let go when it runs.
 
-On a keyboard, use Space or Enter to hold and tap, Up to raise the line, and Escape to bring it in.
+While the line is up, hold an arrow to row between the shallows and deep water. Small fish live near the shore, and bigger ones further out.
+
+On a keyboard, use Space or Enter to hold and tap, Up to raise the line, Left and Right to row, and Escape to bring it in.
 
 ## Development
 
