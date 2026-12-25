@@ -1,5 +1,5 @@
 import { museum, catchNote, chooseTank } from "./museum.js";
-import { specimen, unlocked, tankName, newStars } from "./aquarium.js";
+import { HOLD, specimen, unlocked, tankName, newStars } from "./aquarium.js";
 import {
   WATERS,
   CH2,
@@ -40,6 +40,11 @@ function toast(html, ms = 3600) {
   setTimeout(() => (d.style.opacity = 0), ms);
   setTimeout(() => d.remove(), ms + 600);
 }
+// The exhibit where a kind of fish is on display, if any
+const home = (id) => {
+  const p = S.aquarium.fish.find((p) => p.id === id && p.tank !== HOLD);
+  return p && tankName(p.tank);
+};
 const UI = {
   open: null,
   say: "",
@@ -62,11 +67,25 @@ const UI = {
     }
     G.fading = { to: i, p: 0 };
   },
-  museum(B) {
-    this.visit = museum(B, () => {
-      save();
-      this.refresh();
-    });
+  museum(B, exhibit) {
+    this.visit = museum(
+      B,
+      () => {
+        save();
+        this.refresh();
+      },
+      (fish, from) => {
+        A.tap();
+        this.visit = null;
+        this.open = "one";
+        this.fid = fish;
+        this.from = from;
+        B.innerHTML = "";
+        B.scrollTop = 0;
+        this.one(B);
+      },
+      exhibit,
+    );
   },
   tick(dt) {
     if (this.open === "museum") this.visit(performance.now());
@@ -385,9 +404,11 @@ const UI = {
       );
     } else {
       const L = FISH.filter((f) => f.w === this.tab);
+      if (S.aquarium.serial)
+        h += `<p class="lead">${L.filter((f) => home(f.id)).length} of ${L.length} on display at the museum.</p>`;
       h += `<div class="grid">${L.map((f) => {
         const e = S.sp[f.id];
-        return `<button class="fishb" data-f="${f.id}"><canvas></canvas><b>${e ? f.name : "Not yet seen"}${e && e.m ? '<i class="crescent" role="img" aria-label="Moonlit sketch"></i>' : ""}</b><span>${e ? (e.w ? "" : "New. ") + `${e.best} cm best` : f.r === 3 ? `Rises with ${WXN[WATERS[f.w].legend]}` : `${f.d0} to ${f.d1} m`}</span></button>`;
+        return `<button class="fishb" data-f="${f.id}"><canvas></canvas><b>${e ? f.name : "Not yet seen"}${e && e.m ? '<i class="crescent" role="img" aria-label="Moonlit sketch"></i>' : ""}</b><span>${e ? (e.w ? "" : "New. ") + `${e.best} cm best${home(f.id) ? " · On display" : ""}` : f.r === 3 ? `Rises with ${WXN[WATERS[f.w].legend]}` : `${f.d0} to ${f.d1} m`}</span></button>`;
       }).join("")}</div>`;
       B.innerHTML = h;
       B.querySelectorAll(".fishb").forEach((b) => {
@@ -397,6 +418,7 @@ const UI = {
           A.tap();
           this.open = "one";
           this.fid = f.id;
+          this.from = null;
           $("body").innerHTML = "";
           $("body").scrollTop = 0;
           this.one($("body"));
@@ -431,12 +453,19 @@ const UI = {
     $("sh").textContent = e ? f.name : "Not yet seen";
     const st = e ? (e.n >= 10 ? 3 : e.n >= 4 ? 2 : 1) : 0;
     B.innerHTML = `<canvas style="width:100%;height:170px;display:block"></canvas><p class="letter" style="margin:8px 0 14px">${e ? f.note : f.r === 3 ? `Something large. It rises with ${WXN[WATERS[f.w].legend]}.` : "Only an outline so far."}</p>
-  <div class="row"><h3>Lives at</h3><p>${WATERS[f.w].name}, ${f.d0} to ${f.d1} m</p></div><div class="row"><h3>Kind</h3><p>${RAR[f.r]}</p></div>${e ? `<div class="row"><h3>On the line</h3><p style="grid-column:1/-1">${styleOf(f).t}</p></div><div class="row"><h3>Largest</h3><p>${e.best} cm</p></div><div class="row"><h3>Studies</h3><p>${st} of 3</p><p style="grid-column:1/-1">${e.n >= 10 ? `Caught ${e.n} times. You know this one well.` : `Caught ${e.n} ${e.n === 1 ? "time" : "times"}. Next study at ${e.n < 4 ? 4 : 10}, with a coin bonus.`}</p></div>` : ""}${e && e.m ? `<div class="row" style="display:block"><h3>Moonlit</h3><canvas id="lit" style="width:100%;height:120px;display:block;margin-top:6px;border-radius:9px 7px 10px 6px;background:#22305f"></canvas></div>` : ""}<button class="wide alt" style="margin-top:18px">Back to sketchbook</button>`;
+  <div class="row"><h3>Lives at</h3><p>${WATERS[f.w].name}, ${f.d0} to ${f.d1} m</p></div><div class="row"><h3>Kind</h3><p>${RAR[f.r]}</p></div>${e ? `<div class="row"><h3>On the line</h3><p style="grid-column:1/-1">${styleOf(f).t}</p></div><div class="row"><h3>Largest</h3><p>${e.best} cm</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${home(f.id) || "Not on display"}</p></div>` : ""}<div class="row"><h3>Studies</h3><p>${st} of 3</p><p style="grid-column:1/-1">${e.n >= 10 ? `Caught ${e.n} times. You know this one well.` : `Caught ${e.n} ${e.n === 1 ? "time" : "times"}. Next study at ${e.n < 4 ? 4 : 10}, with a coin bonus.`}</p></div>` : ""}${e && e.m ? `<div class="row" style="display:block"><h3>Moonlit</h3><canvas id="lit" style="width:100%;height:120px;display:block;margin-top:6px;border-radius:9px 7px 10px 6px;background:#22305f"></canvas></div>` : ""}<button class="wide alt" style="margin-top:18px">${this.from == null ? "Back to sketchbook" : "Back to the museum"}</button>`;
     paintInto(B.querySelector("canvas"), f, !!e);
     if (e && e.m) paintInto($("lit"), litOf(f), true);
     B.querySelector(".wide").onclick = () => {
-      this.open = "book";
       A.tap();
+      if (this.from != null) {
+        this.open = "museum";
+        B.scrollTop = 0;
+        this.museum(B, this.from);
+        this.from = null;
+        return;
+      }
+      this.open = "book";
       this.re();
     };
   },

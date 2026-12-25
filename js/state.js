@@ -9,7 +9,7 @@ const fresh = () => ({
   rev: 0,
   coins: 0,
   aquarium: {
-    tanks: { 0: { habitat: 0, fed: 0, decor: 0 } },
+    tanks: { 0: { habitat: 0, fed: 0, decor: [] } },
     fish: [],
     serial: 0,
     levels: {},
@@ -21,6 +21,11 @@ const fresh = () => ({
     till: 0,
     visitors: 0,
     today: 0,
+    front: 0, // the exhibit shown first
+    asks: [], // the two open requests, how many have been met, and what visitors have brought
+    asked: 0,
+    askTurn: 0,
+    gifts: [],
   },
   earned: 0,
   caught: 0,
@@ -60,6 +65,10 @@ function adopt(o) {
   const f = fresh();
   S = Object.assign(f, JSON.parse(JSON.stringify(o)));
   S.up = Object.assign(fresh().up, S.up);
+  S.aquarium = Object.assign(fresh().aquarium, S.aquarium);
+  // Exhibits used to hold a single ornament.
+  for (const t of Object.values(S.aquarium.tanks))
+    if (!Array.isArray(t.decor)) t.decor = t.decor ? [t.decor] : [];
   // Keep every ticket and letter earned under the old five-sketch rule.
   // These players can still see the new scene the first time they use the technique.
   if (!o.sights) {

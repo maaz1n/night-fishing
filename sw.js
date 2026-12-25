@@ -38,6 +38,7 @@ const FILES = [
   "js/state.js",
   "js/ui.js",
   "js/util.js",
+  "js/visitors.js",
   "js/voyage-art.js",
   "js/voyage.js",
 ];

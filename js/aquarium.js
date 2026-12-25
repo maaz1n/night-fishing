@@ -1,6 +1,7 @@
-import { BY, WATERS } from "./data.js";
+import { BY, FISH, WATERS } from "./data.js";
 import { S } from "./state.js";
 import { chapter2 } from "./util.js";
+import { schooling, answers, newAsk } from "./visitors.js";
 
 export const HOUR = 3600000;
 export const HOLD = -1;
@@ -30,7 +31,7 @@ export const upgrades = {
   hold: ["Holding tanks", "Four more places behind the scenes", [150, 900, 5000]],
   desk: [
     "Research desk",
-    "Show size range, habitat advice, then duplicate appeal on catches",
+    "Show size range, habitat advice, then arrange the museum for you",
     [100, 500, 2000],
   ],
 };
@@ -60,7 +61,15 @@ export const ornaments = [
   "Silver moon",
   "Crown of stars",
   "Fireflies",
+  // Brought by visitors whose requests are met
+  "Little lighthouse",
+  "Rowing boat",
+  "Paper lanterns",
+  "Stone lantern",
 ];
+const GIFTS = [9, 10, 11, 12];
+export const MAX_ORNAMENTS = 3;
+const MAX_EXTRA = 3;
 const m = () => S.aquarium;
 export const level = (k) => m().levels[k] || 0;
 export const discovered = () => Object.keys(S.sp).length;
@@ -73,7 +82,9 @@ export function requirement(i) {
 }
 export const owned = (i) => (i === HOLD ? level("hold") > 0 : !!m().tanks[i] && unlocked());
 export const capacity = (i) =>
-  i === HOLD ? 4 * level("hold") : exhibits[i].size + 2 * level("space");
+  i === HOLD
+    ? 4 * level("hold")
+    : exhibits[i].size + 2 * level("space") + (m().tanks[i]?.extra || 0);
 export const residents = (i) => m().fish.filter((p) => p.tank === i);
 export const room = (i) => owned(i) && residents(i).length < capacity(i);
 export const destinations = () =>
@@ -86,7 +97,6 @@ export const displayName = (p) => (p.lit ? "Moonlit " : "") + BY[p.id].name;
 export const quality = (p) => ["Ordinary", "Fine", "Exceptional", "Trophy"][p.grade];
 export const appeal = (p) =>
   [2, 5, 12, 20][BY[p.id].r] * (p.lit ? 2 : 1) * (p.grade === 3 ? 1.5 : 1);
-export const schooling = (id) => ["sprat", "minnow", "window", "glass", "smelt"].includes(id);
 export function specimen(f, cm, q, weather) {
   return {
     id: f.id,
@@ -152,12 +162,13 @@ export const nextRank = [
   [16, 500, 2],
   [24, 2000, 4],
 ];
+export const requestsMet = () => m().done.length + m().asked;
 function reputation() {
   const a = m();
   a.record = Math.max(a.record, kinds(allShown()));
   while (a.rank < 5) {
     const [count, visitors, jobs] = nextRank[a.rank];
-    if (a.record < count || a.visitors < visitors || a.done.length < jobs) break;
+    if (a.record < count || a.visitors < visitors || requestsMet() < jobs) break;
     a.rank++;
     if (a.rank === 5 && !S.own.includes("midnight")) S.own.push("midnight");
   }
@@ -172,34 +183,237 @@ export function newStars() {
 }
 export const offlineHours = () => 8 + level("care") * 4;
 export const ticket = () => (2 + level("tickets")) * (1 + 0.25 * level("shop"));
-export function share(p, fish) {
-  const copies = fish
-    .filter((f) => f.id === p.id)
-    .sort((a, b) => appeal(b) - appeal(a) || a.uid - b.uid);
-  const index = copies.indexOf(p);
-  return appeal(p) / (schooling(p.id) && index < 3 ? 1 : 1 + index);
+const best = (a, b) => appeal(b) - appeal(a) || (a.uid ?? Infinity) - (b.uid ?? Infinity);
+// What every fish on display is worth to visitors. Each bonus belongs to the fish that qualify for
+// it, so a newcomer never costs the others theirs. Copies of a kind count across the whole museum:
+// the most valuable earns in full, the second half, and so on. Together this means that one more
+// fish on display can never lower the total.
+export function values(all = m().fish, tanks = m().tanks) {
+  const result = new Map(),
+    copies = new Map();
+  for (const i of Object.keys(tanks)) {
+    const t = tanks[i],
+      fish = all.filter((p) => p.tank === +i),
+      ids = new Set(fish.map((p) => p.id)),
+      waters = WATERS.map((_, w) => [...ids].filter((id) => BY[id].w === w).length),
+      finest = new Map();
+    for (const p of fish)
+      if (!finest.has(p.id) || best(p, finest.get(p.id)) < 0) finest.set(p.id, p);
+    for (const p of fish) {
+      const w = BY[p.id].w,
+        bonuses = [];
+      if (ids.size > 1 && finest.get(p.id) === p) bonuses.push(["Variety", 15]);
+      if (waters[w] > 1) bonuses.push(["Same water", 20]);
+      if (w === t.habitat) bonuses.push(["Scenery", 15]);
+      if (waters[w] === 8) bonuses.push(["Complete set", 40]);
+      if (t.premium) bonuses.push(["Premium frame", 25]);
+      if (level("lights")) bonuses.push(["Lighting", 15 * level("lights")]);
+      const full = appeal(p) * (1 + bonuses.reduce((s, b) => s + b[1], 0) / 100);
+      result.set(p, { bonuses, full });
+      if (!copies.has(p.id)) copies.set(p.id, []);
+      copies.get(p.id).push(p);
+    }
+  }
+  for (const [id, list] of copies) {
+    list.sort((a, b) => result.get(b).full - result.get(a).full || best(a, b));
+    list.forEach((p, index) => {
+      const v = result.get(p);
+      v.copy = schooling(id) && index < 3 ? 1 : 1 + index;
+      v.worth = v.full / v.copy;
+    });
+  }
+  return result;
 }
-export function stats(i, now = Date.now()) {
+const FED = 0.1;
+const perPoint = () => 1 + 0.2 * level("ads");
+export function stats(i, now = Date.now(), worth = values()) {
   const fish = residents(i),
-    t = m().tanks[i],
-    bonuses = [];
-  const count = kinds(fish),
-    native = fish.length && fish.every((p) => BY[p.id].w === BY[fish[0].id].w);
-  if (count > 1 && count === fish.length) bonuses.push(["All different", 15]);
-  if (native && count > 1) bonuses.push(["Same water", 20]);
-  if (native && BY[fish[0].id].w === t.habitat) bonuses.push(["Habitat", 15]);
-  if (native && count === 8) bonuses.push(["Complete set", 40]);
-  if (t.premium) bonuses.push(["Premium exhibit", 25]);
-  if (level("lights")) bonuses.push(["Lighting", 15 * level("lights")]);
-  const base = fish.reduce((s, p) => s + share(p, fish), 0);
-  const factor = 1 + bonuses.reduce((s, b) => s + b[1], 0) / 100;
-  const fed = t.fed > now;
-  if (fed) bonuses.push(["Fed", 10]);
-  const perPoint = base * (1 + 0.2 * level("ads"));
-  const visitors = perPoint * (factor + (fed ? 0.1 : 0));
-  return { fish, base, bonuses, visitors, rate: visitors * ticket(), perPoint, factor };
+    counts = new Map();
+  let points = 0,
+    base = 0;
+  for (const p of fish) {
+    const v = worth.get(p);
+    points += v.worth;
+    base += appeal(p) / v.copy;
+    for (const [name, percent] of v.bonuses) {
+      const entry = counts.get(name) || [name, percent, 0];
+      entry[2]++;
+      counts.set(name, entry);
+    }
+  }
+  const fed = m().tanks[i].fed > now,
+    hourly = points * perPoint(),
+    visitors = hourly * (fed ? 1 + FED : 1);
+  return {
+    fish,
+    base,
+    points,
+    fed,
+    hourly,
+    visitors,
+    rate: visitors * ticket(),
+    bonuses: [...counts.values()],
+  };
 }
-export const rate = () => Object.keys(m().tanks).reduce((sum, i) => sum + stats(+i).rate, 0);
+export function rate(all = m().fish, tanks = m().tanks, now = Date.now()) {
+  let points = 0;
+  for (const [p, v] of values(all, tanks))
+    points += v.worth * (tanks[p.tank].fed > now ? 1 + FED : 1);
+  return points * perPoint() * ticket();
+}
+
+// What income would become after some moves, leaving out food, which soon wears off.
+// Each change is [fish, tank], or [fish, null] for a release. A new catch works the same way.
+const kindsFrom = (fish, i, w) => kinds(fish.filter((p) => p.tank === i && BY[p.id].w === w));
+export function forecast(changes) {
+  const now = m().fish,
+    moved = new Set(changes.map(([p]) => p)),
+    next = now.filter((p) => !moved.has(p));
+  for (const [p, tank] of changes) if (tank !== null) next.push({ ...p, tank });
+  const [p, tank] = changes[0],
+    w = BY[p.id].w,
+    done = tank !== null && tank !== HOLD && kindsFrom(next, tank, w) === 8;
+  return {
+    gain: rate(next, undefined, Infinity) - rate(now, undefined, Infinity),
+    set: done && kindsFrom(now, tank, w) < 8 ? w : null,
+  };
+}
+// The water an exhibit is closest to completing, and where its eight kinds are now.
+export function setOf(i) {
+  const fish = residents(i),
+    { habitat } = m().tanks[i];
+  let water = habitat;
+  WATERS.forEach((_, w) => {
+    if (kindsFrom(fish, i, w) > kindsFrom(fish, i, water)) water = w;
+  });
+  const members = FISH.filter((f) => f.w === water).map((f) => {
+    const own = m().fish.filter((p) => p.id === f.id);
+    return { f, here: own.some((p) => p.tank === i), elsewhere: own.find((p) => p.tank !== i) };
+  });
+  return { water, members, count: members.filter((e) => e.here).length };
+}
+// The one change that would help an exhibit most.
+export function advice(i) {
+  const a = m(),
+    t = a.tanks[i],
+    fish = residents(i),
+    options = [];
+  if (!fish.length) return null;
+  const before = rate(undefined, undefined, Infinity);
+  for (let w = 0; w < S.open; w++)
+    if (w !== t.habitat)
+      options.push({
+        kind: "scenery",
+        w,
+        gain: rate(a.fish, { ...a.tanks, [i]: { ...t, habitat: w } }, Infinity) - before,
+      });
+  for (const p of residents(HOLD)) {
+    if (p.fav) continue;
+    if (room(i)) options.push({ kind: "move", p, gain: forecast([[p, i]]).gain });
+    else
+      for (const q of fish)
+        if (!q.fav)
+          options.push({
+            kind: "swap",
+            p,
+            q,
+            gain: forecast([
+              [p, i],
+              [q, HOLD],
+            ]).gain,
+          });
+  }
+  options.sort((x, y) => y.gain - x.gain);
+  if (options[0]?.gain >= 1) return options[0];
+  const { water, count } = setOf(i);
+  return count >= 4 && count < 8 && capacity(i) >= 8
+    ? { kind: "set", w: water, left: 8 - count }
+    : null;
+}
+
+// A better home for everyone. Favourites stay where they are and nobody is released.
+export function arrange(limit = 80) {
+  const a = m(),
+    places = destinations(),
+    score = (fish) => rate(fish, undefined, Infinity),
+    copy = () => a.fish.map((p) => ({ ...p }));
+  // Start by keeping each water together: the fullest sets go into the exhibits that suit them.
+  const fresh = copy(),
+    waiting = new Set(fresh.filter((p) => !p.fav));
+  for (const p of waiting) p.tank = null;
+  const space = (i) => capacity(i) - fresh.filter((p) => p.tank === i).length;
+  const put = (p, i) => {
+    p.tank = i;
+    waiting.delete(p);
+  };
+  const sets = WATERS.map((_, w) => {
+    const kind = new Map();
+    for (const p of [...waiting].filter((p) => BY[p.id].w === w).sort(best))
+      if (!kind.has(p.id)) kind.set(p.id, p);
+    return { w, fish: [...kind.values()] };
+  }).sort((x, y) => y.fish.length - x.fish.length || y.w - x.w);
+  for (const { w, fish } of sets) {
+    const home = places
+      .filter((i) => i !== HOLD && space(i) > 0)
+      .sort((x, y) => {
+        const fits = (i) => space(i) >= fish.length;
+        return (
+          fits(y) - fits(x) ||
+          (a.tanks[y].habitat === w) - (a.tanks[x].habitat === w) ||
+          (fits(x) ? space(x) - space(y) : space(y) - space(x))
+        );
+      })[0];
+    if (home !== undefined) for (const p of fish.slice(0, space(home))) put(p, home);
+  }
+  for (const p of [...waiting].sort(best)) {
+    let home = HOLD,
+      top = -1;
+    for (const i of places) {
+      if (i === HOLD || space(i) <= 0) continue;
+      p.tank = i;
+      const n = score(fresh.filter((q) => q.tank !== null));
+      if (n > top) [top, home] = [n, i];
+    }
+    put(p, home);
+  }
+  // Then improve the better of the two layouts by trading places, for a moment at most.
+  const current = copy(),
+    before = score(current);
+  const layout = score(fresh) > before ? fresh : current;
+  let now = score(layout),
+    better = true;
+  const end = performance.now() + limit,
+    free = layout.filter((p) => !p.fav);
+  while (better && performance.now() < end) {
+    better = false;
+    for (let x = 0; x < free.length && performance.now() < end; x++)
+      for (let y = x + 1; y < free.length; y++) {
+        const p = free[x],
+          q = free[y];
+        if (p.tank === q.tank || (p.id === q.id && appeal(p) === appeal(q))) continue;
+        [p.tank, q.tank] = [q.tank, p.tank];
+        const n = score(layout);
+        if (n > now + 1e-9) {
+          now = n;
+          better = true;
+        } else [p.tank, q.tank] = [q.tank, p.tank];
+      }
+  }
+  return { gain: now - before, homes: new Map(layout.map((p) => [p.uid, p.tank])) };
+}
+// Put everyone where a list of homes says, and return the old homes so it can be undone.
+export function settleInto(homes) {
+  settle();
+  const { fish } = m(),
+    old = new Map(fish.map((p) => [p.uid, p.tank])),
+    count = new Map();
+  if (homes.size !== fish.length || fish.some((p) => !homes.has(p.uid))) return null;
+  for (const i of homes.values()) count.set(i, (count.get(i) || 0) + 1);
+  for (const [i, n] of count) if (!owned(i) || n > capacity(i)) return null;
+  for (const p of fish) p.tank = homes.get(p.uid);
+  reputation();
+  return old;
+}
 
 // Account for the old layout before moving a fish or changing a price.
 // Fractions stay in the till. Each fish gets its proportional share of visits.
@@ -220,20 +434,21 @@ export function settle(now = Date.now()) {
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   if (from < midnight) a.today = 0;
   if (!from || !a.fish.length) return;
-  const end = Math.min(now, from + offlineHours() * HOUR);
+  const end = Math.min(now, from + offlineHours() * HOUR),
+    worth = values();
   for (const [i, t] of Object.entries(a.tanks)) {
-    const { fish, base, perPoint, factor } = stats(+i, from);
-    if (!base) continue;
+    const { fish, points, hourly } = stats(+i, from, worth);
+    if (!points) continue;
     const visitsSince = (start) => {
       const fed = Math.max(0, Math.min(t.fed, end) - start);
-      return (perPoint * (Math.max(0, end - start) * factor + fed * 0.1)) / HOUR;
+      return (hourly * (Math.max(0, end - start) + fed * FED)) / HOUR;
     };
     const visits = visitsSince(from);
     a.today += visitsSince(Math.max(from, midnight));
     a.visitors += visits;
     a.till += visits * ticket();
     for (const p of fish) {
-      const v = (visits * share(p, fish)) / base;
+      const v = (visits * worth.get(p).worth) / points;
       p.visitors += v;
       p.earned += v * ticket();
     }
@@ -284,7 +499,7 @@ export function expand(i) {
   const e = exhibits[i];
   if (!e || !unlocked() || m().tanks[i] || requirement(i) || S.coins < e.cost) return false;
   S.coins -= e.cost;
-  m().tanks[i] = { habitat: Math.min(e.water, S.open - 1), fed: 0, decor: 0 };
+  m().tanks[i] = { habitat: Math.min(e.water, S.open - 1), fed: 0, decor: [] };
   return true;
 }
 export function upgrade(key) {
@@ -305,6 +520,85 @@ export function claim(n) {
   reputation();
   return true;
 }
+// Two requests from visitors are always open. Meeting one brings the next.
+const unclaimed = () =>
+  GIFTS.filter((n) => !m().gifts.includes(n) && !m().asks.some((q) => q.gift === n));
+const roomToGrow = () => Object.values(m().tanks).some((t) => (t.extra || 0) < MAX_EXTRA);
+function nextAsk(gift) {
+  const a = m();
+  if (gift === undefined) {
+    // Every third brings something for the tanks and every third an extra place.
+    const turn = a.askTurn++ % 3;
+    gift = turn === 1 ? unclaimed()[0] || 0 : turn === 2 && roomToGrow() ? "place" : 0;
+  }
+  const ask = newAsk({
+    known: (id) => !!S.sp[id],
+    open: S.open,
+    bea: chapter2(),
+    room: Math.max(...Object.keys(a.tanks).map((i) => capacity(+i))),
+    after: a.serial,
+    avoid: a.asks.map((q) => q.t).concat(a.lastAsk || []),
+  });
+  a.lastAsk = ask.t;
+  return { ...ask, gift };
+}
+export function openAsks() {
+  const a = m();
+  if (a.rank < 2) return [];
+  while (a.asks.length < 2) a.asks.push(nextAsk());
+  return a.asks;
+}
+const exhibitFor = (ask) => Object.keys(m().tanks).find((i) => answers(ask, residents(+i)));
+export const answered = (ask) => exhibitFor(ask) !== undefined;
+export function claimAsk(k) {
+  settle();
+  const a = m(),
+    ask = a.asks[k],
+    i = ask && exhibitFor(ask);
+  if (i === undefined) return false;
+  credit(ask.pay);
+  if (ask.gift === "place") {
+    const grow = [a.tanks[i], ...Object.values(a.tanks)].find((t) => (t.extra || 0) < MAX_EXTRA);
+    if (grow) grow.extra = (grow.extra || 0) + 1;
+  } else if (ask.gift && !a.gifts.includes(ask.gift)) a.gifts.push(ask.gift);
+  a.asked++;
+  a.asks[k] = nextAsk();
+  reputation();
+  return true;
+}
+// Ask somebody else instead. The present stays on offer, so passing never costs one.
+export function passAsk(k) {
+  const a = m();
+  if (!a.asks[k]) return false;
+  a.asks[k] = nextAsk(a.asks[k].gift);
+  return true;
+}
+export const ornamentsOwned = () =>
+  ornaments
+    .map((_, n) => n)
+    .filter(
+      (n) =>
+        (n >= 1 && n <= 6 && m().done.includes(n - 1)) ||
+        (n === 7 && m().rank === 5) ||
+        (n === 8 && m().rank >= 3) ||
+        m().gifts.includes(n),
+    );
+// Up to three ornaments. A fourth takes the place of the one put in first.
+export function toggleOrnament(i, n) {
+  const t = m().tanks[i];
+  if (!t || !ornamentsOwned().includes(n)) return false;
+  if (t.decor.includes(n)) t.decor = t.decor.filter((x) => x !== n);
+  else t.decor = [...t.decor, n].slice(-MAX_ORNAMENTS);
+  return true;
+}
+export function scenery(i, w) {
+  settle();
+  const t = m().tanks[i];
+  if (!t || w < 0 || w >= S.open) return false;
+  t.habitat = w;
+  return true;
+}
+
 // Two residents trade places, so full tanks can be rearranged without releasing anyone.
 export function swap(p, q) {
   settle();
@@ -320,6 +614,15 @@ export function feed(i, now = Date.now()) {
   if (!t || !residents(i).length || t.fed > now) return false;
   t.fed = now + HOUR;
   return true;
+}
+export const hungry = () =>
+  Object.keys(m().tanks)
+    .map(Number)
+    .filter((i) => residents(i).length && m().tanks[i].fed <= Date.now());
+export function feedAll() {
+  const all = hungry();
+  for (const i of all) feed(i);
+  return all.length;
 }
 
 export const premiumCost = 5000;

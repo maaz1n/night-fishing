@@ -39,7 +39,24 @@ const {
   promote,
   swap,
   newStars,
+  owned,
+  residents,
+  destinations,
+  forecast,
+  advice,
+  setOf,
+  arrange,
+  settleInto,
+  openAsks,
+  answered,
+  claimAsk,
+  passAsk,
+  feedAll,
+  toggleOrnament,
+  scenery,
 } = await import("../js/aquarium.js");
+
+const { askTitle, askLine, askGoal, askFrom } = await import("../js/visitors.js");
 
 let time;
 const close = (n, expected) => assert.ok(Math.abs(n - expected) < 1e-7, `${n} != ${expected}`);
@@ -201,10 +218,10 @@ test("feeding expires precisely, caps apply once and collections preserve fracti
   close(rate(), 4.6);
   assert.ok(feed(0));
   assert.ok(!feed(0));
-  close(rate(), 5);
+  close(rate(), 5.06);
   pass(12);
-  close(S.aquarium.till, 5 + 7 * 4.6);
-  close(S.aquarium.today, 1.25 + 7 * 2.3);
+  close(S.aquarium.till, 5.06 + 7 * 4.6);
+  close(S.aquarium.today, 1.265 + 7 * 2.3);
   close(p.earned, S.aquarium.till);
   close(p.visitors, S.aquarium.visitors);
   const before = S.coins;
@@ -212,11 +229,11 @@ test("feeding expires precisely, caps apply once and collections preserve fracti
   assert.equal(collect(), 0);
   assert.equal(S.coins, before + 37);
   assert.equal(S.earned, 37);
-  close(S.aquarium.till, 0.2);
+  close(S.aquarium.till, 0.26);
   assert.ok(upgrade("care"));
   assert.equal(offlineHours(), 12);
   pass(30);
-  close(S.aquarium.till, 0.2 + 12 * 4.6);
+  close(S.aquarium.till, 0.26 + 12 * 4.6);
   close(S.aquarium.today, 0);
 });
 
@@ -249,7 +266,7 @@ test("a corrected clock restarts tickets and keeps the feeding time that was lef
   close(S.aquarium.till, till);
   close(S.aquarium.tanks[0].fed - time, HOUR);
   pass(1);
-  close(S.aquarium.till, till + 2 * 1.25 * 2);
+  close(S.aquarium.till, till + 2 * 1.15 * 1.1 * 2);
 });
 
 test("each new star is announced once, also after a reload", () => {
@@ -276,7 +293,7 @@ test("schooling, duplicates and exhibit bonuses affect the correct tank", () => 
   S.open = 2;
   assert.ok(expand(2));
   for (const f of FISH.slice(8, 16)) assert.ok(keep(caught(f.id), 2));
-  close(stats(2).factor, 1.9);
+  close(stats(2).points / stats(2).base, 1.9);
   assert.equal(stats(2).fish.length, 8);
   assert.ok(expand(1));
   keep(caught("perch"), 1);
@@ -336,4 +353,248 @@ test("all six requests are achievable and paid once, with permanent ranks and re
   for (const p of [...S.aquarium.fish]) move(p, null);
   assert.equal(S.aquarium.rank, 5);
   assert.deepEqual(S.own, ["midnight"]);
+});
+
+const museumOf = (tanks) => {
+  sketch(64);
+  S.sent = 3;
+  S.open = 8;
+  S.coins = 1e9;
+  for (let i = 1; i < 8; i++) assert.ok(expand(i));
+  tanks.forEach((ids, i) => ids.forEach((id) => assert.ok(keep(caught(id), i), `${id} in ${i}`)));
+};
+const waterOf = (w) => FISH.filter((f) => f.w === w).map((f) => f.id);
+const legends = FISH.filter((f) => f.r === 3).map((f) => f.id);
+// The same random numbers on every run
+function seeded(seed) {
+  return () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+}
+
+test("a newcomer keeps the bonuses of a complete set", () => {
+  museumOf([[], [], waterOf(1)]);
+  upgrade("space");
+  close(rate(), 190);
+  for (const id of ["sprat", "master", "gran"]) {
+    const before = rate(),
+      p = caught(id),
+      { gain, set } = forecast([[p, 2]]);
+    assert.ok(gain > 0, id);
+    assert.equal(set, null);
+    assert.ok(keep(p, 2));
+    close(rate() - before, gain);
+    move(p, null);
+  }
+});
+
+test("another fish on display never lowers the total, whatever the museum looks like", () => {
+  museumOf([]);
+  for (const k of ["space", "space", "lights", "ads"]) upgrade(k);
+  S.aquarium.tanks[3].premium = true;
+  const random = seeded(7);
+  for (let round = 0; round < 60; round++) {
+    S.aquarium.fish = [];
+    for (let i = 0; i < 8; i++) S.aquarium.tanks[i].habitat = Math.floor(random() * 8);
+    // A narrow choice of species, so that there are many copies
+    const pool = FISH.filter(() => random() < 0.35);
+    for (let n = 0; n < 60; n++) {
+      const i = Math.floor(random() * 8),
+        before = rate();
+      const p = caught(pool[Math.floor(random() * pool.length)].id, random(), random() < 0.1);
+      if (!keep(p, i)) continue;
+      assert.ok(rate() >= before - 1e-9, `round ${round}, fish ${n}`);
+    }
+  }
+});
+
+test("a real collection earns more than the same legends in every tank", () => {
+  museumOf([[], [], ...[0, 1, 2, 3, 4, 5].map(waterOf)]);
+  for (let i = 2; i < 8; i++) scenery(i, i - 2);
+  const collection = rate();
+  close(collection, 6 * 190);
+  S.aquarium.fish = [];
+  for (let i = 2; i < 8; i++) for (const id of legends) keep(caught(id), i);
+  assert.ok(rate() < collection, `${rate()} < ${collection}`);
+});
+
+test("copies count across tanks, the most valuable first, and storage does not count", () => {
+  museumOf([["perch"], ["perch"]]);
+  S.aquarium.tanks[0].habitat = 0;
+  S.aquarium.tanks[1].habitat = 1;
+  close(stats(0).points, 2 * 1.15);
+  close(stats(1).points, 1);
+  upgrade("hold");
+  const p = caught("perch", 0.98, true);
+  keep(p, HOLD);
+  close(stats(1).points, 1);
+  assert.ok(forecast([[p, HOLD]]).gain === 0);
+  move(p, 1);
+  close(stats(1).points, 6 + 2 / 3);
+  close(stats(0).points, (2 * 1.15) / 2);
+});
+
+test("forecasts match what then happens, and announce a finished set", () => {
+  museumOf([["perch"], [], waterOf(1).slice(1)]);
+  scenery(2, 1);
+  const last = caught("minnow");
+  const { gain, set } = forecast([[last, 2]]);
+  assert.equal(set, 1);
+  const before = rate();
+  keep(last, 2);
+  close(rate() - before, gain);
+  const [perch] = residents(0),
+    [carp] = residents(2),
+    trade = forecast([
+      [perch, 2],
+      [carp, 0],
+    ]).gain,
+    old = rate();
+  swap(perch, carp);
+  close(rate() - old, trade);
+  close(forecast([[perch, null]]).gain < 0 ? 1 : 0, 1);
+});
+
+test("advice names a change that really helps, and the outlines show what is missing", () => {
+  museumOf([[], [], waterOf(1).slice(0, 6)]);
+  scenery(2, 4);
+  assert.deepEqual([advice(2).kind, advice(2).w], ["scenery", 1]);
+  const before = rate(),
+    { gain } = advice(2);
+  scenery(2, 1);
+  close(rate() - before, gain);
+  assert.deepEqual(advice(2), { kind: "set", w: 1, left: 2 });
+  assert.equal(setOf(2).count, 6);
+  assert.equal(setOf(2).members.filter((e) => !e.here).length, 2);
+  upgrade("hold");
+  keep(caught("gran"), HOLD);
+  assert.equal(advice(2).kind, "move");
+  assert.equal(setOf(2).members.find((e) => e.f.id === "gran").elsewhere.tank, HOLD);
+  assert.equal(advice(0), null);
+});
+
+test("arranging never loses a fish, a coin of income or a favourite's place, and can be undone", () => {
+  const random = seeded(3);
+  museumOf([]);
+  upgrade("hold");
+  for (let round = 0; round < 8; round++) {
+    S.aquarium.fish = [];
+    for (let n = 0; n < 70; n++) {
+      const homes = destinations().filter((i) => residents(i).length < capacity(i));
+      const p = caught(FISH[Math.floor(random() * 64)].id, random(), random() < 0.1);
+      if (keep(p, homes[Math.floor(random() * homes.length)])) p.fav = random() < 0.15;
+    }
+    const homes = new Map(S.aquarium.fish.map((p) => [p.uid, p.tank])),
+      before = rate(),
+      plan = arrange(40);
+    assert.ok(plan.gain > 0);
+    const old = settleInto(plan.homes);
+    assert.deepEqual(old, homes);
+    close(rate() - before, plan.gain);
+    assert.equal(S.aquarium.fish.length, homes.size);
+    for (const i of destinations()) assert.ok(residents(i).length <= capacity(i));
+    for (const p of S.aquarium.fish) if (p.fav) assert.equal(p.tank, homes.get(p.uid));
+    assert.ok(settleInto(old));
+    close(rate(), before);
+  }
+  const some = new Map([...arrange(1).homes].slice(1));
+  assert.equal(settleInto(some), null, "someone has no home");
+});
+
+test("two requests stay open, need a new catch, pay once and bring presents", () => {
+  assert.deepEqual(openAsks(), []);
+  museumOf([[], [], waterOf(0)]);
+  for (let i = 0; i < 3; i++) upgrade("space");
+  const a = S.aquarium;
+  assert.equal(a.rank, 2);
+  const gifts = [],
+    kinds = new Set();
+  let places = 0;
+  for (let n = 0; n < 200; n++) {
+    const asks = openAsks();
+    assert.equal(asks.length, 2);
+    const ask = asks[n % 2];
+    kinds.add(ask.t);
+    for (const text of [askTitle(ask), askLine(ask), askGoal(ask), askFrom(ask)])
+      assert.ok(text && !/undefined|NaN/.test(text), text);
+    assert.ok(ask.pay >= 10);
+    a.fish = a.fish.filter((p) => p.tank !== 7);
+    // Nobody already here is enough
+    assert.ok(!answered(ask), askGoal(ask));
+    assert.ok(!claimAsk(n % 2));
+    // Whatever is asked for can be brought from the water
+    const fits = FISH.flatMap((f) =>
+      [0, 0.97].map((q) => Object.assign(caught(f.id, q), { personality: ask.mood || "Shy" })),
+    ).filter((p) => {
+      const alone = { ...p, uid: 1e9, tank: 7 };
+      a.fish.push(alone);
+      const yes = answered({ ...ask, n: 1 });
+      a.fish.pop();
+      return yes;
+    });
+    const used = new Set();
+    for (let k = 0; residents(7).length < ask.n; k++) {
+      const p = { ...fits[k % fits.length] };
+      if (!["mood", "school"].includes(ask.t) && used.has(p.id)) continue;
+      used.add(p.id);
+      assert.ok(keep(p, 7));
+    }
+    assert.ok(answered(ask), askGoal(ask));
+    const coins = S.coins;
+    assert.ok(claimAsk(n % 2));
+    assert.equal(S.coins, coins + ask.pay);
+    if (ask.gift === "place") places++;
+    else if (ask.gift) gifts.push(ask.gift);
+  }
+  assert.equal(a.asked, 200);
+  assert.deepEqual(
+    [...gifts].sort((x, y) => x - y),
+    [9, 10, 11, 12],
+  );
+  assert.deepEqual(
+    [...a.gifts].sort((x, y) => x - y),
+    [9, 10, 11, 12],
+  );
+  assert.ok(places >= 24);
+  assert.ok(Object.values(a.tanks).every((t) => t.extra === 3));
+  assert.equal(capacity(0), 3 + 6 + 3);
+  assert.equal(kinds.size, 9);
+});
+
+test("passing on a request keeps its present on offer, and Bea waits for chapter two", () => {
+  sketch(16);
+  S.open = 2;
+  for (const id of ["perch", "goby", "sprat"]) keep(caught(id), 0);
+  openAsks();
+  S.aquarium.asks[0].gift = 9;
+  for (let n = 0; n < 200; n++) {
+    assert.ok(passAsk(0));
+    assert.equal(S.aquarium.asks[0].gift, 9);
+    assert.notEqual(S.aquarium.asks[0].who, "b");
+    assert.ok(S.aquarium.asks[0].n <= capacity(0));
+  }
+  assert.equal(S.aquarium.asked, 0);
+});
+
+test("feeding everyone, three ornaments and older saves with one", () => {
+  museumOf([["perch"], ["carp"]]);
+  assert.equal(feedAll(), 2);
+  assert.equal(feedAll(), 0);
+  S.aquarium.done = [0, 1, 2, 3];
+  assert.ok(!toggleOrnament(0, 5), "not earned");
+  for (const n of [1, 2, 3, 4]) assert.ok(toggleOrnament(0, n));
+  assert.deepEqual(S.aquarium.tanks[0].decor, [2, 3, 4]);
+  toggleOrnament(0, 3);
+  assert.deepEqual(S.aquarium.tanks[0].decor, [2, 4]);
+  const old = structuredClone(S);
+  old.aquarium.tanks[0].decor = 2;
+  old.aquarium.tanks[1].decor = 0;
+  for (const k of ["asks", "asked", "askTurn", "gifts", "front"]) delete old.aquarium[k];
+  assert.ok(adopt(old));
+  assert.deepEqual(S.aquarium.tanks[0].decor, [2]);
+  assert.deepEqual(S.aquarium.tanks[1].decor, []);
+  assert.equal(S.aquarium.asked, 0);
+  settle();
+  assert.ok(owned(0));
 });
