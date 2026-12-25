@@ -5,6 +5,7 @@ Object.defineProperty(globalThis, "localStorage", { value: { getItem: () => null
 globalThis.matchMedia = () => ({ matches: false });
 const { newLife, dropFood, greet, swim, MEAL } = await import("../js/swim.js");
 const { drawFish } = await import("../js/fish.js");
+const { bend, wrap } = await import("../js/turn.js");
 
 const W = 390,
   H = 300,
@@ -282,6 +283,82 @@ test("fish lean into a climb, turn round swiftly and work harder when they hurry
     else assert.ok(turns > 0, `${id} never turned`);
     assert.ok(busy > 0.7 && idle < 0.3, `${id} ${idle} to ${busy}`);
     assert.ok(blinks > 10 && blinks < 60 && gulps > 10, `${id} ${blinks} ${gulps}`);
+  }
+});
+
+test("the head leads a turn, the tail follows, and both settle", () => {
+  for (const id of ["bream", "ribbon", "lily", "naut", "velvet", "pony"]) {
+    let widest = 0,
+      settled = 0;
+    watch(newLife(), bodies([id]), 120, {
+      each(seen) {
+        const { head, tail, face, pose } = seen.get(1);
+        for (const a of [head, tail]) assert.ok(a > -0.02 && a < Math.PI + 0.02, `${id} ${a}`);
+        assert.equal(face, Math.cos(head));
+        widest = Math.max(widest, Math.abs(head - tail));
+        if (pose.turn < 0.001 && Math.abs(head - tail) < 0.02) settled++;
+      },
+    });
+    assert.ok(widest > 0.7 && widest < 2.2, `${id} bends ${widest}`);
+    assert.ok(settled > 600, `${id} never straightens`);
+  }
+});
+
+test("a bent body keeps its length and goes round its middle", () => {
+  const n = 272,
+    step = 1.36 / n;
+  for (const [head, tail] of [
+    [0, 0],
+    [1.6, 0.4],
+    [Math.PI, 1.9],
+  ]) {
+    const { x, z } = bend("fish", head, tail, n, step);
+    let long = 0,
+      sum = 0,
+      count = 0;
+    for (let i = 1; i <= n; i++) long += Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]);
+    for (let i = 0; i <= n; i++)
+      if (Math.abs((i + 0.5) * step - 0.68) <= 0.5) {
+        sum += x[i];
+        count++;
+        assert.ok(z[i] <= 1e-6);
+      }
+    assert.ok(Math.abs(long - 1.36) < 0.01, `${long}`);
+    assert.ok(Math.abs(sum / count) < 1e-5);
+  }
+});
+
+test("a wrapped picture is itself side on, mirrored the other way and whole in between", () => {
+  // A ball, red in front and blue behind
+  const W = 136,
+    H = 80,
+    scale = 100,
+    from = new Uint8ClampedArray(W * H * 4),
+    body = new Float32Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const u = (x + 0.5 - W / 2) / scale,
+        v = (y + 0.5 - H / 2) / scale,
+        r = 0.09 - u * u - v * v;
+      if (r <= 0) continue;
+      body[y * W + x] = Math.sqrt(r);
+      from.set(u > 0 ? [255, 0, 0, 255] : [0, 0, 255, 255], (y * W + x) * 4);
+    }
+  const turned = (angle) => {
+    const to = new Uint8ClampedArray(W * H * 4);
+    wrap(from, to, W, H, scale, { body, out: body }, bend("fish", angle, angle, W, 1 / scale));
+    return to;
+  };
+  const dot = (data, x, y) => [...data.slice((y * W + x) * 4, (y * W + x) * 4 + 4)];
+  for (const x of [45, 60, 76, 90]) {
+    assert.deepEqual(dot(turned(0), x, 40), dot(from, x, 40), `${x}`);
+    assert.deepEqual(dot(turned(Math.PI), x, 40), dot(from, W - 1 - x, 40), `${x}`);
+  }
+  // A ball is as wide from every side, with no gap down the middle, and faces us red.
+  const front = turned(Math.PI / 2);
+  for (let x = 41; x < 95; x++) {
+    const [red, , blue, alpha] = dot(front, x, 40);
+    assert.ok(alpha === 255 && red > 200 && blue === 0, `${x}: ${dot(front, x, 40)}`);
   }
 });
 

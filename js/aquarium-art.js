@@ -1,8 +1,8 @@
 import { BY, litOf, WATERS } from "./data.js";
 import { calm, rng, TAU } from "./util.js";
-import { drawFish } from "./fish.js";
 import { freshness, newLife, standing, swim } from "./swim.js";
 import { ground, paintScene, sceneOf } from "./tank-scenes.js";
+import { drawTurning } from "./turn.js";
 
 const COLORS = [
   "",
@@ -20,8 +20,6 @@ const COLORS = [
   "#a9b7d4",
 ];
 const FIREFLIES = 8;
-// How wide a fish looks from the front, next to its length
-const SLIM = 0.18;
 // One ornament standing on the sand at x, y.
 export function paintOrnament(c, n, x, y, t, rand, dark) {
   const color = COLORS[n];
@@ -209,16 +207,14 @@ export function paintTank(
     oval(crumb.x * w, crumb.y * h, 2.4, 1.9, "#ffd287");
   }
   c.globalAlpha = 1;
-  for (const { p, f, x, y, length, face, beat, tilt, pose } of swimmers) {
+  for (const { p, f, x, y, length, face, head, tail, beat, tilt, pose } of swimmers) {
     if (Math.abs(x - left - seen / 2) > seen / 2 + length * 1.5) continue;
     if (p.uid === life.pick) glow(x, y, Math.max(30, length * 0.8), "#f6e3a87a");
     c.save();
     c.translate(x, y);
-    // Seen from the front a fish is thin, but it never blinks out.
-    c.scale((face < 0 ? -1 : 1) * Math.hypot(face, SLIM * (1 - face * face)), 1);
     // Side on it leans all the way. From the front the same lean would look far steeper.
-    c.rotate(tilt * Math.abs(face));
-    drawFish(c, f, length, beat, "color", null, pose);
+    c.rotate(tilt * face);
+    drawTurning(c, f, length, beat, pose, head, tail, scale);
     c.restore();
   }
   c.restore();

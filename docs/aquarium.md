@@ -34,7 +34,8 @@ Tap a swimming fish or select it in **Fish** to open a small sheet with its name
 - `STYLES` sets how each kind moves. Rays glide, jellyfish pulse up and sink, squid and nautilus jet backwards, and the octopus hovers. The crab, flounder and goby stay on the sand. Two or more of the same schooling species travel together.
 - Fish keep their places when others arrive or leave, and while going between the gallery and fullscreen.
 - A wide exhibit gives everyone more room. Speed and size go by the part on the screen, so fish shrink less in a full one and swim no faster.
-- Fish lean into a climb or a dive, brake and whip round to turn, and beat their tails wider and faster at speed. At rest they paddle with their fins, blink and breathe. Crabs, jellyfish and octopuses face the glass and never turn round.
+- Fish lean into a climb or a dive, brake to turn, and beat their tails wider and faster at speed. At rest they paddle with their fins, blink and breathe. Crabs, jellyfish and octopuses face the glass and never turn round.
+- A turning fish shows its face: the head leads, the body bends and the tail follows. `turn.js` wraps the side view from `drawFish` round a rounded body to draw this, only while a fish is turning. `LUMPS` gives the thickness of each kind, `SUPPLE` how far it bends. Rays are seen from above, so they swing round flat.
 - `drawFish` takes these as an optional pose. Without one it draws the fish as fishing and the sketchbook show it.
 - A handful of food is fourteen pieces. Each fish swims to a piece of its own and bites it, up to four times a handful and less in a full exhibit. The crab, flounder and goby wait for what sinks. Leftovers fade from the sand. This is only for show: feeding gives the same bonus whether or not anything is eaten.
 - A tapped fish turns to the finger and stays close by while its placard is open. It still comes for food.

@@ -2,6 +2,26 @@ import { clamp, TAU, rng, R, calm } from "./util.js";
 import { drawRelic } from "./relics.js";
 
 /* ---------- Drawing fish ---------- */
+// The light around a fish that glows
+function halo(c, f, L) {
+  if (!f.o.glow) return;
+  c.save();
+  c.scale(L, L);
+  c.globalCompositeOperation = "lighter";
+  c.globalAlpha *= 0.32;
+  const g = c.createRadialGradient(0, 0, 0.05, 0, 0, 0.75);
+  g.addColorStop(0, f.o.a || f.o.c);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  c.fillStyle = g;
+  c.fillRect(-0.8, -0.8, 1.6, 1.6);
+  c.restore();
+}
+// The wave that runs down an eel, and how thick it is, from its head at 0 to its tail at 1
+const coil = (o, t, stroke) => ({
+  wave: (u) => Math.sin(u * 7 - t * 4) * 0.085 * stroke * (0.25 + u),
+  thick: (u) =>
+    (o.thin ? 0.035 : 0.06) * (u < 0.12 ? 0.65 + u * 3 : 1) * (1 - Math.pow(u, 2.4) * 0.92),
+});
 // Facing right, centred on 0,0. mode: color | flat. A living fish also has a pose, each part from
 // 0 to 1: power (how hard it swims, a little over 1 in a dart), turn (how fast it is turning
 // round), blink and gulp (how far the eyes are shut and the mouth is open).
@@ -14,21 +34,10 @@ function drawFish(c, f, L, t, mode, col, pose) {
     gulp = pose ? pose.gulp : 0,
     // Strokes are small while it rests and wide when it is in a hurry.
     stroke = pose ? 0.45 + 0.65 * power : 1;
+  if (mode === "color") halo(c, f, L);
   c.save();
   c.scale(L, L);
   c.lineJoin = c.lineCap = "round";
-  if (!flat && o.glow && mode !== "paper") {
-    c.globalCompositeOperation = "lighter";
-    const a = c.globalAlpha;
-    c.globalAlpha = a * 0.32;
-    const g = c.createRadialGradient(0, 0, 0.05, 0, 0, 0.75);
-    g.addColorStop(0, o.a || o.c);
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    c.fillStyle = g;
-    c.fillRect(-0.8, -0.8, 1.6, 1.6);
-    c.globalAlpha = a;
-    c.globalCompositeOperation = "source-over";
-  }
   const eye = (x, y, r) => {
     if (flat) return;
     c.fillStyle = "#fffdf2";
@@ -61,15 +70,11 @@ function drawFish(c, f, L, t, mode, col, pose) {
   };
   if (f.form === "eel") {
     const n = 22,
-      th = o.thin ? 0.035 : 0.06,
+      { wave, thick } = coil(o, t, stroke),
       P = [];
     for (let i = 0; i <= n; i++) {
       const u = i / n;
-      P.push([
-        0.5 - u,
-        Math.sin(u * 7 - t * 4) * 0.085 * stroke * (0.25 + u),
-        th * (u < 0.12 ? 0.65 + u * 3 : 1) * (1 - Math.pow(u, 2.4) * 0.92),
-      ]);
+      P.push([0.5 - u, wave(u), thick(u)]);
     }
     const strip = (m, off) => {
       c.beginPath();
@@ -685,8 +690,8 @@ function drawFish(c, f, L, t, mode, col, pose) {
     // tail
     c.save();
     c.translate(-0.3, 0);
-    // It sweeps towards us and away, so it looks shorter at both ends of a beat and in a turn.
-    const reach = pose ? 1 - Math.min(0.62, 0.26 * power * beat * beat + 0.5 * pose.turn) : 1;
+    // It sweeps towards us and away, so it looks shorter at both ends of a beat.
+    const reach = pose ? 1 - 0.26 * power * beat * beat : 1;
     c.transform(reach, wag, 0, 1, 0, 0);
     c.fillStyle = C("f");
     c.beginPath();
@@ -1150,4 +1155,4 @@ function swimInto(cv, f, here) {
   frame();
 }
 
-export { drawFish, mouth, hangs, paintInto, swimInto };
+export { coil, drawFish, halo, mouth, hangs, paintInto, swimInto };

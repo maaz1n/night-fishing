@@ -350,7 +350,7 @@ export function swim(life, bodies, w, h, time, still = calm, seen = w) {
     s.from = s.x;
     if (g) s.way = g.x < w / 2 ? 1 : -1;
     if (s.style.front) s.way = 1;
-    s.angle = s.way > 0 ? 0 : Math.PI;
+    s.angle = s.rear = s.way > 0 ? 0 : Math.PI;
     placed.push(s);
     life.fish.set(s.p.uid, s);
   }
@@ -386,6 +386,8 @@ export function swim(life, bodies, w, h, time, still = calm, seen = w) {
         length: s.length * grown,
         bottom: s.bottom,
         face: Math.cos(s.angle),
+        head: s.angle,
+        tail: s.rear,
         beat: s.beat,
         tilt: s.tilt,
         // Fish that hold still are drawn as they are in the sketchbook.
@@ -492,6 +494,8 @@ const BLINK = 0.2,
 // Something that comes and goes once, from 0 up to 1 and back
 const moment = (t, length) => (t > 0 && t < length ? Math.sin((t / length) * Math.PI) : 0);
 
+// How closely the tail follows the head round
+const FOLLOW = 0.6;
 // How it holds itself: turning round, leaning into a climb or a dive, and how hard it works.
 function carry(s, now, size) {
   const { style } = s,
@@ -501,6 +505,8 @@ function carry(s, now, size) {
     s.spun +=
       ((s.way > 0 ? 0 : Math.PI) - s.angle) * s.spin * s.spin * STEP - 2 * s.spin * s.spun * STEP;
     s.angle += s.spun * STEP;
+    // The tail comes round after the head.
+    s.rear += (s.angle - s.rear) * (1 - Math.exp(-STEP * s.spin * FOLLOW));
   }
   // Those facing us lean the way they go. A squid goes backwards, so it leans the other way.
   const lean = style.front
