@@ -1,3 +1,4 @@
+import { settle } from "./aquarium.js";
 import { KEY, S, adopt, G } from "./state.js";
 import {
   cloud,
@@ -31,9 +32,12 @@ cv.addEventListener("pointerdown", (e) => {
 ["pointerup", "pointercancel", "blur"].forEach((n) => addEventListener(n, () => release()));
 addEventListener("contextmenu", (e) => e.preventDefault());
 addEventListener("keydown", (e) => {
+  if (e.target.matches?.("input, select") && !["Escape", "Tab"].includes(e.key)) return;
   if (e.key === "Escape") {
-    if (UI.open === "card") $("card").querySelector("button").click();
-    else UI.open ? UI.close() : G.mode === "cross" ? endCross() : bringUp();
+    if (UI.open === "card") {
+      if (UI.cancelCatch) UI.cancelCatch();
+      else $("card").querySelector("button").click();
+    } else UI.open ? UI.close() : G.mode === "cross" ? endCross() : bringUp();
     return;
   }
   if (
@@ -64,7 +68,9 @@ addEventListener("keydown", (e) => {
     e.preventDefault();
   if (e.key === "Tab" && UI.open) {
     const s = $(UI.open === "card" ? "card" : "sheet"),
-      q = [...s.querySelectorAll("button:not(:disabled)")];
+      q = [
+        ...s.querySelectorAll("button:not(:disabled), input:not(:disabled), select, summary"),
+      ].filter((node) => node.getClientRects().length);
     if (q.length) {
       const i = q.indexOf(document.activeElement);
       e.preventDefault();
@@ -155,7 +161,9 @@ $("bGo").onclick = () => {
   UI.refresh();
   applyPending();
   // the ferry ticket, for anyone whose story is already finished
-  setTimeout(() => UI.invite(), 1100);
+  setTimeout(() => {
+    if (!UI.open) UI.invite();
+  }, 1100);
 };
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
@@ -163,6 +171,7 @@ document.addEventListener("visibilitychange", () => {
     hiddenAt = Date.now();
     release();
     if (G.mode !== "title") {
+      settle();
       S.last = Date.now();
       try {
         localStorage.setItem(KEY, JSON.stringify(S));
@@ -208,6 +217,13 @@ function loop(n) {
     cv.classList.add("on");
   }
 }
+// Keep active play separate from the caretaker’s offline limit.
+setInterval(() => {
+  if (!document.hidden && G.mode !== "title" && S.aquarium.fish.length) {
+    settle();
+    UI.refresh();
+  }
+}, 60000);
 let drawn = false;
 let tries = 0;
 setInterval(() => {

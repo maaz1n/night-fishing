@@ -1,3 +1,4 @@
+import { settle } from "./aquarium.js";
 import { PPM, WATERS, CH2, FISH, RV, styleOf, POT } from "./data.js";
 import { S, G } from "./state.js";
 import { save, applyPending } from "./save.js";
@@ -1023,7 +1024,7 @@ function land() {
   save();
   A.win(f.r);
   buzz(f.r > 1 ? [40, 60, 40, 60, 80] : 35);
-  UI.card({ f, cm, wise, pay, bonus, bt, isNew, rec, good, litNew });
+  UI.card({ f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew });
 }
 const val = (w, k) => Math.round((RV[0] * WATERS[w].mult * k) / 5) * 5;
 function takeBottle() {
@@ -1060,6 +1061,7 @@ function takeBottle() {
   }
 }
 function awayPay() {
+  settle();
   const h = Math.min(8, (Date.now() - S.last) / 36e5),
     p = Math.floor(h * POT[S.up.pot]);
   if (S.up.pot && h > 0.08 && p > 0) {

@@ -1,7 +1,7 @@
 {
   "name": "Night Fishing",
   "short_name": "Night Fishing",
-  "description": "A calm one-thumb fishing game. Catch it, sketch it, let it go.",
+  "description": "A calm one-thumb fishing game. Sketch your catches and build a night aquarium.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

@@ -5,7 +5,7 @@
     <title>Night Fishing</title>
     <meta
       name="claude:search"
-      content="A calm one-thumb fishing game for phones. Hold to lower a line from a small lantern-lit boat, wait for a bite, and play it on the line: reel when it rests, let go when it runs. Each fish is sketched into a book and let go. Coins buy gear, boat decorations and passage to eight night waters with 64 fish and other sea creatures, and a second chapter follows the lights of a lost ferry. A cozy, relaxing idle-style collection game with rain, mist, meteors and soft music."
+      content="A calm one-thumb fishing game for phones. Hold to lower a line from a small lantern-lit boat, wait for a bite, and play it on the line: reel when it rests, let go when it runs. Sketch every catch, then release it or keep it in your Night Museum aquarium. Coins buy gear, boat decorations and passage to eight night waters with 64 fish and other sea creatures, and a second chapter follows the lights of a lost ferry. A cozy, relaxing idle-style collection game with rain, mist, meteors and soft music."
     />
     <meta
       name="viewport"
@@ -19,6 +19,9 @@
     <link rel="stylesheet" href="css/style.css" />
     <!-- The modules import each other several levels deep, so without these the browser only
          finds each file after the one importing it has arrived. Keep in step with js/. -->
+    <link rel="modulepreload" href="js/aquarium.js" />
+    <link rel="modulepreload" href="js/aquarium-art.js" />
+    <link rel="modulepreload" href="js/museum.js" />
     <link rel="modulepreload" href="js/main.js" />
     <link rel="modulepreload" href="js/state.js" />
     <link rel="modulepreload" href="js/util.js" />
@@ -79,6 +82,11 @@
         <button data-open="mail">
           <svg viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 7l8 6 8-6" /></svg>Letters
         </button>
+        <button data-open="museum">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 4h18v13a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z M3 8q4-2 9 0t9 0 M7 12l3 2-3 2z M10 14q4-5 8 0-4 5-8 0Z"/>
+          </svg>Museum
+        </button>
         <button data-open="shop">
           <svg viewBox="0 0 24 24">
             <path d="M9 4v9a4 4 0 0 0 8 0v-2l-2.500 2M9 4a1.500 1.500 0 1 0 0-.1" /></svg
@@ -117,7 +125,7 @@
       <div id="title">
         <div>
           <h1>Night <br />Fishing</h1>
-          <p>Catch it, sketch it, let it go.</p>
+          <p>Catch it, sketch it, keep it or let it go.</p>
         </div>
         <div><button class="go" id="bGo">Start fishing</button><small id="prog"></small></div>
       </div>

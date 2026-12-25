@@ -1750,6 +1750,7 @@ const GEAR = {
 const LINE = [10, 18, 28, 40, 55, 75, 92, 110],
   POT = [0, 40, 130, 350, 900, 1700, 3000];
 const DECOR = [
+  { id: "midnight", slot: "paint", name: "Gilded hull", gift: true, text: "Five stars at the Night Museum." },
   { id: "cat", slot: "friend", name: "Harbour cat", cost: 80, text: "Supervises." },
   { id: "duck", slot: "friend", name: "Night duck", cost: 500, text: "Followed you home." },
   { id: "rose", slot: "lamp", name: "Rose lantern", cost: 120, text: "A soft pink light." },

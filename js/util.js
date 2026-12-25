@@ -23,6 +23,16 @@ const seenIn = (w) => FISH.filter((f) => f.w === w && S.sp[f.id]).length,
   seen = (two) => book(two).filter((f) => S.sp[f.id]).length;
 // the second book opens once Bea and Ansel have written together
 const chapter2 = () => S.sent > 2;
+// A page that replaces another under the same finger ignores taps until a burst of them has ended.
+const tapGuard = (ms = 400) => {
+  let until = performance.now() + ms;
+  return () => {
+    const now = performance.now(),
+      ok = now >= until;
+    if (!ok) until = now + ms;
+    return ok;
+  };
+};
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
-export { $, R, clamp, lerp, pick, TAU, rng, fmt, mix, seen, seenIn, book, chapter2, calm };
+export { $, R, clamp, lerp, pick, TAU, rng, fmt, mix, seen, seenIn, book, chapter2, tapGuard, calm };

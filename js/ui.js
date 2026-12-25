@@ -1,3 +1,5 @@
+import { museum, catchNote, chooseTank } from "./museum.js";
+import { specimen, unlocked, tankName, newStars } from "./aquarium.js";
 import {
   WATERS,
   CH2,
@@ -15,7 +17,7 @@ import {
 import { RELICS } from "./relics.js";
 import { S, G, resetSave } from "./state.js";
 import { cloudReady, save, pushCloud, applyPending } from "./save.js";
-import { $, fmt, seen, seenIn, book, chapter2 } from "./util.js";
+import { $, fmt, seen, seenIn, book, chapter2, tapGuard } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { paintInto } from "./fish.js";
 import { ITEM, NOTE_AT, FERRY, ferryN, routeHint, found, unread, canSend, doodle } from "./letters.js";
@@ -28,15 +30,15 @@ import { chart, paintRelic } from "./voyage-art.js";
 // what the next upgrade costs. The last two of each are only sold once the ferry route is open
 const steps = (k) => GEAR[k].cost.concat(chapter2() ? GEAR[k].more : []),
   price = (k) => steps(k)[S.up[k]];
-function toast(html) {
+function toast(html, ms = 3600) {
   const d = document.createElement("div");
   d.className = "toast";
   d.innerHTML = html;
   const T = $("toasts");
   T.append(d);
   while (T.children.length > 3) T.firstChild.remove();
-  setTimeout(() => (d.style.opacity = 0), 3600);
-  setTimeout(() => d.remove(), 4200);
+  setTimeout(() => (d.style.opacity = 0), ms);
+  setTimeout(() => d.remove(), ms + 600);
 }
 const UI = {
   open: null,
@@ -60,7 +62,23 @@ const UI = {
     }
     G.fading = { to: i, p: 0 };
   },
+  museum(B) {
+    this.visit = museum(B, () => {
+      save();
+      this.refresh();
+    });
+  },
   tick(dt) {
+    if (this.open === "museum") this.visit(performance.now());
+    // Inside the museum the page itself says so.
+    else if (!this.open && !["title", "watch", "cross"].includes(G.mode)) {
+      const star = newStars();
+      if (star) {
+        save();
+        A.win(2);
+        toast(star, 6000);
+      }
+    }
     // A sighting can finish the stop even if the player brings the hook up empty.
     if (G.note && G.mode === "idle" && !this.open && !G.fading) {
       const id = G.note;
@@ -206,6 +224,7 @@ const UI = {
   refresh() {
     $("place").textContent = WATERS[S.loc].name;
     const can = Object.keys(GEAR).some((k) => S.coins >= price(k));
+    document.querySelector("[data-open=museum]").classList.toggle("dot", S.aquarium.till >= 1);
     document.querySelector("[data-open=shop]").classList.toggle("dot", can);
     document.querySelector("[data-open=mail]").classList.toggle("dot", unread() > 0 || canSend());
     const w = WATERS[S.open];
@@ -244,6 +263,7 @@ const UI = {
   close() {
     if (!this.open) return;
     const was = this.open;
+    this.visit = null;
     this.open = null;
     G.cool = 0.2;
     $("sheet").classList.remove("on");
@@ -273,6 +293,7 @@ const UI = {
     const f = e.f,
       C = $("card"),
       tags = [];
+    const p = specimen(f, e.cm, e.q, e.weather);
     if (e.isNew) tags.push("New in your sketchbook");
     else if (e.litNew) tags.push("First moonlit sketch of its kind");
     else if (e.rec) tags.push("Your largest yet");
@@ -281,16 +302,16 @@ const UI = {
     else if (e.good) lines.push("Steady hand, paid extra.");
     else if (e.wise) lines.push("You read it well, paid extra.");
     if (e.bonus) lines.push(`${e.bt}: +${fmt(e.bonus)}`);
-    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags[0]}</p>` : ""}<h2>${f.name}</h2><p class="note">${f.note}</p><dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd>${RAR[f.r]}</dd></div><div><dt>Sketch</dt><dd>+${fmt(e.pay)}</dd></div></dl>${lines.map((l) => `<p style="margin:-6px 0 14px;font-weight:700;font-size:15.500px">${l}</p>`).join("")}<div class="foot"><button class="wide">Let it go</button></div>`;
+    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags[0]}</p>` : ""}<h2>${f.name}</h2><p class="note">${f.note}</p><dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd>${RAR[f.r]}</dd></div><div><dt>Sketch</dt><dd>+${fmt(e.pay)}</dd></div></dl>${lines.map((l) => `<p style="margin:-6px 0 14px;font-weight:700;font-size:15.500px">${l}</p>`).join("")}${catchNote(p)}<div class="foot">${unlocked() ? '<button class="wide alt">Let it go</button><button class="wide" id="keepFish">Keep</button>' : '<button class="wide">Let it go</button>'}</div>`;
+    C.scrollTop = 0;
     C.classList.add("on");
     $("veil").classList.add("on");
     C.querySelector("canvas").style.cssText = f.lit
       ? "background:#22305f;border-radius:12px 9px 13px 8px;margin-bottom:12px"
       : "";
     paintInto(C.querySelector("canvas"), f, true);
-    const t0 = performance.now();
-    C.querySelector("button").onclick = () => {
-      if (performance.now() - t0 < 350) return;
+    let ready = tapGuard(350);
+    const finish = () => {
       const full = !S.full && seen() === book().length,
         full2 = !S.full2 && seen(1) === book(1).length;
       this.close();
@@ -304,6 +325,29 @@ const UI = {
         this.show("chart", true);
       }
     };
+    const release = C.querySelector("button");
+    release.onclick = () => {
+      if (ready()) finish();
+    };
+    if (unlocked()) {
+      C.querySelector("#keepFish").onclick = () => {
+        if (!ready()) return;
+        const original = [...C.children];
+        const back = () => {
+          C.replaceChildren(...original);
+          ready = tapGuard(350);
+          release.focus();
+          this.cancelCatch = null;
+        };
+        this.cancelCatch = back;
+        chooseTank(C, p, (i) => {
+          this.cancelCatch = null;
+          save();
+          finish();
+          toast(`Moved to <b>${tankName(i)}</b>`);
+        }, back);
+      };
+    }
     this.refresh();
   },
   // something other than a fish
@@ -331,7 +375,7 @@ const UI = {
       two = S.open > CH2;
     if (two) tabs.push([99, "Finds"]);
     if (!tabs.some((t) => t[0] === this.tab)) this.tab = S.loc;
-    let h = `<p class="lead">${seen()} of ${book().length} fish sketched${two ? `, and ${seen(1)} of ${book(1).length} on the ferry route` : ""}. ${S.caught} caught and let go.${S.moonlit ? ` ${FISH.filter((f) => S.sp[f.id] && S.sp[f.id].m).length} seen moonlit.` : ""}</p><div class="tabs">${tabs.map((t) => `<button data-t="${t[0]}" aria-pressed="${t[0] === this.tab}">${t[1]}</button>`).join("")}</div>`;
+    let h = `<p class="lead">${seen()} of ${book().length} fish sketched${two ? `, and ${seen(1)} of ${book(1).length} on the ferry route` : ""}. ${S.caught} caught. ${S.aquarium.fish.length} at the museum.${S.moonlit ? ` ${FISH.filter((f) => S.sp[f.id] && S.sp[f.id].m).length} seen moonlit.` : ""}</p><div class="tabs">${tabs.map((t) => `<button data-t="${t[0]}" aria-pressed="${t[0] === this.tab}">${t[1]}</button>`).join("")}</div>`;
     if (this.tab === 99) {
       const n = Object.keys(S.art).length;
       h += `<p class="lead">${n ? `${n} of ${RELICS.length} things from the old ferry. They go to the museum; you keep the drawings.` : "Things from the old ferry turn up in the weed out here. Look for a glint, stop beside it and wait."}</p><div class="grid">${RELICS.map((r) => `<div class="fishb" data-r="${r.id}"><canvas></canvas><b>${S.art[r.id] ? r.name : "Not yet found"}</b><span>${S.art[r.id] ? r.note : r.w < S.open ? `${WATERS[r.w].name}, ${r.d0} to ${r.d1}&nbsp;m` : "Further along"}</span></div>`).join("")}</div>`;
@@ -542,7 +586,7 @@ const UI = {
   },
   full(B) {
     $("sh").textContent = "Your book is full";
-    B.innerHTML = `<p class="letter">All forty, drawn from life and let go again.\n\nYour pages hang in the long room by the window, where the lamps are kept low. People stand there longer than they mean to.\n\nThe water is still here whenever you like.</p><button class="wide" style="margin-top:20px">Back to the water</button>`;
+    B.innerHTML = `<p class="letter">All forty, drawn from life.\n\nYour pages hang in the long room by the window, where the lamps are kept low. People stand there longer than they mean to.\n\nThe water is still here whenever you like.</p><button class="wide" style="margin-top:20px">Back to the water</button>`;
     B.querySelector("button").onclick = () => this.close();
   },
   chart(B, first) {
@@ -741,7 +785,7 @@ const UI = {
     $("vol").onchange = () => save();
     $("rs").firstChild.onclick = () => {
       $("rs").innerHTML =
-        `<p style="margin-bottom:10px;font-weight:700">This clears your sketchbook, coins and gear. It cannot be undone.</p><button class="wide" id="rY" style="background:#a33d3a">Clear everything</button><button class="wide alt" id="rN" style="margin-top:10px">Keep my progress</button>`;
+        `<p style="margin-bottom:10px;font-weight:700">This clears your sketchbook, aquarium, coins and gear. It cannot be undone.</p><button class="wide" id="rY" style="background:#a33d3a">Clear everything</button><button class="wide alt" id="rN" style="margin-top:10px">Keep my progress</button>`;
       $("rN").onclick = () => this.re();
       $("rY").onclick = () => {
         const o = S;

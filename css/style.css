@@ -278,7 +278,7 @@ button:focus-visible {
   right: 12px;
   bottom: 12px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   background: #141c3dd9;
   border-radius: 22px 18px 24px 19px;
   padding: 6px;
@@ -795,4 +795,219 @@ div.lrow {
 }
 .sw[aria-checked="true"]::after {
   left: 28px;
+}
+
+/* Night Museum */
+#card .foot,
+.till,
+.naming,
+.museum-nav,
+.scenery {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#card .foot .wide {
+  flex: 1;
+  padding-inline: 6px;
+}
+#card .replace-title {
+  margin-top: 18px;
+}
+.replace-list {
+  text-align: left;
+  margin-top: 8px;
+}
+.replace-list summary {
+  padding: 12px 0;
+  cursor: pointer;
+}
+#card .row,
+.museum {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#card .row,
+.museum .row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+#card .row + .wide,
+.wide.danger,
+.museum .wide,
+.museum .row + .lead {
+  margin-top: 14px;
+}
+.wide.danger {
+  background: #973d39;
+}
+.museum .back {
+  color: var(--soft);
+  min-height: 44px;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+.tank,
+.portrait {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  background: #152546;
+  border-radius: 19px 16px 23px 14px;
+  height: clamp(150px, 26vh, 265px);
+  position: relative;
+}
+.tank canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.tank span {
+  position: absolute;
+  bottom: 9px;
+  right: 10px;
+  border-radius: 18px;
+  padding: 4px 12px;
+  color: var(--moon);
+  background: #0b1130b8;
+}
+#sheet:has(.watching) {
+  max-height: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+#sheet:has(.watching) header {
+  display: none;
+}
+#body:has(.watching) {
+  padding: 0;
+}
+.tank.watching {
+  height: 100dvh;
+  border-radius: 0;
+}
+.till {
+  justify-content: space-between;
+  margin: 14px 0;
+}
+.till p,
+.museum details,
+.museum .lead {
+  color: var(--soft);
+  font-size: 15px;
+}
+.museum details {
+  margin: 14px 0;
+}
+.museum summary {
+  padding: 10px 0;
+  cursor: pointer;
+}
+.museum-nav {
+  margin-bottom: 12px;
+}
+.museum-nav .buy {
+  min-width: 0;
+  padding-inline: 3px;
+  flex: 1;
+}
+.scenery {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.portrait {
+  height: 124px;
+  margin-bottom: 14px;
+}
+.naming {
+  margin-bottom: 12px;
+}
+.naming input,
+.resident-tools input,
+.resident-tools select {
+  min-width: 0;
+  flex: 1;
+  background: #f4f7fc;
+  color: var(--ink);
+  font: inherit;
+  height: 44px;
+  padding: 8px;
+  border: 1px solid var(--soft);
+  border-radius: 12px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.museum .jump {
+  float: right;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.resident-tools,
+.resident-pages {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.resident-tools {
+  color-scheme: light;
+  margin-bottom: 8px;
+}
+.resident-tools select {
+  flex: 0 0 48%;
+}
+.resident-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.resident {
+  background: var(--paper2);
+  border-radius: 12px 10px 14px 11px;
+  padding: 8px 10px;
+  text-align: left;
+  line-height: 1.25;
+}
+.resident:active {
+  background: var(--moon);
+}
+.resident span {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+}
+@media (max-height: 600px) {
+  .resident {
+    padding: 4px 7px;
+    line-height: 1.16;
+  }
+  .resident-grid {
+    gap: 5px;
+  }
+}
+.resident-grid p {
+  grid-column: 1 / -1;
+}
+.star {
+  background: var(--paper2);
+  border-radius: 14px 11px 16px 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+.receipt {
+  color: var(--good);
+  margin-bottom: 12px;
+}
+@media (max-width: 350px) {
+  #nav {
+    left: 5px;
+    right: 5px;
+  }
+  #nav button {
+    font-size: 12px;
+  }
+  .museum-nav .buy {
+    font-size: 14px;
+  }
 }

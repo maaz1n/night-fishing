@@ -768,6 +768,7 @@ function boat(c, sy, t) {
   if (by < -130 || by > H + 60) return out;
   const lc = LAMP[S.wear.lamp || "amber"],
     pt = {
+      midnight: ["#f4d586", "#365085"],
       red: ["#a8433f", "#7d2f35"],
       teal: ["#2f8a8c", "#1f6170"],
       aurora: [mix("#3f9a86", "#5f7fc4", 0.5 + 0.5 * Math.sin(t * 0.4)), "#4a3f86"],
