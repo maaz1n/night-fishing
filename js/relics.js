@@ -1,7 +1,7 @@
 import { TAU } from "./util.js";
 
 /* ---------- Things from the ferry ---------- */
-// Four in each water of chapter two. They snag in drifting weed and come up on the line like a fish that only drags.
+// Four in each water of the ferry route. They snag in drifting weed and come up on the line like a fish that only drags.
 // id, water, depth from, to, name, note
 const T = (id, w, d0, d1, name, note) => ({ id, w, d0, d1, name, note });
 const RELICS = [
@@ -68,7 +68,7 @@ const RELICS = [
     10,
     45,
     "Brass window",
-    "Eight on each side, just as Ansel said. The glass goes dark when you hold it up to the lamp. A shutter, fitted on the inside.",
+    "The ferry had eight on each side. The glass goes dark when you hold it up to the lamp. A shutter, fitted on the inside.",
   ),
   T(
     "r_compass",

@@ -2,18 +2,33 @@ import { WATERS, CH2 } from "./data.js";
 import { RELICS, RBY, asCatch } from "./relics.js";
 import { S, G } from "./state.js";
 import { save } from "./save.js";
-import { R, clamp, pick, chapter2, calm } from "./util.js";
+import { R, clamp, pick, seen, reunited, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { W, reach, addFish, choose, stock } from "./scene.js";
 import { better, lureIn, learnt, setHook } from "./game.js";
 import { ferryN, routeReady } from "./letters.js";
 import { toast, UI } from "./ui.js";
 
-/* ---------- Chapter two: the ferry route ---------- */
+/* ---------- The ferry route ---------- */
 // How each of the three waters is fished, the things to find in them, and the crossing at the end
 
-const canPass = (i) =>
-  i >= CH2 && i === S.open && i < WATERS.length && chapter2() && (i === CH2 || routeReady(i - 1));
+// Bea's ticket pays for Moonflower Bay. An older one pays for every stop
+const covered = (i) => (i === CH2 && S.ticket === "bay") || (i >= CH2 && S.ticket === "route"),
+  fare = (i) => (covered(i) ? 0 : WATERS[i].cost),
+  // enough sketches, or a ticket and whatever used to be asked of its holder
+  charted = (i) =>
+    seen() >= WATERS[i].need || (covered(i) && (i === CH2 || routeReady(i - 1))),
+  canPass = (i) => i === S.open && i < WATERS.length && charted(i) && S.coins >= fare(i);
+// Bea's ticket. Anyone who has already paid their own way gets the fare back
+function giveTicket() {
+  if (S.open > CH2) {
+    S.ticket = "refund";
+    S.coins += WATERS[CH2].cost;
+  } else {
+    S.ticket = "bay";
+    S.told = CH2; // her letter says so
+  }
+}
 const tool = (slot, id) => (id ? S.wear[slot] === id : !!S.wear[slot]);
 
 function clearWay() {
@@ -120,7 +135,9 @@ function watchStep(dt) {
   UI.refresh();
   G.watch = null;
   G.mode = "wait";
-  UI.say = "You send your sketch to Bea and Ansel.";
+  UI.say = reunited()
+    ? "You send your sketch to Bea and Ansel."
+    : "You make a quick sketch before they go.";
   UI.sayT = 1.6;
 }
 const special = () => G.cur && (G.cur.legend || G.cur.lit);
@@ -351,7 +368,10 @@ export {
   SIGHT,
   WATCH_TIME,
   watchStep,
+  fare,
+  charted,
   canPass,
+  giveTicket,
   tool,
   clearWay,
   wayStep,

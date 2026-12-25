@@ -50,7 +50,12 @@ const fresh = () => ({
   calm: false,
   last: Date.now(),
   full: false,
-  // chapter two: things found, whether the crossing has been seen, whether its book is full
+  told: 0, // the last water the player has been told they can reach
+  offered: false, // whether the game has offered to send Bea's letters
+  // Bea's ferry ticket. "bay" covers Moonflower Bay and "refund" has paid its fare back.
+  // "route" covers all three stops, as it did before the waters had a price.
+  ticket: "",
+  // the ferry route: things found, whether the crossing has been seen, whether its chart is full
   art: {},
   sights: {},
   cross: 0,
@@ -72,6 +77,7 @@ function adopt(o) {
   // Exhibits used to hold a single ornament.
   for (const t of Object.values(S.aquarium.tanks))
     if (!Array.isArray(t.decor)) t.decor = t.decor ? [t.decor] : [];
+  if (!("ticket" in o) && S.sent > 2) S.ticket = "route";
   // Keep every ticket and letter earned under the old five-sketch rule.
   // These players can still see the new scene the first time they use the technique.
   if (!o.sights) {

@@ -90,11 +90,12 @@ const WATERS = [
     text: "Open sea. Nobody has found the bottom twice.",
     play: "It is dark below. Lift the hook to brighten its light.",
   },
-  /* Chapter two. Each stop asks for sketches and one sighting in that water. */
+  /* The ferry route. goal (kinds sketched) and task (a sighting) only bring the next ferry letter. */
   {
     name: "Moonflower Bay",
     floor: 40,
-    cost: 0,
+    need: 32,
+    cost: 4000,
     goal: 4,
     task: "Wait just under an open flower until the lights come.",
     mult: 10,
@@ -114,7 +115,8 @@ const WATERS = [
   {
     name: "Sunken City",
     floor: 62,
-    cost: 0,
+    need: 38,
+    cost: 13000,
     goal: 4,
     task: "Lower past a lit window, then hold Raise through its light.",
     mult: 13,
@@ -134,7 +136,8 @@ const WATERS = [
   {
     name: "Aurora Sound",
     floor: 110,
-    cost: 0,
+    need: 44,
+    cost: 16000,
     goal: 5,
     task: "Follow the ribbon with your hook for a few seconds.",
     mult: 17,
@@ -148,11 +151,11 @@ const WATERS = [
     bed: "#1e3158",
     scale: [0, 2, 4, 6, 9],
     root: 130.8,
-    text: "The last stop on the ticket. The sky comes down to look at itself.",
+    text: "The last stop of the old ferry. The sky comes down to look at itself.",
     play: "A ribbon of light rises and sinks in the water. Stay inside it for a few seconds.",
   },
 ];
-// the first water of chapter two
+// the first water of the ferry route
 const CH2 = 5;
 const RAR = ["Common", "Uncommon", "Rare", "Legend"],
   RW = [60, 24, 7, 0],
@@ -1680,7 +1683,7 @@ const tone = (a, b, t) => {
   );
 };
 const styleOf = (f) => FIGHT[f.relic ? "haul" : STYLE[f.id] || "steady"];
-// more: two further upgrades, sold once the ferry route is open
+// more: two further upgrades, sold once Moonflower Bay is open
 const GEAR = {
   line: {
     name: "Line",
@@ -1849,7 +1852,7 @@ const DECOR = [
     slot: "trim",
     name: "Little brass bell",
     gift: 1,
-    text: "Ansel had it cast for you, for bringing up the ferry's things.",
+    text: "The museum had it cast for you, for bringing up the ferry's things.",
   },
 ];
 // Tools for the ferry route. One bait at a time; the rest can all be used together.

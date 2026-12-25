@@ -160,7 +160,7 @@ $("bGo").onclick = () => {
   awayPay();
   UI.refresh();
   applyPending();
-  // the ferry ticket, for anyone whose story is already finished
+  // Bea's ferry letter, for anyone whose first story is already finished
   setTimeout(() => {
     if (!UI.open) UI.invite();
   }, 1100);

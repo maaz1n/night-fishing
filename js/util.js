@@ -17,12 +17,15 @@ const mix = (a, b, t) => {
   b = hex(b);
   return "rgb(" + a.map((v, i) => Math.round(lerp(v, b[i], t))).join() + ")";
 };
-// kinds sketched: in one water, or in the whole of the first or second book
+// kinds sketched: in one water, or in all of them
 const seenIn = (w) => FISH.filter((f) => f.w === w && S.sp[f.id]).length,
-  book = (two) => FISH.filter((f) => f.w >= CH2 === !!two),
-  seen = (two) => book(two).filter((f) => S.sp[f.id]).length;
-// the second book opens once Bea and Ansel have written together
-const chapter2 = () => S.sent > 2;
+  seen = () => FISH.filter((f) => S.sp[f.id]).length,
+  // whether every kind is sketched in the first five waters, or in the three on the ferry route
+  complete = (ferry) => FISH.every((f) => f.w >= CH2 !== !!ferry || S.sp[f.id]);
+// Bea and Ansel have written together. Only the story waits for this
+const reunited = () => S.sent > 2;
+// The ferry route's gear is on sale. An invitation counts, even before the first trip
+const onRoute = () => S.open > CH2 || reunited();
 // A page that replaces another under the same finger ignores taps until a burst of them has ended.
 const tapGuard = (ms = 400) => {
   let until = performance.now() + ms;
@@ -35,4 +38,4 @@ const tapGuard = (ms = 400) => {
 };
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
-export { $, R, clamp, lerp, pick, TAU, rng, fmt, mix, seen, seenIn, book, chapter2, tapGuard, calm };
+export { $, R, clamp, lerp, pick, TAU, rng, fmt, mix, seen, seenIn, complete, reunited, onRoute, tapGuard, calm };

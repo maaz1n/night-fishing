@@ -18,18 +18,18 @@ import {
 import { RELICS } from "./relics.js";
 import { S, G, resetSave } from "./state.js";
 import { cloudReady, save, pushCloud, applyPending } from "./save.js";
-import { $, fmt, seen, seenIn, book, chapter2, tapGuard } from "./util.js";
+import { $, fmt, seen, seenIn, complete, reunited, onRoute, tapGuard } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { paintInto, swimInto } from "./fish.js";
-import { ITEM, NOTE_AT, FERRY, ferryN, routeHint, found, unread, canSend, doodle } from "./letters.js";
+import { ITEM, NOTE_AT, FERRY, ferryN, found, unread, canSend, doodle } from "./letters.js";
 import { enterWater, stock } from "./scene.js";
 import { TOP, current } from "./game.js";
-import { SIGHT, canPass, wayTip, canCross } from "./voyage.js";
+import { SIGHT, fare, charted, canPass, wayTip, canCross } from "./voyage.js";
 import { chart, paintRelic } from "./voyage-art.js";
 
 /* ---------- Interface ---------- */
-// what the next upgrade costs. The last two of each are only sold once the ferry route is open
-const steps = (k) => GEAR[k].cost.concat(chapter2() ? GEAR[k].more : []),
+// what the next upgrade costs. The last two of each are only sold once Moonflower Bay is open
+const steps = (k) => GEAR[k].cost.concat(onRoute() ? GEAR[k].more : []),
   price = (k) => steps(k)[S.up[k]];
 function toast(html, ms = 3600) {
   const d = document.createElement("div");
@@ -40,6 +40,7 @@ function toast(html, ms = 3600) {
   while (T.children.length > 3) T.firstChild.remove();
   setTimeout(() => (d.style.opacity = 0), ms);
   setTimeout(() => d.remove(), ms + 600);
+  return d;
 }
 // The exhibit where a kind of fish is on display, if any
 const home = (id) => {
@@ -54,17 +55,24 @@ const UI = {
   shown: 0,
   tab: 0,
   back: null,
+  news: null, // the message that a water is open
   // Bea's invitation. It asks once, and then waits under Letters
   invite() {
-    if (chapter2() && !S.lr.includes("F0")) this.show("letter", { id: "F0", fresh: true });
+    if (reunited() && !S.lr.includes("F0")) this.show("letter", { id: "F0", fresh: true });
   },
   sail(i) {
     this.close();
     if (i >= S.open) {
+      if (!canPass(i)) return;
+      // No need to say it is open to someone on the way there
+      if (this.news) this.news.remove();
+      this.news = null;
+      const mail = ferryN();
+      S.coins -= fare(i);
       S.open = i + 1;
       save();
       A.win(2);
-      if (i > CH2) setTimeout(() => toast("There is a letter waiting for you here."), 2600);
+      if (ferryN() > mail) setTimeout(() => toast("There is a letter waiting for you here."), 2600);
     }
     G.fading = { to: i, p: 0 };
   },
@@ -104,6 +112,17 @@ const UI = {
       const id = G.note;
       G.note = null;
       this.show("letter", { id, fresh: true });
+    }
+    if (G.mode === "idle" && !this.open && !G.fading) {
+      if (!S.offered && canSend()) {
+        S.offered = true;
+        save();
+        this.show("send");
+      } else if (S.told < S.open && canPass(S.open)) {
+        S.told = S.open;
+        save();
+        this.news = toast(`<b>${WATERS[S.open].name}</b> is open. See Waters to row there.`, 6000);
+      }
     }
     if (this.sayT > 0) this.sayT -= dt;
     const n = S.caught,
@@ -247,22 +266,12 @@ const UI = {
     document.querySelector("[data-open=museum]").classList.toggle("dot", S.aquarium.till >= 1);
     document.querySelector("[data-open=shop]").classList.toggle("dot", can);
     document.querySelector("[data-open=mail]").classList.toggle("dot", unread() > 0 || canSend());
-    const w = WATERS[S.open];
-    document
-      .querySelector("[data-open=map]")
-      .classList.toggle(
-        "dot",
-        S.open < CH2 ? seen() >= w.need && S.coins >= w.cost : canPass(S.open),
-      );
+    document.querySelector("[data-open=map]").classList.toggle("dot", canPass(S.open));
     document.querySelector("[data-open=book]").classList.toggle(
       "dot",
       Object.values(S.sp).some((e) => !e.w),
     );
-    $("prog").textContent = S.caught
-      ? S.open > CH2
-        ? `Chapter two: ${seen(1)} of ${book(1).length} in your book`
-        : `${seen()} of ${book().length} fish in your book`
-      : "";
+    $("prog").textContent = S.caught ? `${seen()} of ${FISH.length} fish in your book` : "";
   },
   show(k, a) {
     if (G.mode !== "idle" || G.fading) return;
@@ -336,8 +345,8 @@ const UI = {
     swimInto(C.querySelector("canvas"), f, () => this.open === "card" && this.at === at);
     let ready = tapGuard(350);
     const finish = () => {
-      const full = !S.full && seen() === book().length,
-        full2 = !S.full2 && seen(1) === book(1).length;
+      const full = !S.full && complete(),
+        full2 = !S.full2 && complete(true);
       this.close();
       if (full) {
         S.full = true;
@@ -389,8 +398,9 @@ const UI = {
     this.open = "card";
     this.at = performance.now();
     const C = $("card"),
-      purse = e.f.id === "r_coins";
-    C.innerHTML = `<canvas></canvas>${e.isNew ? `<p class="new">Found: ${e.n} of ${RELICS.length}</p>` : ""}<h2>${e.f.name}</h2><p class="note">${e.f.note}</p><dl><div><dt>${purse ? "Inside" : "The museum pays"}</dt><dd class="earned">+${fmt(e.pay)}</dd></div></dl>${e.gift ? `<p class="tip" style="margin:0 0 16px"><b>${e.gift}</b>That is everything the ferry lost. Ansel has sent you something. It is with your boat things, under Gear.</p>` : ""}<div class="foot"><button class="wide">${purse ? "Pocket them" : "Send it to Ansel"}</button></div>`;
+      purse = e.f.id === "r_coins",
+      to = reunited() ? "Ansel" : "the museum";
+    C.innerHTML = `<canvas></canvas>${e.isNew ? `<p class="new">Found: ${e.n} of ${RELICS.length}</p>` : ""}<h2>${e.f.name}</h2><p class="note">${e.f.note}</p><dl><div><dt>${purse ? "Inside" : "The museum pays"}</dt><dd class="earned">+${fmt(e.pay)}</dd></div></dl>${e.gift ? `<p class="tip" style="margin:0 0 16px"><b>${e.gift}</b>That is everything the ferry lost. ${to === "Ansel" ? to : "The museum"} has sent you something. It is with your boat things, under Gear.</p>` : ""}<div class="foot"><button class="wide">${purse ? "Pocket them" : `Send it to ${to}`}</button></div>`;
     C.classList.add("on");
     $("veil").classList.add("on");
     C.querySelector("canvas").style.cssText = "";
@@ -406,10 +416,10 @@ const UI = {
     if (tab != null) this.tab = tab;
     $("sh").textContent = "Sketchbook";
     const tabs = WATERS.slice(0, S.open).map((w, i) => [i, w.name]),
-      two = S.open > CH2;
-    if (two) tabs.push([99, "Finds"]);
+      ferry = S.open > CH2;
+    if (ferry) tabs.push([99, "Finds"]);
     if (!tabs.some((t) => t[0] === this.tab)) this.tab = S.loc;
-    let h = `<p class="lead">${seen()} of ${book().length} fish sketched${two ? `, and ${seen(1)} of ${book(1).length} on the ferry route` : ""}. ${S.caught} caught. ${S.aquarium.fish.length} at the museum.${S.moonlit ? ` ${FISH.filter((f) => S.sp[f.id] && S.sp[f.id].m).length} seen moonlit.` : ""}</p><div class="tabs">${tabs.map((t) => `<button data-t="${t[0]}" aria-pressed="${t[0] === this.tab}">${t[1]}</button>`).join("")}</div>`;
+    let h = `<p class="lead">${seen()} of ${FISH.length} fish sketched. ${S.caught} caught. ${S.aquarium.fish.length} at the museum.${S.moonlit ? ` ${FISH.filter((f) => S.sp[f.id] && S.sp[f.id].m).length} seen moonlit.` : ""}</p><div class="tabs">${tabs.map((t) => `<button data-t="${t[0]}" aria-pressed="${t[0] === this.tab}">${t[1]}</button>`).join("")}</div>`;
     if (this.tab === 99) {
       const n = Object.keys(S.art).length;
       h += `<p class="lead">${n ? `${n} of ${RELICS.length} things from the old ferry. They go to the museum; you keep the drawings.` : "Things from the old ferry turn up in the weed out here. Look for a glint, stop beside it and wait."}</p><div class="grid">${RELICS.map((r) => `<div class="fishb" data-r="${r.id}"><canvas></canvas><b>${S.art[r.id] ? r.name : "Not yet found"}</b><span>${S.art[r.id] ? r.note : r.w < S.open ? `${WATERS[r.w].name}, ${r.d0} to ${r.d1}&nbsp;m` : "Further along"}</span></div>`).join("")}</div>`;
@@ -500,13 +510,13 @@ const UI = {
         on = S.wear[d.slot] === d.id;
       return `<div class="row"><div><h3>${d.name}</h3><p>${d.text}</p></div><button class="buy ${own ? "alt" : ""}" data-d="${d.id}" ${!own && S.coins < d.cost ? "disabled" : ""}>${own ? (on ? "Put away" : "Use") : fmt(d.cost)}</button></div>`;
     };
-    if (chapter2())
+    if (onRoute())
       h +=
-        `<h2 class="sec">For the ferry route</h2><p class="lead" style="margin:4px 0 0">They work in every water. Only one lure at a time.</p>` +
+        `<h2 class="sec">Lures and tools</h2><p class="lead" style="margin:4px 0 0">They work in every water. Only one lure at a time.</p>` +
         TOOLS.map(item).join("");
     h +=
       `<h2 class="sec">For the boat</h2>` +
-      DECOR.filter((d) => (d.gift ? S.own.includes(d.id) : !d.ch2 || chapter2()))
+      DECOR.filter((d) => (d.gift ? S.own.includes(d.id) : !d.ch2 || onRoute()))
         .map(item)
         .join("");
     B.innerHTML = h;
@@ -546,59 +556,36 @@ const UI = {
   },
   map(B) {
     $("sh").textContent = "Waters";
-    // chapter two, as far as you know about it
-    const ferry = () => {
-      if (S.open < CH2) return "";
-      let h = `<h2 class="sec">The Last Ferry</h2>`;
-      if (!chapter2())
-        return (
-          h +
-          `<div class="row"><div><h3>An old ferry ticket</h3><p>It was tucked into the back of your book. The stops are too faded to read. ${S.sent ? "Somebody is sure to write about it soon." : "Bea's letters might explain it, once she and her brother have found each other."}</p></div></div>`
-        );
-      for (let i = CH2; i < WATERS.length; i++) {
-        const w = WATERS[i],
-          op = i < S.open;
-        if (i > S.open) {
-          h += `<div class="row"><div><h3>${w.name}</h3><p>After ${WATERS[i - 1].name}</p></div></div>`;
-          continue;
-        }
-        const state = op
-          ? `${seenIn(i)} of 8 sketched, ${w.floor} m deep`
-          : canPass(i) ? `${w.floor} m deep. Your ticket covers it.` : `Finish at ${WATERS[i - 1].name} first.`;
-        const note = S.sights[i] === 1 ? `<p><i>${SIGHT[i][1]}</i></p>` : "";
-        const task = op && i === S.open - 1 ? routeHint(i) : "";
-        const hint = task || (i === 7 && op && !S.cross ? "Bring in the line and dim your lantern." : w.play);
-        h += `<div class="row"><div><h3>${w.name}</h3><p>${w.text}</p>${op ? `<p style="color:var(--ink)">${hint}</p>${note}` : ""}<p>${state}</p></div>${i === S.loc ? `<button class="buy" disabled>You are here</button>` : `<button class="buy ${op ? "alt" : ""}" data-s="${i}" ${op || canPass(i) ? "" : "disabled"}>Row there</button>`}</div>`;
-      }
-      if (S.full2)
-        h += `<button class="wide alt" id="ch" style="margin-top:16px">Look at the route chart</button>`;
-      return h;
-    };
+    const next = WATERS[S.open],
+      n = seen();
     B.innerHTML =
-      (S.open >= CH2 ? "" : `<p class="lead">Fill your sketchbook to hear about new places.</p>`) +
-      (S.open > CH2 || chapter2()
-        ? ferry().replace('class="sec"', 'class="sec" style="margin-top:0"') +
-          `<h2 class="sec">Bea's waters</h2>`
+      (next
+        ? `<p class="lead">Fill your sketchbook to reach new waters. You have ${n} of ${FISH.length} fish and ${fmt(S.coins)} coins.</p>`
         : "") +
-      WATERS.slice(0, CH2)
-        .map((w, i) => {
-          const n = FISH.filter((f) => f.w === i && S.sp[f.id]).length,
-            op = i < S.open,
-            nx = i === S.open;
-          if (i > S.open)
-            return `<div class="row"><div><h3>${w.name}</h3><p>After ${WATERS[i - 1].name}</p></div></div>`;
-          const ok = seen() >= w.need;
-          return `<div class="row"><div><h3>${w.name}</h3><p>${w.text}</p>${op && w.play ? `<p style="color:var(--ink)">${w.play}</p>` : ""}<p>${op ? `${n} of 8 sketched, ${w.floor} m deep` : ok ? `${w.floor} m deep` : `Needs ${w.need} fish in your book. You have ${seen()}.`}</p></div>${op ? (i === S.loc ? `<button class="buy" disabled>You are here</button>` : `<button class="buy alt" data-g="${i}">Row there</button>`) : `<button class="buy" data-o="${i}" ${ok && S.coins >= w.cost ? "" : "disabled"}>${fmt(w.cost)}</button>`}</div>`;
-        })
-        .join("") +
-      (S.open >= CH2 && !chapter2() ? ferry() : "");
-    B.querySelectorAll("[data-s]").forEach(
-      (b) =>
-        (b.onclick = () => {
-          const i = +b.dataset.s;
-          if (i < S.open || canPass(i)) this.sail(i);
-        }),
-    );
+      WATERS.map((w, i) => {
+        if (i > S.open)
+          return `<div class="row"><div><h3>${w.name}</h3><p>After ${WATERS[i - 1].name}</p></div></div>`;
+        const here = i === S.loc;
+        if (i < S.open) {
+          const hint =
+            i === 7 && ferryN() > 7 && !S.cross ? "Bring in the line and dim your lantern." : w.play;
+          return `<div class="row"><div><h3>${w.name}</h3><p>${w.text}</p>${hint ? `<p style="color:var(--ink)">${hint}</p>` : ""}${S.sights[i] === 1 ? `<p><i>${SIGHT[i][1]}</i></p>` : ""}<p>${seenIn(i)} of 8 sketched, ${w.floor} m deep</p></div><button class="buy ${here ? "" : "alt"}" ${here ? "disabled" : `data-s="${i}"`}>${here ? "You are here" : "Row there"}</button></div>`;
+        }
+        const cost = fare(i),
+          state = !charted(i)
+            ? `Needs ${w.need} fish in your book. You have ${n}.`
+            : `${w.floor} m deep${cost ? "" : ". Bea's ticket covers the fare."}`;
+        return `<div class="row" id="next"><div><h3>${w.name}</h3><p>${w.text}</p><p>${state}</p></div><button class="buy" data-s="${i}" ${canPass(i) ? "" : "disabled"}>${cost ? fmt(cost) : "Row there"}</button></div>`;
+      }).join("") +
+      (S.full2
+        ? `<button class="wide alt" id="ch" style="margin-top:16px">Look at the route chart</button>`
+        : "");
+    // Further along, the next water starts below the fold.
+    if (next) {
+      const below = $("next").getBoundingClientRect().bottom - B.getBoundingClientRect().bottom;
+      if (below > 0) B.scrollTop = below + 16;
+    }
+    B.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => this.sail(+b.dataset.s)));
     if ($("ch"))
       $("ch").onclick = () => {
         A.tap();
@@ -607,35 +594,15 @@ const UI = {
         B.scrollTop = 0;
         this.chart(B);
       };
-    const go = (i) => {
-      this.close();
-      G.fading = { to: i, p: 0 };
-    };
-    B.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => go(+b.dataset.g)));
-    B.querySelectorAll("[data-o]").forEach(
-      (b) =>
-        (b.onclick = () => {
-          const i = +b.dataset.o,
-            w = WATERS[i];
-          if (S.coins < w.cost || seen() < w.need || i !== S.open) return;
-          S.coins -= w.cost;
-          S.open++;
-          S.loc = i;
-          save();
-          S.loc = i;
-          A.win(2);
-          go(i);
-        }),
-    );
   },
   full(B) {
-    $("sh").textContent = "Your book is full";
-    B.innerHTML = `<p class="letter">All forty, drawn from life.\n\nYour pages hang in the long room by the window, where the lamps are kept low. People stand there longer than they mean to.\n\nThe water is still here whenever you like.</p><button class="wide" style="margin-top:20px">Back to the water</button>`;
+    $("sh").textContent = "The first five waters";
+    B.innerHTML = `<p class="letter">All forty kinds from Lantern Cove to The Long Deep, drawn from life.\n\nYour pages hang in the long room by the window, where the lamps are kept low. People stand there longer than they mean to.\n\nThe water is still here whenever you like.</p><button class="wide" style="margin-top:20px">Back to the water</button>`;
     B.querySelector("button").onclick = () => this.close();
   },
   chart(B, first) {
     $("sh").textContent = "The route chart";
-    B.innerHTML = `<p class="letter" style="margin-bottom:14px">${first ? "All twenty-four, from the smallest window to the one who goes in front.\n\nAnsel drew this for you. Bea did the lettering, and says the crooked bits are the sea." : "Drawn by Ansel, lettered by Bea."}</p><canvas id="chart" role="img" aria-label="A map of the ferry's three stops, with every creature you sketched along the way" style="width:100%;height:470px;display:block;border-radius:6px 9px 5px 8px"></canvas><button class="wide" style="margin-top:20px">Back to the water</button>`;
+    B.innerHTML = `<p class="letter" style="margin-bottom:14px">${first ? `All twenty-four, from the smallest window to the one who goes in front.\n\n${reunited() ? "Ansel drew this for you. Bea did the lettering, and says the crooked bits are the sea." : "The keeper of the Night Museum drew this for you, and says the crooked bits are the sea."}` : reunited() ? "Drawn by Ansel, lettered by Bea." : "Drawn for you by the keeper of the Night Museum."}</p><canvas id="chart" role="img" aria-label="A map of the ferry's three stops, with every creature you sketched along the way" style="width:100%;height:470px;display:block;border-radius:6px 9px 5px 8px"></canvas><button class="wide" style="margin-top:20px">Back to the water</button>`;
     chart($("chart"));
     B.querySelector("button").onclick = () => this.close();
   },
@@ -644,7 +611,7 @@ const UI = {
     const { id, fresh } = this.lt,
       L = ITEM(id),
       mus = id[0] === "M" || id === "E0" || L.from === "a",
-      go = L.go && canPass(L.go) ? L.go : 0,
+      go = L.go && canPass(L.go) && !fare(L.go) ? L.go : 0,
       F = found(),
       nx = F[F.indexOf(id) + 1],
       g = L.gift && DECOR.find((d) => d.id === L.gift),
@@ -661,7 +628,7 @@ const UI = {
       <div class="ltr${mus ? " mus" : ""}"><canvas></canvas><p></p></div>
       ${g ? `<p class="tip"><b>Tucked inside: ${g.name}</b>It is with your boat things, under Gear.</p>` : ""}
       ${tf ? `<p class="tip"><b>Worth remembering</b>${tf.name} rises with ${WXN[WATERS[tf.w].legend]}, at ${tf.d0} to ${tf.d1} m in ${WATERS[tf.w].name}.</p>` : ""}
-      ${L.go ? `<p class="tip"><b>${L.go === CH2 ? "Tucked inside: a ferry ticket" : "The next stop on your ticket"}</b>${WATERS[L.go].name}. ${go ? "The passage is paid. You can also find it under Waters." : "It is under Waters."}</p>` : ""}
+      ${L.go ? `<p class="tip"><b>${L.go === CH2 ? "Tucked inside: a ferry ticket" : "The next stop"}</b>${L.go === CH2 && S.ticket === "refund" ? `You already know the way to ${WATERS[CH2].name}, so your fare of ${fmt(WATERS[CH2].cost)} coins has been paid back.` : `${WATERS[L.go].name}. ${go ? "The passage is paid. You can also find it under Waters." : "It is under Waters."}`}</p>` : ""}
       <div class="lfoot">${go ? `<button class="wide alt" data-x="${fresh ? "keep" : "back"}">${fresh ? "Later" : "All letters"}</button><button class="wide" data-x="go">Row there</button>` : fresh ? `<button class="wide" data-x="keep">Keep the letter</button>` : `<button class="wide alt" data-x="back">All letters</button>${nx ? `<button class="wide" data-x="next">Next</button>` : ""}`}</div>`;
     B.querySelector(".ltr p").textContent = L.x;
     doodle(B.querySelector(".ltr canvas"), L.pic);
@@ -681,12 +648,9 @@ const UI = {
           else if (b.dataset.x === "keep") {
             this.close();
             if (id === "E1") this.invite();
-            if (id === "L14")
-              toast(
-                S.sp.twin
-                  ? "You've already drawn the second moon. See Letters."
-                  : "Bea has one favour to ask. See Letters.",
-              );
+            else if (id === "F0" && ferryN() > 1)
+              toast("More has come from Bea and Ansel. See Letters.");
+            else if (id === "L14" && !S.sp.twin) toast("Bea has one favour to ask. See Letters.");
           } else if (b.dataset.x === "next") {
             this.at = performance.now();
             B.innerHTML = "";
@@ -719,7 +683,7 @@ const UI = {
       summary = `${story} You've found ${N} of her 15 bottles.`;
     }
     let h = "";
-    if (chapter2()) {
+    if (reunited()) {
       const n = ferryN();
       h +=
         `<h2 class="sec" style="margin-top:0">The Last Ferry</h2>` +
@@ -791,14 +755,32 @@ const UI = {
     const sd = B.querySelector("#send");
     if (sd)
       sd.onclick = () => {
-        if (!canSend()) return;
-        S.sent = 1;
-        G.bottle = null;
-        G.bottleT = 20;
-        save();
-        A.win(3);
-        this.re();
+        if (this.post()) this.re();
       };
+  },
+  post() {
+    if (!canSend()) return false;
+    S.sent = 1;
+    G.bottle = null;
+    G.bottleT = 20;
+    save();
+    A.win(3);
+    return true;
+  },
+  // Offered once, as soon as the parcel is ready. After that it waits under Letters
+  send(B) {
+    $("sh").textContent = "For her brother";
+    B.innerHTML = `<p class="letter">You have every one of Bea's letters, and you have drawn the second moon.\n\nHe should see them.</p><div class="lfoot"><button class="wide alt" id="later">Later</button><button class="wide" id="send">Send them to the museum</button></div>`;
+    $("later").onclick = () => {
+      A.tap();
+      this.close();
+      toast("They are under Letters when you are ready.");
+    };
+    $("send").onclick = () => {
+      const sent = this.post();
+      this.close();
+      if (sent) toast("Your parcel is on its way. Keep an eye on the water for an answer.", 6000);
+    };
   },
   set(B) {
     $("sh").textContent = "Settings";

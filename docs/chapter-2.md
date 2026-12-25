@@ -1,30 +1,35 @@
-# Night Fishing · Chapter 2 — The Last Ferry
+# Night Fishing · The Last Ferry
 
 **Built** · 3 waters · 24 new species including 3 legends · 9 letters · 12 finds · 1 playable ending
 
-## The first minute back
-
-Once Bea and Ansel have written together, Bea's next letter opens on its own, with a ferry ticket inside. The museum's model ferry lit up by itself, and she has seen its lights out on Moonflower Bay. The ferry stopped running before she was born.
-
-The letter offers **Row there** and **Later**. The trip is free, and stays available in Letters and Waters. The first flower opens within a few seconds of arriving, with a small procession of lights beneath it.
-
 ## Who gets in
 
-- The chapter opens when both of the museum's replies have arrived (`S.sent > 2`). A full first book is not needed.
-- Anyone who has reached The Long Deep sees an unreadable ferry ticket in Waters, which points back to Bea's letters without giving away the ending.
-- The first book keeps its own **40** and the second has its own **24**. Neither counts towards the other.
+Anyone. The three waters follow The Long Deep in the same list and are bought the same way, with sketches and coins. Letters never block progress. The whole book counts towards one total of **64**.
+
+- The game says once when a player has the sketches and coins for the next water. The message goes when they set off. Waters scrolls to it.
+- The last gear upgrades, tools, boat items and museum exhibit go on sale with Moonflower Bay, or with Bea's invitation if that comes first.
+
+## The story
+
+The ferry letters start once both of the museum's replies have arrived (`S.sent > 2`). When all fifteen bottles, both museum notes and The Moon's Twin are in, the game offers once to send them. After that the button waits under Letters.
+
+Bea's first ferry letter then opens on its own, with a ticket inside. The museum's model ferry lit up by itself, and she has seen its lights out on Moonflower Bay.
+
+- The ticket covers Moonflower Bay, whatever is in the book. The letter offers **Row there** and **Later**.
+- A player who has already paid gets the 4,000 coins back.
+- A player who has gone ahead gets every letter they have earned so far at once, under Letters.
 
 ## The waters
 
-| Water | Depth | How to see the procession | What opens next |
-| --- | --- | --- | --- |
-| Moonflower Bay | 40 m | Stop just under an open flower and wait in its light | Four kinds and the ninth light open Sunken City |
-| Sunken City | 62 m | Go down past a lit window, then raise back through its light | Four kinds and the stop under the landing bell open Aurora Sound |
-| Aurora Sound | 110 m | Follow the drifting ribbon for a few seconds | Five kinds and the lights scattering at the lantern unlock the crossing |
+| Water | Sketches | Price | Depth | How to see the procession | What brings the next letter |
+| --- | --- | --- | --- | --- | --- |
+| Moonflower Bay | 32 | 4,000 | 40 m | Stop just under an open flower and wait in its light | Four kinds and the ninth light |
+| Sunken City | 38 | 13,000 | 62 m | Go down past a lit window, then raise back through its light | Four kinds and the stop under the landing bell |
+| Aurora Sound | 44 | 16,000 | 110 m | Follow the drifting ribbon for a few seconds | Five kinds and the lights scattering at the lantern, which also unlock the crossing |
 
-The sketches and sighting can happen in either order. The first successful technique pauses fishing for six seconds. A sketch goes to Bea and Ansel at the end of the scene. An approaching legend or moonlit fish stays on the line. If the sighting completes the stop, the next letter opens when the player returns to the surface, even with an empty hook. Waters records the sighting and shows what remains to do.
+Sightings are optional: they only move the story on. The sketches and sighting can happen in either order. The first successful technique pauses fishing for six seconds. Once the ferry letters have started, the sketch goes to Bea and Ansel at the end of the scene. An approaching legend or moonlit fish stays on the line. If the sighting brings a letter, it opens when the player returns to the surface, even with an empty hook. Waters records the sighting, and Letters shows what brings the next one.
 
-Passage costs no coins. Each water has six common and uncommon kinds within reach of a 55 m line, which anyone who has met The Moon's Twin already owns, so the story never needs an upgrade, a rare fish or a legend. A legend not yet sketched brings its weather by the second change of weather in a visit.
+No price needs a legend. Each water has six common and uncommon kinds within reach of a 55 m line, which anyone who has met The Moon's Twin already owns, so the story's own goals never need an upgrade, a rare fish or a legend. A legend not yet sketched brings its weather by the second change of weather in a visit.
 
 Species, depths and notes are in `js/data.js`. Besides fish there are a crab, two turtles, an octopus and a nautilus. Two new things can happen on the line:
 
@@ -52,7 +57,7 @@ The nine letters are in `js/letters.js`. They are worked out from progress (`fer
 ## Endings
 
 - **The crossing.** After the eighth letter, *Dim the lantern* appears while idle in Aurora Sound. It can be skipped or repeated, and has a still version for reduced motion. It is only marked as seen at the end, so closing the game midway offers it again. It gives the ferry window lantern and the last letter.
-- **The route chart.** For sketching all 24. It stays available under Waters.
+- **The route chart.** For sketching all 24, with or without the letters. It stays available under Waters.
 
 ## Code
 
@@ -60,7 +65,7 @@ The nine letters are in `js/letters.js`. They are worked out from progress (`fer
 - `js/voyage-art.js`: everything painted for them
 - `js/relics.js`: the finds and their drawings
 
-Saves stay at version 1. Chapter two uses `art`, `sights`, `cross` and `full2`. The fields `open` and `loc` now go past 5. Old five-sketch unlocks carry over as `"legacy"` sightings. The first time the player watches the new scene, that entry becomes `1`.
+Saves stay at version 1. The ferry route uses `art`, `sights`, `cross`, `full2` and `ticket`. Saves from before the waters had a price keep every water they have opened. If the story had already reached the ticket, it still covers all three stops (`"route"`), under the old goals or the new sketch counts, whichever comes first. The fields `open` and `loc` now go past 5. Old five-sketch unlocks carry over as `"legacy"` sightings. The first time the player watches the new scene, that entry becomes `1`.
 
 ## Gameplay simulations
 

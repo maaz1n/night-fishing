@@ -1,6 +1,6 @@
 import { BY, WATERS } from "./data.js";
 import { S } from "./state.js";
-import { TAU, seenIn, chapter2 } from "./util.js";
+import { TAU, seenIn, reunited } from "./util.js";
 import { drawFish } from "./fish.js";
 
 /* ---------- Letters ---------- */
@@ -338,8 +338,9 @@ If you see a second light on Lantern Cove, that's us. Come alongside.
 Bea and Ansel`,
   },
 ];
-/* Chapter two. These do not drift: each is waiting under Letters as soon as when() is true, in order.
-   from: a for Ansel, b for Bea. go: the water it opens. hint: what brings the next one */
+/* The Last Ferry. These do not drift: each is waiting under Letters as soon as when() is true, in order.
+   Someone who rows ahead of the story gets them all once Bea and Ansel have written together.
+   from: a for Ansel, b for Bea. go: the water it is about. hint: what brings the next one */
 const routeReady = (w) => !!S.sights[w] && seenIn(w) >= WATERS[w].goal;
 function routeHint(w) {
   const water = WATERS[w],
@@ -353,7 +354,7 @@ const FERRY = [
     from: "b",
     pic: "ferry",
     go: 5,
-    when: () => chapter2(),
+    when: () => reunited(),
     x: `Dear you,
 
 We took the old ferry out of the museum yesterday. Ansel says I ought to say it was a model.

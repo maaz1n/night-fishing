@@ -8,7 +8,7 @@ import { mouth, hangs } from "./fish.js";
 import { ITEM, NOTE_AT, nextLetter, ferryN } from "./letters.js";
 import { W, H, SURF, reach, choose, addFish, popN, stock, comeMoonlit, setWx } from "./scene.js";
 import { toast, UI } from "./ui.js";
-import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep } from "./voyage.js";
+import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep, giveTicket } from "./voyage.js";
 
 /* ---------- Rules ---------- */
 const level = () => LEVELS[S.level];
@@ -1048,7 +1048,7 @@ function takeBottle() {
         S.coins += p;
         S.earned += p;
       }
-    } else S.sent++;
+    } else if (++S.sent === 3) giveTicket();
     G.bottleT = S.sent === 2 ? 45 : nextLetter() ? R(95, 150) : R(200, 300);
     save();
     UI.show("letter", { id, fresh: true });

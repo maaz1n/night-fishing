@@ -81,7 +81,7 @@ Three different ordinary common fish from Lantern Cove in matching scenery earn 
 
 The museum remembers the most different species ever on public display at once. Stars and rewards are permanent. A message announces each new star and what it opens, inside the museum or on the water. Each standing request requires a single exhibit, has no deadline and pays once.
 
-From two stars, two more visitors are always at the door. Their requests use species already sketched, need at least one fish kept after they asked, and never expire. Meeting one brings the next. Every third offers an extra place in an exhibit, up to three each, and every third an ornament until all four have been given. **Ask somebody else** changes the request and keeps the present. Both sorts count towards stars. Bea only asks in chapter two.
+From two stars, two more visitors are always at the door. Their requests use species already sketched, need at least one fish kept after they asked, and never expire. Meeting one brings the next. Every third offers an extra place in an exhibit, up to three each, and every third an ornament until all four have been given. **Ask somebody else** changes the request and keeps the present. Both sorts count towards stars. Bea only asks once she and Ansel have written together.
 
 | Stars | Species | Lifetime visitors | Requests | Unlock |
 | --- | ---: | ---: | ---: | --- |
@@ -93,4 +93,4 @@ From two stars, two more visitors are always at the door. Their requests use spe
 
 ## Verification
 
-Run `node --test tests/*.test.mjs` and `REDUCED_MOTION=1 node --test tests/*.test.mjs` from the project root. Aquarium tests use a simulated clock. The chapter tests run seeded trips through the ferry story.
+Run `node --test tests/*.test.mjs` and `REDUCED_MOTION=1 node --test tests/*.test.mjs` from the project root. Aquarium tests use a simulated clock. The ferry tests run seeded trips through the ferry story.

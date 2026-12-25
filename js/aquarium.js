@@ -1,6 +1,6 @@
-import { BY, FISH, WATERS } from "./data.js";
+import { BY, CH2, FISH, WATERS } from "./data.js";
 import { S } from "./state.js";
-import { chapter2 } from "./util.js";
+import { onRoute, reunited } from "./util.js";
 import { schooling, answers, newAsk } from "./visitors.js";
 
 export const HOUR = 3600000;
@@ -77,7 +77,7 @@ export const unlocked = () => discovered() >= 3;
 export function requirement(i) {
   const { need } = exhibits[i];
   if (need) return discovered() >= need ? "" : `Sketch ${need} species (${discovered()} so far)`;
-  if (i === 5) return chapter2() ? "" : "Open chapter two";
+  if (i === CH2 && onRoute()) return "";
   return S.open > i ? "" : `Reach ${WATERS[i].name}`;
 }
 export const owned = (i) => (i === HOLD ? level("hold") > 0 : !!m().tanks[i] && unlocked());
@@ -564,7 +564,7 @@ function nextAsk(gift) {
   const ask = newAsk({
     known: (id) => !!S.sp[id],
     open: S.open,
-    bea: chapter2(),
+    bea: reunited(),
     room: Math.max(...Object.keys(a.tanks).map((i) => capacity(+i))),
     after: a.serial,
     avoid: a.asks.map((q) => q.t).concat(a.lastAsk || []),

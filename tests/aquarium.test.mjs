@@ -29,6 +29,7 @@ const {
   collect,
   capacity,
   screens,
+  requirement,
   expand,
   upgrade,
   claim,
@@ -313,12 +314,17 @@ test("schooling, duplicates and exhibit bonuses affect the correct tank", () => 
   );
 });
 
-test("expansion and upgrade gates follow both chapters, levels and balances", () => {
+test("expansion and upgrade gates follow the waters, the invitation, levels and balances", () => {
   assert.ok(!upgrade("shop"));
   assert.ok(!expand(1));
   sketch(40);
   assert.ok(!expand(5));
-  S.sent = 3;
+  S.open = 5;
+  assert.equal(requirement(5), "Reach Moonflower Bay");
+  S.sent = 3; // invited, but not there yet
+  assert.equal(requirement(5), "");
+  S.sent = 0;
+  S.open = 6;
   assert.ok(expand(5));
   assert.ok(!expand(6));
   S.open = 8;
@@ -625,7 +631,7 @@ test("two requests stay open, need a new catch, pay once and bring presents", ()
   assert.equal(kinds.size, 9);
 });
 
-test("passing on a request keeps its present on offer, and Bea waits for chapter two", () => {
+test("passing on a request keeps its present on offer, and Bea waits until she has written with Ansel", () => {
   sketch(16);
   S.open = 2;
   for (const id of ["perch", "goby", "sprat"]) keep(caught(id), 0);
