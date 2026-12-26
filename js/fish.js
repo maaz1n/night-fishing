@@ -1,5 +1,6 @@
 import { clamp, TAU, rng, R, calm } from "./util.js";
 import { drawRelic } from "./relics.js";
+import { FINERY, drawLace, drawStars } from "./finery.js";
 
 /* ---------- Drawing fish ---------- */
 // The light around a fish that glows
@@ -20,7 +21,9 @@ function halo(c, f, L) {
 const coil = (o, t, stroke) => ({
   wave: (u) => Math.sin(u * 7 - t * 4) * 0.085 * stroke * (0.25 + u),
   thick: (u) =>
-    (o.thin ? 0.035 : 0.06) * (u < 0.12 ? 0.65 + u * 3 : 1) * (1 - Math.pow(u, 2.4) * 0.92),
+    (o.thin ? 0.035 : o.stars ? 0.088 : 0.06) *
+    (u < 0.12 ? (o.stars ? Math.sqrt(1 - (1 - u / 0.12) ** 2) : 0.65 + u * 3) : 1) *
+    (1 - Math.pow(u, 2.4) * 0.92),
 });
 // Facing right, centred on 0,0. mode: color | flat. A living fish also has a pose, each part from
 // 0 to 1: power (how hard it swims, a little over 1 in a dart), turn (how fast it is turning
@@ -33,7 +36,8 @@ function drawFish(c, f, L, t, mode, col, pose) {
     power = pose ? pose.power : 0,
     gulp = pose ? pose.gulp : 0,
     // Strokes are small while it rests and wide when it is in a hurry.
-    stroke = pose ? 0.45 + 0.65 * power : 1;
+    stroke = pose ? 0.45 + 0.65 * power : 1,
+    k = { o, C, flat, t, w, gulp, h: o.h };
   if (mode === "color") halo(c, f, L);
   c.save();
   c.scale(L, L);
@@ -69,32 +73,40 @@ function drawFish(c, f, L, t, mode, col, pose) {
     }
   };
   if (f.form === "eel") {
-    const n = 22,
-      { wave, thick } = coil(o, t, stroke),
-      P = [];
-    for (let i = 0; i <= n; i++) {
-      const u = i / n;
-      P.push([0.5 - u, wave(u), thick(u)]);
-    }
+    const { wave, thick } = coil(o, t, stroke),
+      // how far down it each point is, with more of them where a ribbon's snout is round
+      along = o.stars
+        ? [0, 0.002, 0.006, 0.013, ...Array.from({ length: 44 }, (_, i) => (i + 1) / 44)]
+        : Array.from({ length: 23 }, (_, i) => i / 22),
+      n = along.length - 1,
+      P = along.map((u) => [0.5 - u, wave(u), thick(u)]);
+    const neck = wave(1 / 22);
     const strip = (m, off) => {
       c.beginPath();
       P.forEach((p, i) =>
-        i ? c.lineTo(p[0], p[1] - p[2] * m + off) : c.moveTo(p[0] + 0.012, p[1] - p[2] * m + off),
+        i
+          ? c.lineTo(p[0], p[1] - p[2] * m + off)
+          : c.moveTo(p[0] + (o.stars ? 0 : 0.012), p[1] - p[2] * m + off),
       );
       for (let i = n; i >= 0; i--) c.lineTo(P[i][0], P[i][1] + P[i][2]);
       c.closePath();
       c.fill();
     };
+    // The fins along its back and belly. A ribbon's are frilled.
+    const frill = (i, from, most) =>
+        1 + most * clamp((i - from) / 8, 0, 1) * (1 + 0.28 * Math.sin(i * 1.15 - t * 3)),
+      above = o.stars ? (i) => frill(i, 6, 0.62) : (i) => (i > 3 ? 1.9 : 1),
+      below = o.stars ? (i) => frill(i, 17, 0.42) : (i) => (i > 8 ? 1.5 : 0.8);
     c.fillStyle = C("f");
     c.beginPath();
-    P.forEach((p, i) =>
-      i ? c.lineTo(p[0], p[1] - p[2] * (i > 3 ? 1.9 : 1)) : c.moveTo(p[0], p[1]),
-    );
-    for (let i = n; i >= 0; i--) c.lineTo(P[i][0], P[i][1] + P[i][2] * (i > 8 ? 1.5 : 0.8));
+    P.forEach((p, i) => (i ? c.lineTo(p[0], p[1] - p[2] * above(i)) : c.moveTo(p[0], p[1])));
+    for (let i = n; i >= 0; i--) c.lineTo(P[i][0], P[i][1] + P[i][2] * below(i));
     c.fill();
     c.fillStyle = C("c");
     strip(1, 0);
-    if (!flat) {
+    if (o.stars) {
+      if (!flat) drawStars(c, k, (u, v) => [0.5 - u, wave(u) + thick(u) * v]);
+    } else if (!flat) {
       c.fillStyle = o.b;
       c.beginPath();
       P.forEach((p, i) =>
@@ -114,129 +126,132 @@ function drawFish(c, f, L, t, mode, col, pose) {
       c.lineWidth = 0.012;
       for (let i = 0; i < 5; i++) {
         c.beginPath();
-        c.moveTo(0.46 - i * 0.014, P[1][1] - 0.04);
+        c.moveTo(0.46 - i * 0.014, neck - (o.stars ? 0.06 : 0.04));
         c.quadraticCurveTo(0.44 - i * 0.03, -0.14, 0.36 - i * 0.045, -0.19 + i * 0.012 + w * 0.02);
         c.stroke();
       }
       c.beginPath();
-      c.moveTo(0.38, P[3][1] + 0.05);
+      c.moveTo(0.38, wave(3 / 22) + 0.05);
       c.quadraticCurveTo(0.3, 0.18, 0.16, 0.16 + w * 0.04);
       c.stroke();
     }
-    eye(0.455, P[1][1] - 0.012, o.thin ? 0.02 : 0.026);
+    eye(0.455, neck - 0.012, o.thin ? 0.02 : 0.026);
   } else if (f.form === "ray") {
     const fl = o.flat ? 0 : Math.sin(t * 2.4) * 0.07 * stroke,
       ht = o.flat ? 0.27 + Math.sin(t * 8) * 0.018 * power : 0.3;
-    c.strokeStyle = C("f");
-    c.lineWidth = 0.022;
-    c.beginPath();
-    c.moveTo(-0.2, 0);
-    c.quadraticCurveTo(-0.4, 0.03 + w * 0.05, o.flat ? -0.36 : -0.52, w * 0.1);
-    c.stroke();
-    if (o.flat) {
-      c.fillStyle = C("f");
-      c.beginPath();
-      c.moveTo(-0.3, 0);
-      c.lineTo(-0.5, -0.12 + w * 0.05);
-      c.lineTo(-0.46, 0);
-      c.lineTo(-0.5, 0.12 + w * 0.05);
-      c.fill();
-      c.beginPath();
-      c.ellipse(0.03, 0, 0.4, ht, 0, 0, TAU);
-      c.fill();
-    }
-    c.fillStyle = C("c");
-    c.beginPath();
-    if (o.flat) c.ellipse(0.04, 0, 0.35, ht * 0.8, 0, 0, TAU);
+    if (o.lace) drawLace(c, k, ht + fl, ht + fl * 0.5);
     else {
-      c.moveTo(0.42, 0);
-      c.bezierCurveTo(0.34, -0.1, 0.22, -0.12, 0.06, -ht - fl);
-      c.quadraticCurveTo(-0.08, -0.16, -0.26, -0.03);
-      c.lineTo(-0.26, 0.03);
-      c.quadraticCurveTo(-0.08, 0.16, 0.06, ht + fl * 0.5);
-      c.bezierCurveTo(0.22, 0.12, 0.34, 0.1, 0.42, 0);
-    }
-    c.fill();
-    if (!flat) {
-      c.save();
-      c.clip();
-      const r = rng(f.name.length * 97);
+      c.strokeStyle = C("f");
+      c.lineWidth = 0.022;
+      c.beginPath();
+      c.moveTo(-0.2, 0);
+      c.quadraticCurveTo(-0.4, 0.03 + w * 0.05, o.flat ? -0.36 : -0.52, w * 0.1);
+      c.stroke();
       if (o.flat) {
-        [
-          ["#6fa08e", 0.12, -0.09],
-          ["#c9705e", -0.1, 0.07],
-          ["#d9b765", 0.0, -0.15],
-          ["#7d86b5", 0.2, 0.1],
-          ["#c9a0b0", -0.18, -0.08],
-        ].forEach((p) => {
-          c.fillStyle = p[0];
-          c.beginPath();
-          c.moveTo(p[1] - 0.06, p[2] - 0.05);
-          c.lineTo(p[1] + 0.06, p[2] - 0.06);
-          c.lineTo(p[1] + 0.055, p[2] + 0.05);
-          c.lineTo(p[1] - 0.05, p[2] + 0.055);
-          c.fill();
-          c.strokeStyle = "#fff8";
-          c.lineWidth = 0.008;
-          c.setLineDash([0.018, 0.016]);
-          c.stroke();
-          c.setLineDash([]);
-        });
-      } else if (o.panes) {
-        // lit windows, in two rows down each wing
-        c.fillStyle = o.a;
-        const al = c.globalAlpha;
-        for (let i = 0; i < 8; i++)
-          for (const [k, y] of [
-            [0, -0.055],
-            [1, -0.125],
-            [0, 0.04],
-            [1, 0.11],
-          ]) {
-            if (k && (i < 1 || i > 5)) continue;
-            c.globalAlpha = al * (0.86 + 0.14 * Math.sin(t * 1.6 + i + k * 2));
+        c.fillStyle = C("f");
+        c.beginPath();
+        c.moveTo(-0.3, 0);
+        c.lineTo(-0.5, -0.12 + w * 0.05);
+        c.lineTo(-0.46, 0);
+        c.lineTo(-0.5, 0.12 + w * 0.05);
+        c.fill();
+        c.beginPath();
+        c.ellipse(0.03, 0, 0.4, ht, 0, 0, TAU);
+        c.fill();
+      }
+      c.fillStyle = C("c");
+      c.beginPath();
+      if (o.flat) c.ellipse(0.04, 0, 0.35, ht * 0.8, 0, 0, TAU);
+      else {
+        c.moveTo(0.42, 0);
+        c.bezierCurveTo(0.34, -0.1, 0.22, -0.12, 0.06, -ht - fl);
+        c.quadraticCurveTo(-0.08, -0.16, -0.26, -0.03);
+        c.lineTo(-0.26, 0.03);
+        c.quadraticCurveTo(-0.08, 0.16, 0.06, ht + fl * 0.5);
+        c.bezierCurveTo(0.22, 0.12, 0.34, 0.1, 0.42, 0);
+      }
+      c.fill();
+      if (!flat) {
+        c.save();
+        c.clip();
+        const r = rng(f.name.length * 97);
+        if (o.flat) {
+          [
+            ["#6fa08e", 0.12, -0.09],
+            ["#c9705e", -0.1, 0.07],
+            ["#d9b765", 0.0, -0.15],
+            ["#7d86b5", 0.2, 0.1],
+            ["#c9a0b0", -0.18, -0.08],
+          ].forEach((p) => {
+            c.fillStyle = p[0];
             c.beginPath();
-            c.roundRect(0.2 - i * 0.055, y - 0.012, 0.028, 0.034, 0.006);
+            c.moveTo(p[1] - 0.06, p[2] - 0.05);
+            c.lineTo(p[1] + 0.06, p[2] - 0.06);
+            c.lineTo(p[1] + 0.055, p[2] + 0.05);
+            c.lineTo(p[1] - 0.05, p[2] + 0.055);
+            c.fill();
+            c.strokeStyle = "#fff8";
+            c.lineWidth = 0.008;
+            c.setLineDash([0.018, 0.016]);
+            c.stroke();
+            c.setLineDash([]);
+          });
+        } else if (o.panes) {
+          // lit windows, in two rows down each wing
+          c.fillStyle = o.a;
+          const al = c.globalAlpha;
+          for (let i = 0; i < 8; i++)
+            for (const [k, y] of [
+              [0, -0.055],
+              [1, -0.125],
+              [0, 0.04],
+              [1, 0.11],
+            ]) {
+              if (k && (i < 1 || i > 5)) continue;
+              c.globalAlpha = al * (0.86 + 0.14 * Math.sin(t * 1.6 + i + k * 2));
+              c.beginPath();
+              c.roundRect(0.2 - i * 0.055, y - 0.012, 0.028, 0.034, 0.006);
+              c.fill();
+            }
+          c.globalAlpha = al;
+        } else if (o.vein) {
+          c.strokeStyle = o.a;
+          c.lineWidth = 0.011;
+          c.beginPath();
+          c.moveTo(0.36, 0);
+          c.lineTo(-0.26, 0);
+          for (let i = 0; i < 6; i++) {
+            const x = 0.26 - i * 0.075;
+            for (const m of [-1, 1]) {
+              c.moveTo(x, 0);
+              c.quadraticCurveTo(x - 0.05, m * 0.1, x - 0.13, m * 0.3);
+              c.moveTo(x - 0.045, m * 0.1);
+              c.lineTo(x - 0.02, m * 0.2);
+            }
+          }
+          c.stroke();
+        } else {
+          c.fillStyle = o.a;
+          for (let i = 0; i < 34; i++) {
+            const x = R2(r, -0.22, 0.32),
+              y = R2(r, -0.26, 0.26);
+            c.globalAlpha = 0.85;
+            c.beginPath();
+            c.arc(x, y, R2(r, 0.005, 0.014), 0, TAU);
             c.fill();
           }
-        c.globalAlpha = al;
-      } else if (o.vein) {
-        c.strokeStyle = o.a;
-        c.lineWidth = 0.011;
-        c.beginPath();
-        c.moveTo(0.36, 0);
-        c.lineTo(-0.26, 0);
-        for (let i = 0; i < 6; i++) {
-          const x = 0.26 - i * 0.075;
-          for (const m of [-1, 1]) {
-            c.moveTo(x, 0);
-            c.quadraticCurveTo(x - 0.05, m * 0.1, x - 0.13, m * 0.3);
-            c.moveTo(x - 0.045, m * 0.1);
-            c.lineTo(x - 0.02, m * 0.2);
-          }
-        }
-        c.stroke();
-      } else {
-        c.fillStyle = o.a;
-        for (let i = 0; i < 34; i++) {
-          const x = R2(r, -0.22, 0.32),
-            y = R2(r, -0.26, 0.26);
-          c.globalAlpha = 0.85;
+          c.globalAlpha = 1;
+          c.strokeStyle = o.b;
+          c.globalAlpha = 0.5;
+          c.lineWidth = 0.01;
           c.beginPath();
-          c.arc(x, y, R2(r, 0.005, 0.014), 0, TAU);
-          c.fill();
+          c.moveTo(0.3, 0);
+          c.lineTo(-0.24, 0);
+          c.stroke();
+          c.globalAlpha = 1;
         }
-        c.globalAlpha = 1;
-        c.strokeStyle = o.b;
-        c.globalAlpha = 0.5;
-        c.lineWidth = 0.01;
-        c.beginPath();
-        c.moveTo(0.3, 0);
-        c.lineTo(-0.24, 0);
-        c.stroke();
-        c.globalAlpha = 1;
+        c.restore();
       }
-      c.restore();
     }
     eye(0.27, -0.055, 0.024);
     eye(0.27, 0.055, 0.024);
@@ -683,6 +698,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
     eye(0.05, -0.33, 0.034);
   } else {
     const h = o.h,
+      fine = FINERY[o.fine] || {},
       beat = Math.sin(t * 6),
       wag = beat * 0.09 * (pose ? 0.35 + 0.7 * power + 0.8 * pose.turn : 1);
     // The body gives a little against each beat of the tail.
@@ -696,7 +712,8 @@ function drawFish(c, f, L, t, mode, col, pose) {
     c.fillStyle = C("f");
     c.beginPath();
     const th = Math.max(0.13, h * 0.72);
-    if (o.tail === "fork") {
+    if (fine.tail) fine.tail(c, k);
+    else if (o.tail === "fork") {
       c.moveTo(0.03, -0.03);
       c.quadraticCurveTo(-0.08, -0.04, -0.2, -th);
       c.quadraticCurveTo(-0.13, 0, -0.2, th);
@@ -731,7 +748,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
       c.quadraticCurveTo(-0.22, 0, -0.17, th * 0.8);
       c.quadraticCurveTo(-0.08, 0.06, 0.03, 0.04);
     }
-    c.fill();
+    if (!fine.tail) c.fill();
     if (o.tail === "veil" && !flat) {
       c.strokeStyle = o.a;
       c.lineWidth = 0.012;
@@ -745,7 +762,8 @@ function drawFish(c, f, L, t, mode, col, pose) {
     c.restore();
     // fins behind body
     c.fillStyle = C("f");
-    if (o.dors === "spike") {
+    if (fine.fins) fine.fins(c, k);
+    else if (o.dors === "spike") {
       c.beginPath();
       c.moveTo(0.22, -h * 0.62);
       for (let i = 0; i < 5; i++) {
@@ -810,6 +828,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
     // body
     const nose = 0.5 + (o.bill || 0) * 0.06,
       body = () => {
+        if (fine.body) return fine.body(c);
         c.beginPath();
         c.moveTo(nose, 0.005);
         c.bezierCurveTo(o.bill ? 0.36 : 0.42, -h * 1.12, -0.04, -h * 1.22, -0.32, -0.045);
@@ -834,8 +853,9 @@ function drawFish(c, f, L, t, mode, col, pose) {
       c.bezierCurveTo(0.25, h * 0.2, -0.05, h * 0.32, -0.36, 0.03);
       c.lineTo(-0.36, 0.6);
       c.lineTo(0.6, 0.6);
-      c.fill();
+      if (!fine.body) c.fill();
       c.globalAlpha = whole;
+      if (fine.coat) fine.coat(c, k);
       c.fillStyle = o.a || o.f;
       const r = rng(f.id.charCodeAt(0) * 131 + f.id.length);
       if (o.pat === "bands")
@@ -1085,35 +1105,38 @@ function drawFish(c, f, L, t, mode, col, pose) {
           c.fill();
         });
       c.restore();
-      // gill, mouth
-      c.strokeStyle = "rgba(26,29,56,.35)";
-      c.lineWidth = 0.012;
-      c.beginPath();
-      c.arc(0.17, 0.0, h * (0.52 + 0.05 * gulp), -0.9, 0.9);
-      c.stroke();
-      c.strokeStyle = "rgba(26,29,56,.6)";
-      c.beginPath();
-      if (o.teeth) {
-        c.moveTo(nose - 0.02, 0.02);
-        c.lineTo(0.3, 0.07);
+      if (fine.face) fine.face(c, k);
+      else {
+        // gill, mouth
+        c.strokeStyle = "rgba(26,29,56,.35)";
+        c.lineWidth = 0.012;
+        c.beginPath();
+        c.arc(0.17, 0.0, h * (0.52 + 0.05 * gulp), -0.9, 0.9);
         c.stroke();
-        c.fillStyle = "#fff";
-        for (let i = 0; i < 4; i++) {
-          c.beginPath();
-          const x = 0.44 - i * 0.035;
-          c.moveTo(x, 0.028 + i * 0.012);
-          c.lineTo(x - 0.02, 0.032 + i * 0.012);
-          c.lineTo(x - 0.01, 0.06 + i * 0.012);
-          c.fill();
+        c.strokeStyle = "rgba(26,29,56,.6)";
+        c.beginPath();
+        if (o.teeth) {
+          c.moveTo(nose - 0.02, 0.02);
+          c.lineTo(0.3, 0.07);
+          c.stroke();
+          c.fillStyle = "#fff";
+          for (let i = 0; i < 4; i++) {
+            c.beginPath();
+            const x = 0.44 - i * 0.035;
+            c.moveTo(x, 0.028 + i * 0.012);
+            c.lineTo(x - 0.02, 0.032 + i * 0.012);
+            c.lineTo(x - 0.01, 0.06 + i * 0.012);
+            c.fill();
+          }
+        } else {
+          c.moveTo(nose - 0.015, 0.022);
+          c.quadraticCurveTo(0.44, 0.05 + gulp * 0.045, 0.41, 0.035);
+          if (gulp > 0.02) {
+            c.fillStyle = "rgba(26,29,56,.7)";
+            c.fill();
+          }
+          c.stroke();
         }
-      } else {
-        c.moveTo(nose - 0.015, 0.022);
-        c.quadraticCurveTo(0.44, 0.05 + gulp * 0.045, 0.41, 0.035);
-        if (gulp > 0.02) {
-          c.fillStyle = "rgba(26,29,56,.7)";
-          c.fill();
-        }
-        c.stroke();
       }
     }
     // side fin: folded back at speed, paddling to keep still
@@ -1125,12 +1148,16 @@ function drawFish(c, f, L, t, mode, col, pose) {
       c.translate(-0.13, -h * 0.12);
     }
     c.fillStyle = C("f");
-    c.beginPath();
-    c.moveTo(0.13, h * 0.12);
-    c.quadraticCurveTo(0.02, h * 0.2 + w * 0.03, -0.03, h * 0.5 + w * 0.05);
-    c.quadraticCurveTo(0.1, h * 0.55, 0.13, h * 0.12);
-    c.fill();
+    if (fine.side) fine.side(c, k);
+    else {
+      c.beginPath();
+      c.moveTo(0.13, h * 0.12);
+      c.quadraticCurveTo(0.02, h * 0.2 + w * 0.03, -0.03, h * 0.5 + w * 0.05);
+      c.quadraticCurveTo(0.1, h * 0.55, 0.13, h * 0.12);
+      c.fill();
+    }
     c.restore();
+    if (fine.top) fine.top(c, k);
     if (o.barb) {
       c.strokeStyle = C("f");
       c.lineWidth = 0.013;
@@ -1162,7 +1189,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.restore();
       }
     }
-    eye(0.31, -h * 0.24, clamp(h * 0.17, 0.026, 0.05));
+    eye(...(fine.eye || [0.31, -h * 0.24, clamp(h * 0.17, 0.026, 0.05)]));
   }
   c.restore();
 }
@@ -1181,6 +1208,8 @@ const MOUTH = {
   },
   // these hang from the line instead of turning to face it
   HANGS = ["jelly", "pony", "crab", "octo", "relic"];
+// How far the fins on its back stand up, or a crown
+const ABOVE = { sail: 0.23, spike: 0.12, long: 0.11, petals: 0.23, ice: 0.17 };
 const mouth = (f) => MOUTH[f.form] || [0.5, 0],
   hangs = (f) => HANGS.includes(f.form);
 function paintInto(cv, f, known, scale = 1, t = 0.3, pose) {
@@ -1200,14 +1229,19 @@ function paintInto(cv, f, known, scale = 1, t = 0.3, pose) {
   c.translate(w / 2, h / 2);
   const tall = ["jelly", "pony", "octo", "relic"].includes(f.form),
     hh = f.o.h
-      ? 2 * (f.o.h + ({ sail: 0.23, spike: 0.12, long: 0.11 }[f.o.dors] || 0.09)) + 0.03
+      ? 2 * (f.o.h + (ABOVE[f.o.fine || f.o.dors] || 0.09)) + 0.03
       : tall
         ? 1
         : { naut: 0.86, turtle: f.o.bell ? 0.86 : 0.66 }[f.form] || 0.62;
-  // a veil tail reaches well past the usual tail
+  // a veil or a train reaches well past the usual tail
   const veil = f.o.tail === "veil" ? 1.38 : 1,
-    L = (Math.min(w * 0.84 * (0.62 + 0.38 * clamp(f.px / 110, 0, 1)), (h * 0.92) / hh) * scale) / veil;
-  c.translate(tall || f.form === "ray" ? 0 : L * (0.02 + (veil - 1) / 2), f.o.bell ? L * 0.06 : 0);
+    train = f.o.fine === "ice" ? 1.14 : 1,
+    wide = (w * 0.84 * (0.62 + 0.38 * clamp(f.px / 110, 0, 1))) / train,
+    L = (Math.min(wide, (h * 0.92) / hh) * scale) / veil;
+  c.translate(
+    tall || f.form === "ray" ? 0 : L * (0.02 + (veil * train - 1) / 2),
+    f.o.bell ? L * 0.06 : 0,
+  );
   if (known) {
     c.save();
     c.globalAlpha = 0.16;

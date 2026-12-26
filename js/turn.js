@@ -1,5 +1,6 @@
 import { clamp } from "./util.js";
 import { coil, drawFish, halo } from "./fish.js";
+import { POT } from "./finery.js";
 
 /* ---------- A fish on its way round ---------- */
 // drawFish only knows a fish from the side. Here that picture is wrapped round a rounded body,
@@ -29,6 +30,13 @@ const DEPTH = 0.42;
 // How thick a body is, as rounded lumps: x, y, half the length, half the height, half the
 // thickness, and half the height below the middle where that is different
 const LUMPS = {
+  pot: [
+    [POT.x, POT.y, POT.rx, POT.ry, 0.27],
+    // the spout, then the lid and its knob
+    ...tube([0.2, 0.11], [0.38, 0.12], [0.4, 0], [0.49, -0.045], 0.05),
+    [POT.x, -0.215, 0.175, 0.085, 0.16],
+    [POT.x, -0.335, 0.04, 0.034, 0.038],
+  ],
   turtle: [
     [-0.02, 0.05, 0.36, 0.31, 0.25, 0.09],
     [0.27, 0.015, 0.12, 0.05, 0.055],
@@ -68,7 +76,7 @@ const paired = (x, y) => (x > -0.4 ? 0.18 * clamp((y - 0.06) / 0.07, 0, 1) : 0);
 // Half the thickness at a spot on the picture
 function shape(f) {
   const o = f.o;
-  if (f.form === "fish") {
+  if (f.form === "fish" && o.fine !== "pot") {
     // The same outline drawFish fills
     const nose = 0.5 + (o.bill || 0) * 0.06,
       cheek = o.bill ? 0.36 : 0.42,
@@ -102,7 +110,7 @@ function shape(f) {
       return (y) => Math.sqrt(Math.max(0, r * r - y * y));
     };
   }
-  const lumps = [...(LUMPS[f.form] || [])];
+  const lumps = [...(LUMPS[o.fine] || LUMPS[f.form] || [])];
   if (o.bell)
     lumps.push([-0.02, 0.08, 0.38, 0.44, 0.25, 0.08], [-0.02, -0.38, 0.047, 0.047, 0.045]);
   if (o.bloom) lumps.push([-0.08, -0.24, 0.1, 0.075, 0.075]);
