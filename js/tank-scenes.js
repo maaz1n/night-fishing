@@ -1628,6 +1628,245 @@ const PENS = [
   [0.69, 17, "#7fe6f0"],
   [0.725, 21, "#b7a4ff"],
 ];
+// The bones of a whale, lying along the bottom at y from a tenth to two thirds of the width w.
+// `around` is the colour of the water, and `hollow` of the eye.
+const bones = (c, w, u, y, bone, around, hollow) => {
+  const shade = blend(bone, DARK, 0.42),
+    pale = blend(bone, LIGHT, 0.2),
+    spine = (k) => {
+      const a = w * 0.2,
+        b = w * 0.4,
+        d = w * 0.68;
+      return [
+        (1 - k) ** 2 * a + 2 * k * (1 - k) * b + k * k * d,
+        (1 - k) ** 2 * (y - 11 * u) + 2 * k * (1 - k) * (y - 38 * u) + k * k * (y - 3 * u),
+      ];
+    };
+  const rib = (k, front) => {
+    const [x, b] = spine(0.17 + k * 0.066),
+      tall = (62 - Math.abs(k - 2.6) * 7.4) * u * (front ? 1 : 0.92),
+      off = front ? 0 : 7 * u,
+      thick = (front ? 3.8 : 3) * u;
+    // from the spine up and over, thinner towards the tip
+    const curveOf = (d, color, width) => {
+      c.strokeStyle = color;
+      c.lineCap = "round";
+      c.lineWidth = width;
+      c.beginPath();
+      c.moveTo(x + off + d, b);
+      c.bezierCurveTo(
+        x + off - 15 * u + d,
+        b - tall * 0.5,
+        x + off - 9 * u + d,
+        b - tall * 0.98,
+        x + off + 13 * u + d,
+        b - tall,
+      );
+      c.stroke();
+    };
+    const tint = front ? bone : blend(shade, around, 0.35);
+    curveOf(0.6 * u, front ? shade : blend(tint, DARK, 0.2), thick);
+    curveOf(0, tint, thick * 0.78);
+    if (front) curveOf(-0.8 * u, veil(pale, 0.8), thick * 0.24);
+  };
+  for (let k = 0; k < 9; k++) rib(k, false);
+  for (let k = 0; k < 44; k++) {
+    // closer together as they get smaller
+    const v = 1 - (1 - k / 44) ** 1.45,
+      [x, b] = spine(v),
+      [nx, ny] = spine(v + 0.01),
+      turn = Math.atan2(ny - b, nx - x),
+      r = (4.9 - v * 3.7) * u;
+    // each bone of the back, with its spur
+    c.save();
+    c.translate(x, b);
+    c.rotate(turn);
+    shape(
+      c,
+      shade,
+      [-r * 0.5, 0],
+      [r * 0.1, -r * (2.3 - v * 0.8)],
+      [r * 0.7, -r * (2.2 - v * 0.8)],
+      [r * 0.6, 0],
+    );
+    form(c, fade(c, 0, -r, 0, r, [0, pale], [0.45, bone], [1, shade]), () =>
+      c.roundRect(-r * 0.84, -r * 0.8, r * 1.68, r * 1.6, r * 0.5),
+    );
+    c.restore();
+  }
+  for (let k = 0; k < 9; k++) rib(k, true);
+  c.save();
+  c.translate(w * 0.17, y - 11 * u);
+  c.rotate(0.1);
+  c.scale(u * 1.12, u * 1.12);
+  // lower jaw, then the skull
+  form(c, fade(c, 0, 4, 0, 14, [0, bone], [1, shade]), () => {
+    c.moveTo(16, 6);
+    c.quadraticCurveTo(-14, 15, -48, 10.5);
+    c.quadraticCurveTo(-18, 18.6, 16, 13);
+  });
+  form(
+    c,
+    fade(c, 0, -20, 0, 11, [0, pale], [0.45, bone], [1, shade]),
+    () => {
+      c.moveTo(20, -13);
+      c.bezierCurveTo(12, -23, -2, -21, -12, -9);
+      c.quadraticCurveTo(-28, 0, -50, 4.6);
+      c.quadraticCurveTo(-26, 8.6, -8, 7);
+      c.quadraticCurveTo(4, 9.6, 19, 7);
+      c.quadraticCurveTo(24, -3, 20, -13);
+    },
+    () => {
+      curve(c, veil(DARK, 0.3), 0.8, -48, 5, -24, 2, -8, -5);
+      curve(c, veil(DARK, 0.2), 0.7, 14, -16, 10, -6, 17, 6);
+      for (let k = 0; k < 9; k++)
+        line(c, veil(DARK, 0.15), 0.5, [-40 + k * 4, 5.8 - k * 0.2], [-39 + k * 4, 8]);
+      oval(c, -13, -3.4, 4.6, 1.4, veil(DARK, 0.4), -0.5);
+    },
+  );
+  oval(c, 5, -4, 4.8, 4, blend(hollow, DARK, 0.4));
+  c.strokeStyle = veil(pale, 0.55);
+  c.lineWidth = 0.8;
+  c.beginPath();
+  c.arc(5, -4, 4.9, Math.PI * 0.8, Math.PI * 1.9);
+  c.stroke();
+  c.restore();
+};
+// Warm smoke from a vent with its mouth at x, y. k sets each one off at its own time.
+const fumes = (c, u, t, x, y, k) => {
+  for (let j = 0; j < 9; j++) {
+    const age = (j / 9 + t * 0.055 + k * 0.3) % 1,
+      wide = (7 + age * 27) * u;
+    c.globalAlpha = Math.min(1, age * 6) * (1 - age) * 0.56;
+    c.drawImage(
+      smoke(),
+      x + Math.sin(age * 5 + t * 0.3 + k) * 11 * u * age - wide,
+      y - age * 92 * u - wide,
+      wide * 2,
+      wide * 2,
+    );
+  }
+  c.globalAlpha = 1;
+  glow(c, x, y, 28 * u, "#ff9f78", 0.4 + 0.07 * Math.sin(t * 1.1 + k * 2));
+};
+// A sea pen with its foot at x, y. It lights up from the foot to the tip.
+const seaPen = (c, u, t, x, y, tall, color, k) => {
+  const lean = Math.sin(t * 0.4 + k) * 3 * u,
+    body = blend(color, "#1a2150", 0.66);
+  c.strokeStyle = body;
+  c.lineWidth = 0.9 * u;
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(x, y);
+  c.quadraticCurveTo(x, y - tall * 0.6 * u, x + lean, y - tall * u);
+  const beads = [];
+  for (let v = 0.3; v < 0.98; v += 0.09)
+    for (const side of [-1, 1]) {
+      const a = x + lean * v * v,
+        b = y - tall * v * u,
+        out = Math.sin((v - 0.16) * 3.5) * tall * 0.24 * u;
+      c.moveTo(a, b);
+      c.quadraticCurveTo(a + side * out * 0.7, b, a + side * out, b - out * 0.7);
+      beads.push([a + side * out, b - out * 0.7, v]);
+    }
+  c.stroke();
+  const wave = (t * 0.16 + k * 0.29) % 1.6;
+  glow(
+    c,
+    x + lean * 0.4,
+    y - tall * 0.62 * u,
+    tall * 0.8 * u,
+    color,
+    0.1 + 0.16 * Math.max(0, 1 - Math.abs(wave - 0.65) * 2.4),
+  );
+  for (const [a, b, v] of beads)
+    oval(
+      c,
+      a,
+      b,
+      0.8 * u,
+      0.8 * u,
+      veil(color, 0.34 + 0.6 * Math.max(0, 1 - Math.abs(wave - v) * 4.5)),
+    );
+};
+// A chimney of rock over a hot spring, with its foot at x, y
+const vent = (c, u, x, y, tall, wide, color, rand) => {
+  const top = y - (tall + 6) * u,
+    left = [],
+    right = [];
+  for (let k = 0; k <= 9; k++) {
+    const v = k / 9,
+      half = wide * (0.36 + 0.64 * (1 - v) ** 1.6) * u;
+    left.push([x - half * (0.86 + rand() * 0.3), y - (y - top) * v]);
+    right.unshift([x + half * (0.86 + rand() * 0.3), y - (y - top) * v]);
+  }
+  left[9] = [x - wide * 0.38 * u, top];
+  right[0] = [x + wide * 0.38 * u, top];
+  shadow(c, x, y - u, wide * 1.2 * u, u);
+  form(
+    c,
+    fade(
+      c,
+      x - wide * u,
+      0,
+      x + wide * u,
+      0,
+      [0, blend(color, LIGHT, 0.08)],
+      [0.3, blend(color, LIGHT, 0.13)],
+      [0.6, blend(color, DARK, 0.2)],
+      [1, blend(color, DARK, 0.55)],
+    ),
+    [...left, ...right],
+    () => {
+      for (let k = 0; k < tall * 0.9; k++) {
+        const a = x + (rand() * 2 - 1) * wide * u,
+          b = top + rand() * (y - top),
+          r = (1 + rand() * 2.6) * u;
+        oval(c, a + 0.4 * u, b + r * 0.5, r, r * 0.6, veil(DARK, 0.25));
+        oval(c, a, b, r, r * 0.55, veil(k % 4 ? LIGHT : "#e0a070", 0.075));
+      }
+      // heat showing through the cracks
+      for (let k = 0; k < 3; k++) {
+        const a = x + (rand() - 0.5) * wide * 0.7 * u,
+          b = top + (4 + k * tall * 0.17) * u,
+          points = [[a, b]];
+        for (let j = 1; j < 5; j++)
+          points.push([a + (rand() - 0.5) * 4 * u, b + j * tall * 0.05 * u]);
+        line(c, "#ff8a5a30", 2.6 * u, ...points);
+        line(c, "#ffb08a90", 0.7 * u, ...points);
+      }
+      c.fillStyle = fade(
+        c,
+        0,
+        top,
+        0,
+        top + tall * 0.42 * u,
+        [0, "#ff9f7850"],
+        [1, "#ff9f7800"],
+      );
+      c.fillRect(x - wide * u, top, wide * 2 * u, tall * u);
+    },
+  );
+  oval(c, x, top, wide * 0.42 * u, 2.3 * u, blend(color, "#e09078", 0.5));
+  oval(c, x, top + 0.2 * u, wide * 0.29 * u, 1.4 * u, "#ffb594");
+};
+const tubeWorm = (c, u, x, y, tall, lean) => {
+  const tip = x + lean;
+  curve(c, "#5f6494", 2.5 * u, x, y, x, y - tall * 0.6, tip, y - tall);
+  curve(
+    c,
+    "#a6a8cc",
+    1.2 * u,
+    x - 0.5 * u,
+    y,
+    x - 0.5 * u,
+    y - tall * 0.6,
+    tip - 0.5 * u,
+    y - tall,
+  );
+  oval(c, tip, y - tall - 2 * u, 2 * u, 3.6 * u, "#8f3f58", lean / (30 * u));
+  oval(c, tip - 0.5 * u, y - tall - 2.4 * u, 1.1 * u, 2.7 * u, "#d06f80", lean / (30 * u));
+};
 const deep = {
   dark: true,
   back(c, s) {
@@ -1746,108 +1985,7 @@ const deep = {
     wall(c, 0.12, blend(water.sil, water.silD, 0.24), 2);
     bank(c, s, blend(water.bed, water.water[1], 0.4), 0.88, 7, 2);
     // Somebody very large came to rest here
-    const bone = blend(water.bed, "#b4bfe0", 0.46),
-      shade = blend(bone, DARK, 0.42),
-      pale = blend(bone, LIGHT, 0.2),
-      y = h * 0.905,
-      spine = (k) => {
-        const a = w * 0.2,
-          b = w * 0.4,
-          d = w * 0.68;
-        return [
-          (1 - k) ** 2 * a + 2 * k * (1 - k) * b + k * k * d,
-          (1 - k) ** 2 * (y - 11 * u) + 2 * k * (1 - k) * (y - 38 * u) + k * k * (y - 3 * u),
-        ];
-      };
-    const rib = (k, front) => {
-      const [x, b] = spine(0.17 + k * 0.066),
-        tall = (62 - Math.abs(k - 2.6) * 7.4) * u * (front ? 1 : 0.92),
-        off = front ? 0 : 7 * u,
-        thick = (front ? 3.8 : 3) * u;
-      // from the spine up and over, thinner towards the tip
-      const curveOf = (d, color, width) => {
-        c.strokeStyle = color;
-        c.lineCap = "round";
-        c.lineWidth = width;
-        c.beginPath();
-        c.moveTo(x + off + d, b);
-        c.bezierCurveTo(
-          x + off - 15 * u + d,
-          b - tall * 0.5,
-          x + off - 9 * u + d,
-          b - tall * 0.98,
-          x + off + 13 * u + d,
-          b - tall,
-        );
-        c.stroke();
-      };
-      const tint = front ? bone : blend(shade, water.water[1], 0.35);
-      curveOf(0.6 * u, front ? shade : blend(tint, DARK, 0.2), thick);
-      curveOf(0, tint, thick * 0.78);
-      if (front) curveOf(-0.8 * u, veil(pale, 0.8), thick * 0.24);
-    };
-    for (let k = 0; k < 9; k++) rib(k, false);
-    for (let k = 0; k < 44; k++) {
-      // closer together as they get smaller
-      const v = 1 - (1 - k / 44) ** 1.45,
-        [x, b] = spine(v),
-        [nx, ny] = spine(v + 0.01),
-        turn = Math.atan2(ny - b, nx - x),
-        r = (4.9 - v * 3.7) * u;
-      // each bone of the back, with its spur
-      c.save();
-      c.translate(x, b);
-      c.rotate(turn);
-      shape(
-        c,
-        shade,
-        [-r * 0.5, 0],
-        [r * 0.1, -r * (2.3 - v * 0.8)],
-        [r * 0.7, -r * (2.2 - v * 0.8)],
-        [r * 0.6, 0],
-      );
-      form(c, fade(c, 0, -r, 0, r, [0, pale], [0.45, bone], [1, shade]), () =>
-        c.roundRect(-r * 0.84, -r * 0.8, r * 1.68, r * 1.6, r * 0.5),
-      );
-      c.restore();
-    }
-    for (let k = 0; k < 9; k++) rib(k, true);
-    c.save();
-    c.translate(w * 0.17, y - 11 * u);
-    c.rotate(0.1);
-    c.scale(u * 1.12, u * 1.12);
-    // lower jaw, then the skull
-    form(c, fade(c, 0, 4, 0, 14, [0, bone], [1, shade]), () => {
-      c.moveTo(16, 6);
-      c.quadraticCurveTo(-14, 15, -48, 10.5);
-      c.quadraticCurveTo(-18, 18.6, 16, 13);
-    });
-    form(
-      c,
-      fade(c, 0, -20, 0, 11, [0, pale], [0.45, bone], [1, shade]),
-      () => {
-        c.moveTo(20, -13);
-        c.bezierCurveTo(12, -23, -2, -21, -12, -9);
-        c.quadraticCurveTo(-28, 0, -50, 4.6);
-        c.quadraticCurveTo(-26, 8.6, -8, 7);
-        c.quadraticCurveTo(4, 9.6, 19, 7);
-        c.quadraticCurveTo(24, -3, 20, -13);
-      },
-      () => {
-        curve(c, veil(DARK, 0.3), 0.8, -48, 5, -24, 2, -8, -5);
-        curve(c, veil(DARK, 0.2), 0.7, 14, -16, 10, -6, 17, 6);
-        for (let k = 0; k < 9; k++)
-          line(c, veil(DARK, 0.15), 0.5, [-40 + k * 4, 5.8 - k * 0.2], [-39 + k * 4, 8]);
-        oval(c, -13, -3.4, 4.6, 1.4, veil(DARK, 0.4), -0.5);
-      },
-    );
-    oval(c, 5, -4, 4.8, 4, blend(water.sil, DARK, 0.4));
-    c.strokeStyle = veil(pale, 0.55);
-    c.lineWidth = 0.8;
-    c.beginPath();
-    c.arc(5, -4, 4.9, Math.PI * 0.8, Math.PI * 1.9);
-    c.stroke();
-    c.restore();
+    bones(c, w, u, h * 0.905, blend(water.bed, "#b4bfe0", 0.46), water.water[1], water.sil);
   },
   live(c, s) {
     const { w, h, u, t } = s;
@@ -1856,63 +1994,13 @@ const deep = {
       if (!inView(s, q, 50)) return;
       const x = w * q,
         y = ground(w, h, x) - tall * u;
-      for (let j = 0; j < 9; j++) {
-        const age = (j / 9 + t * 0.055 + k * 0.3) % 1,
-          wide = (7 + age * 27) * u;
-        c.globalAlpha = Math.min(1, age * 6) * (1 - age) * 0.56;
-        c.drawImage(
-          smoke(),
-          x + Math.sin(age * 5 + t * 0.3 + k) * 11 * u * age - wide,
-          y - age * 92 * u - wide,
-          wide * 2,
-          wide * 2,
-        );
-      }
-      c.globalAlpha = 1;
-      glow(c, x, y, 28 * u, "#ff9f78", 0.4 + 0.07 * Math.sin(t * 1.1 + k * 2));
+      fumes(c, u, t, x, y, k);
     });
-    // sea pens light up from the foot to the tip
     PENS.forEach(([q, tall, color], k) => {
       if (!inView(s, q, tall)) return;
       const x = w * q,
-        y = ground(w, h, x) + 4 * u,
-        lean = Math.sin(t * 0.4 + k) * 3 * u,
-        body = blend(color, "#1a2150", 0.66);
-      c.strokeStyle = body;
-      c.lineWidth = 0.9 * u;
-      c.lineCap = "round";
-      c.beginPath();
-      c.moveTo(x, y);
-      c.quadraticCurveTo(x, y - tall * 0.6 * u, x + lean, y - tall * u);
-      const beads = [];
-      for (let v = 0.3; v < 0.98; v += 0.09)
-        for (const side of [-1, 1]) {
-          const a = x + lean * v * v,
-            b = y - tall * v * u,
-            out = Math.sin((v - 0.16) * 3.5) * tall * 0.24 * u;
-          c.moveTo(a, b);
-          c.quadraticCurveTo(a + side * out * 0.7, b, a + side * out, b - out * 0.7);
-          beads.push([a + side * out, b - out * 0.7, v]);
-        }
-      c.stroke();
-      const wave = (t * 0.16 + k * 0.29) % 1.6;
-      glow(
-        c,
-        x + lean * 0.4,
-        y - tall * 0.62 * u,
-        tall * 0.8 * u,
-        color,
-        0.1 + 0.16 * Math.max(0, 1 - Math.abs(wave - 0.65) * 2.4),
-      );
-      for (const [a, b, v] of beads)
-        oval(
-          c,
-          a,
-          b,
-          0.8 * u,
-          0.8 * u,
-          veil(color, 0.34 + 0.6 * Math.max(0, 1 - Math.abs(wave - v) * 4.5)),
-        );
+        y = ground(w, h, x) + 4 * u;
+      seaPen(c, u, t, x, y, tall, color, k);
     });
     const rand = rng(303);
     for (let k = 0; k < 22; k++) {
@@ -1928,66 +2016,8 @@ const deep = {
       rand = rng(19);
     for (const [q, tall, wide] of VENTS) {
       const x = w * q,
-        y = ground(w, h, x) + 6 * u,
-        top = y - (tall + 6) * u,
-        color = blend(water.bed, "#7a6a98", 0.42),
-        left = [],
-        right = [];
-      for (let k = 0; k <= 9; k++) {
-        const v = k / 9,
-          half = wide * (0.36 + 0.64 * (1 - v) ** 1.6) * u;
-        left.push([x - half * (0.86 + rand() * 0.3), y - (y - top) * v]);
-        right.unshift([x + half * (0.86 + rand() * 0.3), y - (y - top) * v]);
-      }
-      left[9] = [x - wide * 0.38 * u, top];
-      right[0] = [x + wide * 0.38 * u, top];
-      shadow(c, x, y - u, wide * 1.2 * u, u);
-      form(
-        c,
-        fade(
-          c,
-          x - wide * u,
-          0,
-          x + wide * u,
-          0,
-          [0, blend(color, LIGHT, 0.08)],
-          [0.3, blend(color, LIGHT, 0.13)],
-          [0.6, blend(color, DARK, 0.2)],
-          [1, blend(color, DARK, 0.55)],
-        ),
-        [...left, ...right],
-        () => {
-          for (let k = 0; k < tall * 0.9; k++) {
-            const a = x + (rand() * 2 - 1) * wide * u,
-              b = top + rand() * (y - top),
-              r = (1 + rand() * 2.6) * u;
-            oval(c, a + 0.4 * u, b + r * 0.5, r, r * 0.6, veil(DARK, 0.25));
-            oval(c, a, b, r, r * 0.55, veil(k % 4 ? LIGHT : "#e0a070", 0.075));
-          }
-          // heat showing through the cracks
-          for (let k = 0; k < 3; k++) {
-            const a = x + (rand() - 0.5) * wide * 0.7 * u,
-              b = top + (4 + k * tall * 0.17) * u,
-              points = [[a, b]];
-            for (let j = 1; j < 5; j++)
-              points.push([a + (rand() - 0.5) * 4 * u, b + j * tall * 0.05 * u]);
-            line(c, "#ff8a5a30", 2.6 * u, ...points);
-            line(c, "#ffb08a90", 0.7 * u, ...points);
-          }
-          c.fillStyle = fade(
-            c,
-            0,
-            top,
-            0,
-            top + tall * 0.42 * u,
-            [0, "#ff9f7850"],
-            [1, "#ff9f7800"],
-          );
-          c.fillRect(x - wide * u, top, wide * 2 * u, tall * u);
-        },
-      );
-      oval(c, x, top, wide * 0.42 * u, 2.3 * u, blend(color, "#e09078", 0.5));
-      oval(c, x, top + 0.2 * u, wide * 0.29 * u, 1.4 * u, "#ffb594");
+        y = ground(w, h, x) + 6 * u;
+      vent(c, u, x, y, tall, wide, blend(water.bed, "#7a6a98", 0.42), rand);
     }
     [
       [0.055, 20],
@@ -2006,22 +2036,8 @@ const deep = {
       const x = w * (0.832 + (k % 2) * 0.085) + (rand() - 0.5) * 30 * u,
         y = ground(w, h, x) + (3 + rand() * 4) * u,
         tall = (9 + rand() * 17) * u,
-        lean = (rand() - 0.5) * 7 * u,
-        tip = x + lean;
-      curve(c, "#5f6494", 2.5 * u, x, y, x, y - tall * 0.6, tip, y - tall);
-      curve(
-        c,
-        "#a6a8cc",
-        1.2 * u,
-        x - 0.5 * u,
-        y,
-        x - 0.5 * u,
-        y - tall * 0.6,
-        tip - 0.5 * u,
-        y - tall,
-      );
-      oval(c, tip, y - tall - 2 * u, 2 * u, 3.6 * u, "#8f3f58", lean / (30 * u));
-      oval(c, tip - 0.5 * u, y - tall - 2.4 * u, 1.1 * u, 2.7 * u, "#d06f80", lean / (30 * u));
+        lean = (rand() - 0.5) * 7 * u;
+      tubeWorm(c, u, x, y, tall, lean);
     }
     stones(c, s, 22, "#8f9bd0");
     // nodules of ore, and brittle stars
@@ -3407,8 +3423,8 @@ const sound = {
   },
 };
 const SCENES = { cove, marsh, lake, reef, deep, bay, city, sound };
-// The reef in the fishing scene grows the same things
-export { barrel, brain, table, tubes };
+// The sea beds in the fishing scene have the same things on them
+export { barrel, bones, brain, fumes, seaPen, table, tubes, tubeWorm, vent };
 
 /* ----- putting them together ----- */
 const once = (make) => {

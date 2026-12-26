@@ -1,7 +1,8 @@
-import { PPM, WATERS } from "./data.js";
+import { WATERS } from "./data.js";
 import { calm, clamp, rng, TAU } from "./util.js";
+import { DPR, H, SURF, W } from "./scene.js";
 import { G } from "./state.js";
-import { DPR, H, SURF, W, floorAt, offset, span } from "./scene.js";
+import { bedAt, reachOf, seabed, slopeOf, waterAt as waterOf } from "./seabed.js";
 import {
   blend,
   coral,
@@ -13,50 +14,24 @@ import {
   rock,
   veil,
 } from "./tank-brush.js";
-import {
-  barrel,
-  brain,
-  table,
-  tubes,
-} from "./tank-scenes.js";
+import { barrel, brain, table, tubes } from "./tank-scenes.js";
 
 /* ---------- Ember Reef, under the water ---------- */
 // A bright garden in the shallows, a wall of shelves and sea fans below it, and a sandy floor far
-// down. The sea bed never changes shape as the boat rows, so it is painted once in square tiles and
-// scrolled. Only the fans and anemones are drawn afresh, because they move.
-//
-// Places are in pixels: x along the sea bed from where the boat sets out, y down from the surface.
-// Everything takes on the colour of the water with depth, so the fish stay the brightest things.
+// down. Only the fans and anemones move. Everything takes on the colour of the water with depth, so
+// the fish stay the brightest things.
 const LIGHT = "#e2f0ff",
   DARK = "#040a1e",
   WATER = WATERS[3].water,
   WARM = ["#c4607a", "#d98a78", "#d9806a", "#b0568c", "#cf7f8f", "#9a70b8"],
   COOL = ["#8a62b8", "#b0568c", "#5f7fae", "#4f9aa8", "#a9699a", "#c4607a"],
-  // how far into the rock there is anything to see, and how far things stand out from it
-  DEEP = 300,
-  TALL = 100;
-
-let world = null; // everything that grows, worked out once for each size of screen
-let tiles = new Map();
-const clearReef = () => {
-  world = null;
-  tiles = new Map();
-  fans.clear();
-};
-
-// The water behind something this far down, as render() paints it
-const waterAt = (y) => {
-  const k = clamp(y / 1300, 0, 1);
-  return k < 0.35 ? blend(WATER[0], WATER[1], k / 0.35) : blend(WATER[1], WATER[2], (k - 0.35) / 0.65);
-};
+  waterAt = waterOf(3);
 const tone = (color, y, far = 0) =>
   blend(color, waterAt(y), clamp(0.08 + (y / 1700) * 0.48 + far, 0, 0.9));
-// The top of the rock. The bed under a place is the same wherever the boat is.
-const rim = (x) => floorAt(x + G.hx - offset()) * PPM + 8 + Math.sin((x + G.hx) * 0.024) * 5,
+const rim = (x) => bedAt(x) + 8 + Math.sin((x + G.hx) * 0.024) * 5,
   // a second reef just behind it
-  rimBack = (x) => rim(x - 40) - 24 + Math.sin(x * 0.05) * 5;
-// How steep it is: the angle down towards deep water
-const steep = (x) => Math.atan2(rim(x + 8) - rim(x - 8), 16);
+  rimBack = (x) => rim(x - 40) - 24 + Math.sin(x * 0.05) * 5,
+  { steep, onward } = slopeOf(rim);
 
 /* ----- what grows only on the wall ----- */
 // A plate of coral held out from the rock, seen from a little above
@@ -95,8 +70,7 @@ const shelf = (c, color) => {
 // few small ones beside it. All of it is painted before the rock it stands on, so its foot is hidden.
 function plan() {
   const rand = rng(3007),
-    from = -span() / 2 - G.hx - 80,
-    to = span() / 2 + W - G.hx + 80,
+    [from, to] = reachOf(),
     of = (list) => list[Math.floor(rand() * list.length)],
     back = [],
     face = [],
@@ -141,10 +115,10 @@ function plan() {
 
   // low humps in the rock, in drifts, fainter further in
   along(rim, 26, 90, (x, y, a) => {
-    const into = 14 + rand() ** 1.4 * DEEP * 0.8,
+    const into = 14 + rand() ** 1.4 * 240,
       px = x - Math.sin(a) * into,
       py = y + Math.cos(a) * into,
-      far = into / DEEP;
+      far = into / 300;
     if (a < 0.12 && y > 1300) {
       // ripples in the sand
       const long = 30 + rand() * 50;
@@ -224,68 +198,11 @@ function plan() {
   });
   return { back, face, front, live };
 }
-// The place this far along the rock from x
-const onward = (x, far) => {
-  const step = Math.sign(far) * 4;
-  for (let gone = 0; gone < Math.abs(far); gone += 4) x += step * Math.max(0.12, Math.cos(steep(x)));
-  return x;
-};
 // The bare rock this far down
 const rockAt = (y) => {
   const k = clamp(y / 1700, 0, 1);
   return k < 0.4 ? blend("#7b4f78", "#4a3d72", k / 0.4) : blend("#4a3d72", "#1f2552", (k - 0.4) / 0.6);
 };
-
-/* ----- tiles ----- */
-// Whole screen pixels, so that tiles meet without a seam
-const cell = () => Math.round(128 * DPR) / DPR;
-function paintTile(x, y, size) {
-  const { back, face, front } = world,
-    near = (list) =>
-      list.filter(
-        (o) => o.x + o.r > x && o.x - o.r < x + size && o.y + o.r > y && o.y - o.r < y + size,
-      ),
-    solid = (c, edge, color, inside) =>
-      form(
-        c,
-        fade(c, 0, y, 0, y + size, ...[0, 0.25, 0.5, 0.75, 1].map((k) => [k, color(y + size * k)])),
-        () => {
-          c.moveTo(x - 9, y + size + 9);
-          for (let q = x - 9; q <= x + size + 9; q += 3) c.lineTo(q, edge(q));
-          c.lineTo(x + size + 9, y + size + 9);
-          c.closePath();
-        },
-        inside,
-      ),
-    edging = (c, edge, strength) => {
-      c.strokeStyle = veil(LIGHT, strength);
-      c.lineWidth = 1.6;
-      c.beginPath();
-      for (let q = x - 9; q <= x + size + 9; q += 3) c.lineTo(q, edge(q));
-      c.stroke();
-    };
-  return painting(size * DPR, size * DPR, (c) => {
-    c.scale(DPR, DPR);
-    c.translate(-x, -y);
-    for (const o of near(back)) o.draw(c);
-    solid(c, rimBack, (d) => blend(rockAt(d), waterAt(d), 0.6));
-    edging(c, rimBack, 0.05);
-    for (const o of near(front)) o.draw(c);
-    solid(c, rim, rockAt, () => {
-      for (const o of near(face)) o.draw(c);
-    });
-    edging(c, rim, 0.1);
-  });
-}
-function tile(i, j, size) {
-  const key = i + "," + j;
-  let own = tiles.get(key);
-  // the ones used last are at the end
-  if (own) tiles.delete(key);
-  else own = paintTile(i * size, j * size, size);
-  tiles.set(key, own);
-  return own;
-}
 
 /* ----- drawing ----- */
 // Pinnacles out in the blue. They are far off, so they go by slowly.
@@ -405,53 +322,22 @@ function anemone(c, { x, y, a, size, tint, p }, t) {
   }
   c.restore();
 }
+const reef = seabed({
+  rim,
+  rimBack,
+  rockAt,
+  backAt: (y) => blend(rockAt(y), waterAt(y), 0.6),
+  plan,
+  depth: 1700,
+  into: 1000,
+  tall: 100,
+  edges: [0.1, 0.05],
+  clear: () => fans.clear(),
+});
 function reefWall(c, sy, t, off) {
-  world ??= plan();
   if (calm) t = 0;
-  const size = cell(),
-    snap = (n) => Math.round(n * DPR) / DPR,
-    // where the start of the reef is on the screen
-    x0 = snap(G.hx - off),
-    y0 = snap(sy);
-  // A tile takes a moment to paint, so those about to come into view are painted early, one at a time
-  let shown = 0,
-    next = null;
-  for (let i = Math.floor(-x0 / size) - 1; (i - 1) * size + x0 < W; i++) {
-    const x = i * size,
-      // it only gets deeper on the way out
-      top = Math.min(rimBack(x), rim(x)) - TALL,
-      solid = rim(x + size) + DEEP * 1.6,
-      aside = x + size + x0 <= 0 || x + x0 >= W;
-    for (let j = Math.max(0, Math.floor(-y0 / size) - 1); (j - 1) * size + y0 < H; j++) {
-      const y = j * size;
-      if (y + size < top) continue;
-      if (y > solid) {
-        // nothing but rock
-        if (!aside) {
-          c.fillStyle = fade(c, 0, y0, 0, y0 + 1700, [0, rockAt(0)], [0.4, rockAt(680)], [1, rockAt(1700)]);
-          c.fillRect(x + x0, y + y0, size, H);
-        }
-        break;
-      }
-      shown++;
-      if (aside || y + size + y0 <= 0 || y + y0 >= H) {
-        if (tiles.has(i + "," + j)) tile(i, j, size);
-        else next ??= [i, j];
-      } else {
-        const before = tiles.size,
-          picture = tile(i, j, size);
-        if (tiles.size > before) next = false;
-        c.drawImage(picture, x + x0, y + y0, size, size);
-      }
-    }
-  }
-  if (next) tile(...next, size);
-  // Keep some of the tiles just gone by, and let the rest go
-  for (const key of tiles.keys()) {
-    if (tiles.size <= shown + 24) break;
-    tiles.delete(key);
-  }
-  for (const o of world.live) {
+  const { live, x0, y0 } = reef.draw(c, sy, off);
+  for (const o of live) {
     const x = o.x + x0,
       y = o.y + y0;
     if (x < -110 || x > W + 110 || y < -110 || y > H + 110) continue;
@@ -469,4 +355,4 @@ function reefWall(c, sy, t, off) {
   }
 }
 
-export { clearReef, reefFar, reefWall };
+export { reefFar, reefWall };

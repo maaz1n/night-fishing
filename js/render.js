@@ -24,6 +24,7 @@ import { LOCK, stroke, bump, BANDS, stands, lampR, inReeds, snapAt, slackAt, nex
 import { HANG, POOL, beam } from "./voyage.js";
 import { passFar, passUnder, passSurface } from "./passing-art.js";
 import { heave } from "./passing.js";
+import { deepFar, deepWall } from "./deep.js";
 import { reefFar, reefWall } from "./reef.js";
 import {
   wayBack,
@@ -193,6 +194,7 @@ function render() {
     reefFar(c, off);
     streams(c, sy, t, off);
   }
+  if (S.loc === 4) deepFar(c, sy, t, off);
   if (S.loc >= CH2) wayBack(c, sy, t);
   // drifting motes
   const gl = G.wxK === "glow" ? G.wxA : 0;
@@ -210,6 +212,7 @@ function render() {
   c.globalAlpha = 1;
   passUnder(c, sy, t);
   if (S.loc === 3) reefWall(c, sy, t, off);
+  else if (S.loc === 4) deepWall(c, sy, t, off);
   else bed(c, w, sy, t, off);
   hanging(c, sy, t);
   // hook light
@@ -834,8 +837,8 @@ function plant(c, w, d, x, by, t) {
         );
         c.stroke();
       }
-      if (S.loc === 4 || S.loc === 5) {
-        c.fillStyle = S.loc === 5 ? "#ffd3ea" : "#8ff0e6";
+      if (S.loc === 5) {
+        c.fillStyle = "#ffd3ea";
         c.beginPath();
         c.arc(x, by - 26 - d.h * 24, 3 + Math.sin(t * 2 + d.p), 0, TAU);
         c.fill();
