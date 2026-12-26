@@ -255,6 +255,31 @@ test("rustles, flowers and windows turn up where the hook can reach, wherever th
   assert.deepEqual(got, { 1: 16, 5: 16, 6: 16 });
 });
 
+test("a fish fades in and out of the reeds, and never changes all at once", () => {
+  start(1, 1);
+  anchor(0.6);
+  const { x } = game.stands().find((s) => s.x > 60),
+    o = scene.addFish(true, 4, FISH.find((f) => f.w === 1 && f.r < 3 && f.d0 < 4), x - 120);
+  G.fish = [o];
+  Object.assign(o, { dir: 1, v: 30 });
+  let last, most = 0;
+  const watch = () => {
+    if (last !== undefined) assert.ok(Math.abs(o.cover - last) < 0.07, `${last} ${o.cover}`);
+    most = Math.max(most, (last = o.cover));
+  };
+  tick(4, watch);
+  assert.ok(most > 0.9);
+  // one that turns to the hook while hidden
+  Object.assign(o, { x, v: 0 });
+  tick(2);
+  last = o.cover;
+  assert.ok(last > 0.9);
+  o.st = "come";
+  G.hook = 4;
+  tick(3, watch);
+  assert.ok(o.cover < 0.05);
+});
+
 test("the hanging lantern comes up with the sea bed as the boat rows in", () => {
   start(1, 6);
   G.at = 1;

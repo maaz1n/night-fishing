@@ -76,12 +76,14 @@ function stands() {
 const rustling = () => G.rus && stands().find((s) => s.k === G.rus.k),
   lampR = () => lightRadius(S.up.lamp) * (1 + 1.5 * (G.flare || 0));
 const learnt = () => (S.play[S.loc] = (S.play[S.loc] || 0) + 1);
-const inReeds = (o) =>
-  S.loc === 1 &&
-  !o.lit &&
-  !o.legend &&
-  (o.st === "swim" || o.st === "flee") &&
-  stands().some(({ x }) => Math.abs(o.x - x) < 44);
+// How much of a fish the reeds hide, from 0 in open water to 1. It goes by how far its body is in.
+function inReeds(o) {
+  if (S.loc !== 1 || o.lit || o.legend || (o.st !== "swim" && o.st !== "flee")) return 0;
+  const near = Math.min(...stands().map(({ x }) => Math.abs(o.x - x))),
+    half = clamp(o.f.px / 2, 16, 40),
+    k = clamp((44 + half - near) / (half * 2), 0, 1);
+  return k * k * (3 - 2 * k);
+}
 function better(d, n) {
   let b = null,
     v = -1;
@@ -613,6 +615,9 @@ function step(dt) {
       o.x = G.hk + (G.jx || 0) - (mx * ca - my * sa);
       o.d = G.hook - (mx * sa + my * ca) / PPM;
     }
+    // it comes out of the reeds little by little, even when it turns to the hook while in them
+    const cover = inReeds(o);
+    o.cover = clamp(cover, (o.cover ?? cover) - dt * 2, (o.cover ?? cover) + dt * 2);
     // out of the rock, except to reach a hook that is right beside it
     if (
       o.st !== "hooked" &&
@@ -1303,7 +1308,6 @@ export {
   current,
   stands,
   lampR,
-  inReeds,
   raiseOn,
   raiseOff,
   release,

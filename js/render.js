@@ -20,7 +20,7 @@ import {
   adrift,
   floorAt,
 } from "./scene.js";
-import { LOCK, stroke, bump, BANDS, stands, lampR, inReeds, snapAt, slackAt, nextMove, slipsAt } from "./game.js";
+import { LOCK, stroke, bump, BANDS, stands, lampR, snapAt, slackAt, nextMove, slipsAt } from "./game.js";
 import { HANG, POOL, beam } from "./voyage.js";
 import { northern, LOW, rainClouds } from "./skies.js";
 import { passFar, passUnder, passSurface } from "./passing-art.js";
@@ -263,9 +263,9 @@ function render() {
     }
     const dm = G.mode === "reel" && o.st !== "hooked" ? 0.4 : 1;
     const sp = o.st === "hooked" || o.legend || o.lit,
-      hid = inReeds(o),
+      hid = o.cover || 0,
       dk = S.loc === 4 && !sp ? clamp(li * 2.4, 0, 1) : 1;
-    c.globalAlpha = o.a * dm * dk * (hid ? 0.3 : 1);
+    c.globalAlpha = o.a * dm * dk * lerp(1, 0.3, hid);
     if (c.globalAlpha > 0.02)
       drawFish(c, shape, L, T, "flat", mix(w.sil, w.silD, clamp(o.d / 14, 0, 1)));
     const ca =
@@ -280,7 +280,7 @@ function render() {
             : kn
               ? clamp(0.25 + li * 0.7, 0, 0.95)
               : clamp((li - 0.45) * 0.7, 0, 0.4));
-    const cb = hid ? ca * 0.12 : dk < 1 ? Math.max(ca * dk, o.f.o.glow ? 0.2 * o.a * dm : 0) : ca;
+    const cb = hid ? ca * lerp(1, 0.12, hid) : dk < 1 ? Math.max(ca * dk, o.f.o.glow ? 0.2 * o.a * dm : 0) : ca;
     if (cb > 0.02) {
       c.globalAlpha = cb;
       drawFish(c, shape, L, T, "color");
