@@ -1254,7 +1254,7 @@ const FISH = [
       tail: "lyre",
       dors: "long",
       barb: 1,
-      lure: 1,
+      lure: 2,
       pat: "dots",
       glow: 1,
     },

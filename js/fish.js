@@ -725,26 +725,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.lineTo(0.13, -h * 0.07);
         c.stroke();
       }
-      if (o.pat === "tiles") {
-        c.strokeStyle = o.a;
-        c.lineWidth = 0.012;
-        for (let x = -4; x < 6; x++)
-          for (let y = -4; y < 4; y++) {
-            const X = x * 0.085,
-              Y = y * 0.085;
-            c.strokeRect(X, Y, 0.085, 0.085);
-            if ((x + y) & 1) {
-              c.beginPath();
-              c.arc(X + 0.042, Y + 0.042, 0.02, 0, TAU);
-              c.fill();
-            } else {
-              c.beginPath();
-              c.moveTo(X, Y);
-              c.lineTo(X + 0.085, Y + 0.085);
-              c.stroke();
-            }
-          }
-      }
+      if (o.pat === "tiles") drawTiles(c, o);
       if (o.pat === "penny") {
         c.beginPath();
         c.arc(-0.06, -h * 0.1, h * 0.42, 0, TAU);
@@ -962,30 +943,97 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.stroke();
       }
     }
-    if (o.lure) {
-      c.strokeStyle = C("f");
-      c.lineWidth = 0.016;
-      c.beginPath();
-      c.moveTo(0.22, -h * 0.75);
-      c.quadraticCurveTo(0.4, -h - 0.25, 0.52, -h * 0.5 + w * 0.02);
-      c.stroke();
-      c.fillStyle = flat ? col : o.a;
-      c.beginPath();
-      c.arc(0.52, -h * 0.5 + w * 0.02, 0.034, 0, TAU);
-      c.fill();
-      if (!flat) {
-        c.save();
-        c.globalCompositeOperation = "lighter";
-        c.globalAlpha *= 0.4;
-        c.beginPath();
-        c.arc(0.52, -h * 0.5 + w * 0.02, 0.09, 0, TAU);
-        c.fill();
-        c.restore();
-      }
-    }
+    if (o.lure) drawLure(c, k);
     eye(...(fine.eye || [0.31, -h * 0.24, clamp(h * 0.17, 0.026, 0.05)]));
   }
   c.restore();
+}
+// Painted tiles on its side, a flower where four of them meet. The face is left plain.
+function drawTiles(c, o) {
+  const T = 0.15,
+    a = c.globalAlpha,
+    face = 0.2,
+    spots = [];
+  c.save();
+  c.beginPath();
+  c.rect(-0.6, -0.6, 0.6 + face, 1.2);
+  c.clip();
+  for (let i = 0; i < 5; i++)
+    for (let j = -2; j < 3; j++) spots.push([face - T * (i + 0.5), 0.005 + T * j, (i + j) & 1]);
+  // a pale ground on every other tile, then the lines between them
+  c.fillStyle = c.strokeStyle = o.a;
+  c.globalAlpha = a * 0.16;
+  for (const [x, y, odd] of spots) if (odd) c.fillRect(x - T / 2, y - T / 2, T, T);
+  c.globalAlpha = a * 0.42;
+  c.lineWidth = 0.008;
+  c.beginPath();
+  for (let i = 0; i < 6; i++) {
+    c.moveTo(face - T * i, -0.5);
+    c.lineTo(face - T * i, 0.5);
+    c.moveTo(-0.5, 0.005 + T * (i - 2.5));
+    c.lineTo(face, 0.005 + T * (i - 2.5));
+  }
+  c.stroke();
+  c.globalAlpha = a;
+  for (const [x, y, odd] of spots) {
+    if (!odd) {
+      c.beginPath();
+      for (let n = 0; n < 4; n++) {
+        const u = (n * TAU) / 4 + TAU / 8;
+        c.moveTo(x, y);
+        c.ellipse(x + Math.cos(u) * 0.036, y + Math.sin(u) * 0.036, 0.034, 0.017, u, 0, TAU);
+      }
+      c.fill();
+    } else {
+      c.beginPath();
+      c.arc(x, y, 0.019, 0, TAU);
+      c.fill();
+    }
+  }
+  c.restore();
+}
+// A light on a stalk. The Lamplighter's is a small lantern.
+function drawLure(c, { o, C, flat, w, h }) {
+  const lamp = o.lure > 1,
+    x = lamp ? 0.455 : 0.48,
+    y = -h * 0.5 + w * 0.02 - (lamp ? 0.1 : 0.02),
+    mid = lamp ? y + 0.056 : y;
+  c.strokeStyle = C("f");
+  c.lineWidth = 0.016;
+  c.beginPath();
+  c.moveTo(0.2, -h * 0.75);
+  c.quadraticCurveTo(0.36, -h - 0.25, x, y);
+  c.stroke();
+  if (!flat) {
+    // soft to its edge, so it looks the same in the water and on paper
+    const g = c.createRadialGradient(x, mid, 0, x, mid, 0.11);
+    g.addColorStop(0, o.a + "d0");
+    g.addColorStop(0.4, o.a + "60");
+    g.addColorStop(1, o.a + "00");
+    c.fillStyle = g;
+    c.fillRect(x - 0.11, mid - 0.11, 0.22, 0.22);
+  }
+  c.fillStyle = C("a");
+  c.beginPath();
+  if (lamp) c.roundRect(x - 0.026, y + 0.026, 0.052, 0.06, 0.014);
+  else c.arc(x, y, 0.034, 0, TAU);
+  c.fill();
+  if (!lamp) return;
+  if (!flat) {
+    c.fillStyle = "#fffdf0";
+    c.beginPath();
+    c.ellipse(x, y + 0.06, 0.01, 0.018, 0, 0, TAU);
+    c.fill();
+  }
+  c.fillStyle = flat ? C("f") : "#3d2f63";
+  c.beginPath();
+  c.moveTo(x, y - 0.002);
+  c.lineTo(x + 0.036, y + 0.028);
+  c.lineTo(x - 0.036, y + 0.028);
+  c.fill();
+  c.beginPath();
+  c.roundRect(x - 0.033, y + 0.083, 0.066, 0.015, 0.005);
+  c.fill();
 }
 function R2(r, a, b) {
   return a + r() * (b - a);
