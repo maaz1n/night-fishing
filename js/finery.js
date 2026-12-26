@@ -610,8 +610,10 @@ const SKY = (() => {
 function drawStars(c, k, at) {
   c.fillStyle = k.o.a;
   c.beginPath();
-  for (const [u, v, r] of SKY) {
-    const [x, y] = at(u, v);
+  const bright = k.vary(1, 0.6, 1.35);
+  for (const [u, v, size] of SKY) {
+    const [x, y] = at(u + k.off(0.02), v + k.off(0.12)),
+      r = size * bright * (1 + k.off(0.35));
     c.moveTo(x + r, y);
     c.arc(x, y, r, 0, TAU);
   }

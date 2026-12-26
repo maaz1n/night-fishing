@@ -707,8 +707,10 @@ function drawCurtains(c, k) {
     [0.15, -0.36, -0.52, 0.5, 0.5, 0.5],
     [0.235, -0.36, -0.02, 0.85, 0.8, 1],
   ]) {
-    const hem = (x) =>
-        h * (y + 0.13 * Math.sin(x * 21 + t * slow) + 0.05 * Math.sin(x * 47 - t * slow * 1.4)) +
+    const start = k.off(3),
+      deep = k.vary(0.13, 0.05, 0.22),
+      hem = (x) =>
+        h * (y + deep * Math.sin(x * 21 + t * slow + start) + 0.05 * Math.sin(x * 47 - t * slow * 1.4)) +
         // it closes in with the body towards the tail
         Math.max(0, -0.12 - x) * -y * 0.1,
       whole = c.globalAlpha,

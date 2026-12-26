@@ -62,7 +62,8 @@ test("a look is the same every time, differs from the next one, and stays close 
         for (const k of ["c", "b", "f", "a"]) {
           if (!f.o[k]) continue;
           assert.match(o[k], /^#[0-9a-f]{6}$/);
-          if (f.o[k].length === 7) assert.ok(apart(o[k], f.o[k]) < 75, `${f.id} ${k} ${f.o[k]} ${o[k]}`);
+          // markings may also fade a little into its side
+          if (f.o[k].length === 7 && k !== "a") assert.ok(apart(o[k], f.o[k]) < 75, `${f.id} ${k} ${f.o[k]} ${o[k]}`);
         }
       }
       drawFish(canvas, all[1], 60, 1, "color", null, { power: 1, turn: 0.5, gulp: 0.5, blink: 0.5 });
@@ -106,4 +107,35 @@ test("fish kept before looks were saved each have one, and keep it", () => {
   // a damaged one is drawn as its kind is
   assert.equal(residentLook({ ...old(1), look: "odd" }), BY.perch);
   assert.equal(lookOf({ ...old(1), look: "odd" }), 0);
+});
+
+// Everything drawn, in order, with its colors left out
+function drawn(f, mode) {
+  const log = [],
+    pen = new Proxy({ globalAlpha: 1 }, {
+      get: (o, k) =>
+        k in o ? o[k]
+        : k === "createLinearGradient" || k === "createRadialGradient" ? () => ({ addColorStop: noop })
+        : (...a) => void log.push([k, ...a]),
+      set: (o, k, v) => {
+        if (typeof v === "number") log.push([k, v]);
+        o[k] = v;
+        return true;
+      },
+    });
+  drawFish(pen, f, 60, 1, mode, mode === "flat" ? "#000000" : null, { power: 0.5, turn: 0, gulp: 0, blink: 0 });
+  return JSON.stringify(log);
+}
+// These only change their shade: the plain ones, and the ones whose markings are what they are named for.
+const SHADE_ONLY = "sprat bream roach whisk lamp tea tetra penny window clock tile ghost pony lace".split(" ");
+
+test("markings differ from one fish to the next, hold still, and never change its outline", () => {
+  for (const f of [...FISH, ...HIDDEN]) {
+    const [a, b] = [dress(f, 11), dress(f, 7919)];
+    assert.equal(drawn(a, "color"), drawn(a, "color"), f.id);
+    assert.equal(drawn(a, "flat"), drawn(f, "flat"), f.id);
+    assert.equal(drawn(a, "flat"), drawn(b, "flat"), f.id);
+    const same = drawn(a, "color") === drawn(b, "color");
+    assert.equal(same, f.r === 3 || SHADE_ONLY.includes(f.id), f.id);
+  }
 });

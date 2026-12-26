@@ -1,4 +1,4 @@
-import { mix, rng, TAU } from "./util.js";
+import { clamp, mix, rng, TAU } from "./util.js";
 import { thread, wash } from "./finery.js";
 
 /* ---------- One of each: pony, squid, crab, octopus, nautilus and flounder ---------- */
@@ -241,6 +241,18 @@ function glove(c, k, x, y, turn) {
   }
   c.restore();
 }
+// More spots, for a squid with small ones
+const SPRINKLED = [
+  [-0.41, -0.02, 0.008],
+  [-0.34, 0.045, 0.01],
+  [-0.27, 0.005, 0.009],
+  [-0.25, -0.075, 0.009],
+  [-0.2, 0.0, 0.008],
+  [-0.13, -0.075, 0.01],
+  [-0.1, 0.095, 0.009],
+  [-0.11, 0.045, 0.008],
+  [-0.03, 0.01, 0.01],
+];
 function drawSquid(c, k) {
   const { o, C, flat, t, w, power, pose } = k,
     trail = pose ? 1 - 0.5 * Math.min(1, power) : 1;
@@ -319,8 +331,12 @@ function drawSquid(c, k) {
     c.quadraticCurveTo(0.06, 0, 0.022, 0.2);
     thread(c, k.o.f, 0.016, 0.9);
     c.restore();
+    const spot = k.vary(1, 0.7, 2),
+      // the more there are the smaller they are
+      extra = k.dressed && spot < 1.3 ? SPRINKLED : [];
     c.beginPath();
     for (const [x, y, r] of [
+      ...extra,
       [-0.37, 0.01, 0.01],
       [-0.3, -0.03, 0.014],
       [-0.235, 0.03, 0.012],
@@ -331,7 +347,7 @@ function drawSquid(c, k) {
       [-0.3, 0.06, 0.009],
       [-0.165, 0.08, 0.01],
     ])
-      oval(c, x, y, r);
+      oval(c, x + k.off(0.018), y + k.off(0.014), r * spot * (1 + k.off(0.25)));
     wash(c, k, "a", 0.95);
     // a bow tie
     c.beginPath();
@@ -466,6 +482,8 @@ function drawCrab(c, k) {
     wash(c, k, "b", 0.6);
     c.restore();
     // a ring pressed into it, and holes in rows
+    const hole = k.vary(0.0125, 0.008, 0.021),
+      gone = k.count(9, 0, 8);
     c.beginPath();
     for (const [x, y] of [
       [-0.075, -0.065],
@@ -477,12 +495,12 @@ function drawCrab(c, k) {
       [0.195, 0.045],
       [-0.165, 0.12],
       [-0.095, 0.168],
-    ])
-      oval(c, x, y, 0.0125);
+    ].filter((_, i) => i !== gone && i !== gone + 4))
+      oval(c, x + k.off(0.011), y + k.off(0.009), hole);
     wash(c, k, "a", 0.9);
     // sugar on top
     c.beginPath();
-    for (const [x, y, a] of [
+    for (const [sx, sy, lie] of [
       [-0.11, -0.04, 0.5],
       [0.04, -0.035, -0.6],
       [-0.03, -0.045, 1.2],
@@ -490,6 +508,9 @@ function drawCrab(c, k) {
       [-0.2, 0.0, -0.3],
       [0.11, -0.05, 0.9],
     ]) {
+      const x = sx + k.off(0.025),
+        y = sy + k.off(0.018),
+        a = lie + k.off(1.5);
       c.moveTo(x - Math.cos(a) * 0.009, y - Math.sin(a) * 0.009);
       c.lineTo(x + Math.cos(a) * 0.009, y + Math.sin(a) * 0.009);
     }
@@ -618,8 +639,20 @@ function drawOcto(c, k) {
     c.beginPath();
     oval(c, -0.1, -0.35, 0.07, 0.034, -0.55);
     wash(c, k, "b", 0.55);
+    const spot = k.vary(1, 0.7, 1.9);
     c.beginPath();
     for (const [x, y, r] of [
+      ...(k.dressed && spot < 1.3
+        ? [
+            [-0.06, -0.395, 0.011],
+            [0.15, -0.33, 0.01],
+            [0.13, -0.245, 0.009],
+            [-0.12, -0.24, 0.011],
+            [-0.09, -0.18, 0.009],
+            [-0.15, -0.31, 0.009],
+            [0.15, -0.165, 0.01],
+          ]
+        : []),
       [-0.175, -0.24, 0.015],
       [-0.15, -0.17, 0.011],
       [-0.195, -0.29, 0.01],
@@ -629,7 +662,7 @@ function drawOcto(c, k) {
       [0.12, -0.385, 0.011],
       [-0.135, -0.105, 0.009],
     ])
-      oval(c, x, y, r);
+      oval(c, x + k.off(0.01), y + k.off(0.018), r * spot * (1 + k.off(0.2)));
     wash(c, k, "a", 0.9);
     // the lock it is named for: a brass plate, two screws and the hole
     c.beginPath();
@@ -715,14 +748,17 @@ function drawNaut(c, k) {
     c.lineTo(0.3, 0.4);
     wash(c, k, "b", 0.65);
     // flames of color, each widest at the edge
-    for (let i = 0; i < 9; i++) {
-      const a = 2.25 + i * 0.47,
+    const n = k.count(9, 6, 13),
+      gap = 4.23 / n;
+    for (let i = 0; i < n; i++) {
+      const a = 2.25 + i * gap,
+        wide = (gap - 0.47) * 0.55 + k.off(0.05),
         at = (turn, far) => [SHELL[0] + Math.cos(a + turn) * far, Math.sin(a + turn) * far];
       c.beginPath();
       c.moveTo(...at(0, 0.165));
       c.quadraticCurveTo(...at(0.07, 0.27), ...at(0.13, 0.42));
-      c.lineTo(...at(0.37, 0.42));
-      c.quadraticCurveTo(...at(0.2, 0.27), ...at(0, 0.165));
+      c.lineTo(...at(0.37 + wide, 0.42));
+      c.quadraticCurveTo(...at(0.2 + wide / 2, 0.27), ...at(0, 0.165));
       fill(c, o.a);
     }
     // shade underneath, light on top
@@ -948,11 +984,13 @@ function drawFlounder(c, k) {
     c.save();
     c.clip();
     // speckles and pale rings, to match the sea bed
-    const r = rng(77);
+    const r = rng(77 + Math.round(k.off(2 ** 20)));
+    const specks = k.count(46, 16, 70),
+      coarse = k.dressed ? clamp(44 / specks, 0.8, 2.2) : 1;
     c.beginPath();
-    for (let i = 0; i < 46; i++)
-      oval(c, -0.26 + r() * 0.44, -0.19 + r() * 0.38, 0.004 + r() * 0.009);
-    wash(c, k, "f", 0.42);
+    for (let i = 0; i < specks; i++)
+      oval(c, -0.26 + r() * 0.44, -0.19 + r() * 0.38, (0.004 + r() * 0.009) * coarse);
+    wash(c, k, "f", k.vary(0.42, 0.42, 0.75));
     c.beginPath();
     for (const [x, y, size] of [
       [-0.02, 0.15, 0.022],
@@ -961,7 +999,7 @@ function drawFlounder(c, k) {
       [0.13, -0.155, 0.017],
       [-0.235, -0.02, 0.013],
     ])
-      oval(c, x, y, size);
+      oval(c, x + k.off(0.014), y + k.off(0.012), size * k.vary(1, 0.7, 1.6));
     wash(c, k, "b", 0.35);
     thread(c, o.b, 0.009, 0.95);
     // light along one side of it, and shade along the other

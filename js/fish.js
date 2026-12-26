@@ -66,11 +66,14 @@ const luckOf = (f) => rng(f.look || seedOf(f.id));
 const spotsOf = once((f) => {
   const { o } = f,
     r = luckOf(f),
-    many = f.look ? R2(r, 11, 20) : 16,
+    // a few large ones, or a lot of small ones
+    bold = f.look ? r() : 0,
+    big = f.look ? 0.65 + bold * bold * 1.75 : 1,
+    many = f.look ? 30 - bold * 23 : 16,
     spots = [];
   for (let i = 0; i < 160 && spots.length < many; i++) {
     const x = R2(r, -0.27, 0.21),
-      size = R2(r, 0.009, 0.022),
+      size = R2(r, 0.009, 0.022) * big,
       y = R2(r, backAt(o, x) + size + 0.008, o.h * 0.12);
     if (spots.every((p) => Math.hypot(p[0] - x, p[1] - y) > p[2] + size + 0.012))
       spots.push([x, y, size]);
@@ -110,6 +113,13 @@ function drawFish(c, f, L, t, mode, col, pose) {
     gulp = pose ? pose.gulp : 0,
     // Strokes are small while it rests and wide when it is in a hurry.
     stroke = pose ? 0.45 + 0.65 * power : 1,
+    r = luckOf(f),
+    // How far one marking is from where its kind has it, at most. Only what is inside its outline
+    // may move: the outline is the same for all of a kind.
+    off = (most) => (f.look ? R2(r, -most, most) : 0),
+    // How big or how many something is: `usual` for the kind, or from `low` to `high` for one fish
+    vary = (usual, low, high) => (f.look ? R2(r, low, high) : usual),
+    count = (usual, low, high) => (f.look ? low + Math.floor(r() * (high - low + 1)) : usual),
     k = {
       o,
       C,
@@ -123,6 +133,10 @@ function drawFish(c, f, L, t, mode, col, pose) {
       pose,
       h: o.h,
       rays: L >= 38,
+      dressed: !!f.look,
+      off,
+      vary,
+      count,
       eye: (...at) => eye(...at),
     };
   if (mode === "color") halo(c, f, L);
@@ -190,31 +204,36 @@ function drawFish(c, f, L, t, mode, col, pose) {
       if (!flat) {
         c.save();
         c.clip();
-        const r = rng(f.name.length * 97);
+        const sown = f.look ? r : rng(f.name.length * 97),
+          // a clear night or a hazy one
+          stars = count(34, 14, 80),
+          bright = f.look ? Math.min(1.5, Math.max(0.75, 36 / stars)) : 1,
+          veins = count(6, 4, 9),
+          fine = vary(0.011, 0.007, 0.019) * Math.min(1, 6 / veins);
         if (o.vein) {
           c.strokeStyle = o.a;
-          c.lineWidth = 0.011;
+          c.lineWidth = fine;
           c.beginPath();
           c.moveTo(0.36, 0);
           c.lineTo(-0.26, 0);
-          for (let i = 0; i < 6; i++) {
-            const x = 0.26 - i * 0.075;
+          for (let i = 0; i < veins; i++) {
             for (const m of [-1, 1]) {
+              const x = 0.26 - (i * 0.45) / veins + off(0.012);
               c.moveTo(x, 0);
-              c.quadraticCurveTo(x - 0.05, m * 0.1, x - 0.13, m * 0.3);
+              c.quadraticCurveTo(x - 0.05, m * 0.1, x - 0.13 + off(0.03), m * 0.3);
               c.moveTo(x - 0.045, m * 0.1);
-              c.lineTo(x - 0.02, m * 0.2);
+              c.lineTo(x - 0.02 + off(0.02), m * 0.2);
             }
           }
           c.stroke();
         } else {
           c.fillStyle = o.a;
-          for (let i = 0; i < 34; i++) {
-            const x = R2(r, -0.22, 0.32),
-              y = R2(r, -0.26, 0.26);
+          for (let i = 0; i < stars; i++) {
+            const x = R2(sown, -0.22, 0.32),
+              y = R2(sown, -0.26, 0.26);
             c.globalAlpha = 0.85;
             c.beginPath();
-            c.arc(x, y, R2(r, 0.005, 0.014), 0, TAU);
+            c.arc(x, y, R2(sown, 0.005, 0.014) * bright, 0, TAU);
             c.fill();
           }
           c.globalAlpha = 1;
@@ -367,24 +386,38 @@ function drawFish(c, f, L, t, mode, col, pose) {
       }
       if (fine.coat) fine.coat(c, k);
       c.fillStyle = o.a || o.f;
-      const r = luckOf(f),
-        // how far one marking is from where its kind has it
-        off = (most) => (f.look ? R2(r, -most, most) : 0);
-      if (o.pat === "bands")
-        for (let i = 0; i < 4; i++) {
-          c.globalAlpha *= 1;
+      if (o.pat === "bands") {
+        // three broad ones, six narrow ones or something between
+        const n = count(4, 3, 6),
+          wide = 0.024 * (4 / n) * vary(1, 0.75, 1.4),
+          lean = 0.12 + off(0.16);
+        for (let i = 0; i < n; i++) {
           c.beginPath();
-          c.ellipse(0.17 - i * 0.13 + off(0.018), -0.02, 0.024 + off(0.01), h * 0.85, 0.12 + off(0.13), 0, TAU);
+          c.ellipse(
+            0.17 - (i * 0.39) / (n - 1) + off(0.012),
+            -0.02,
+            wide * (1 + off(0.25)),
+            h * 0.85,
+            lean + off(0.05),
+            0,
+            TAU,
+          );
           c.fill();
         }
-      if (o.pat === "bars")
-        for (let i = 0; i < 9; i++) {
+      }
+      if (o.pat === "bars") {
+        const n = count(9, 5, 12),
+          lean = 0.35 + off(0.5),
+          wide = 0.02 * (n > 9 ? 0.8 : 1) * vary(1, 0.8, 1.5),
+          long = vary(0.62, 0.4, 0.95);
+        for (let i = 0; i < n; i++) {
           c.save();
-          c.translate(0.2 - i * 0.058 + off(0.01), -h * 0.55);
-          c.rotate(0.35 + off(0.2));
-          c.fillRect(0, -h * 0.4, 0.02 + off(0.006), h * (0.62 + off(0.16)));
+          c.translate(0.2 - i * (0.522 / n), -h * 0.55);
+          c.rotate(lean + off(0.1));
+          c.fillRect(0, -h * 0.4, wide, h * (long + off(0.1)));
           c.restore();
         }
+      }
       if (o.pat === "spots")
         for (const [x, y, size] of spotsOf(f)) {
           c.beginPath();
@@ -392,39 +425,81 @@ function drawFish(c, f, L, t, mode, col, pose) {
           c.fill();
         }
       if (o.pat === "line") {
-        c.lineWidth = 0.03 + off(0.011);
+        // whole, broken into dashes, or with a finer one under it
+        const style = count(0, 0, 2),
+          wide = vary(0.03, 0.017, 0.046),
+          bow = vary(0.42, 0.25, 0.6),
+          stripe = (down, width) => {
+            c.lineWidth = width;
+            c.beginPath();
+            // It starts behind the eye.
+            c.moveTo(0.3, -h * 0.2 + down);
+            c.quadraticCurveTo(0.02, -h * bow + down, -0.34, down * 0.3);
+            c.stroke();
+          };
         c.strokeStyle = o.a;
-        c.beginPath();
-        // It starts behind the eye.
-        c.moveTo(0.3, -h * 0.2);
-        c.quadraticCurveTo(0.02 + off(0.06), -h * (0.42 + off(0.2)), -0.34, 0);
-        c.stroke();
+        if (style === 1) {
+          c.lineCap = "butt";
+          c.setLineDash([vary(0, 0.045, 0.09), 0.028]);
+        }
+        stripe(0, wide);
+        c.setLineDash([]);
+        c.lineCap = "round";
+        if (style === 2) stripe(wide * 0.5 + h * 0.14, wide * 0.4);
       }
       if (o.pat === "aurora") drawCurtains(c, k);
-      if (o.pat === "dots")
-        for (let i = o.teeth ? 3 : 0; i < 11; i++) {
-          c.beginPath();
-          c.arc(0.34 - i * 0.058, h * 0.42 - Math.abs(i - 4) * 0.006, 0.012, 0, TAU);
-          c.fill();
-        }
+      if (o.pat === "dots") {
+        const size = vary(0.012, 0.008, 0.019),
+          gap = vary(0.058, 0.042, 0.08),
+          // some have a second row
+          rows = count(1, 1, 2);
+        for (let row = 0; row < rows; row++)
+          for (let x = 0.34 - (o.teeth ? 0.174 : 0) - row * gap * 0.5; x > -0.25; x -= gap) {
+            c.beginPath();
+            c.arc(
+              x,
+              h * (0.42 - row * 0.34) - Math.abs(0.108 - x) * 0.103,
+              size * (row ? 0.7 : 1) * (1 + off(0.2)),
+              0,
+              TAU,
+            );
+            c.fill();
+          }
+      }
       if (o.pat === "scales") {
         c.strokeStyle = o.a || o.f;
-        const a = c.globalAlpha;
-        c.globalAlpha = a * 0.8;
-        c.lineWidth = 0.012;
+        const a = c.globalAlpha,
+          bold = vary(0.8, 0.45, 1),
+          // one or two patches where they are filled in
+          patches = Array.from({ length: count(0, 0, 2) }, () => [
+            R2(r, -0.22, 0.14),
+            R2(r, -h * 0.7, h * 0.15),
+            R2(r, 0.07, 0.13),
+          ]);
+        c.lineWidth = 0.012 * vary(1, 0.8, 1.4);
         for (let y = -3; y < 3; y++)
           for (let x = 0; x < 8; x++) {
+            const at = [0.16 - x * 0.065 - (y & 1) * 0.032, y * 0.062];
+            if (patches.some(([px, py, far]) => Math.hypot(at[0] - px, at[1] - py) < far)) {
+              c.globalAlpha = a * 0.55;
+              c.beginPath();
+              c.ellipse(at[0] + 0.004, at[1], 0.034, 0.031, 0, 0, TAU);
+              c.fill();
+            }
+            c.globalAlpha = a * bold;
             c.beginPath();
-            c.arc(0.16 - x * 0.065 - (y & 1) * 0.032, y * 0.062, 0.036, -1.2, 1.2);
+            c.arc(...at, 0.036, -1.2, 1.2);
             c.stroke();
           }
         c.globalAlpha = a;
       }
-      if (o.pat === "plates")
-        for (let i = 0; i < 7; i++) {
+      if (o.pat === "plates") {
+        const n = count(7, 5, 10),
+          big = Math.min(1.5, 7 / n) * vary(1, 0.85, 1.3);
+        for (let i = 0; i < n; i++) {
           // They follow its back and get smaller towards the tail.
-          const x = 0.2 - i * 0.073,
-            size = 1 - i * 0.075,
+          const x = 0.2 - (i * 0.438) / (n - 1),
+            size = (1 - (i * 0.45) / (n - 1)) * big,
             y = backAt(o, x) + 0.012;
           c.beginPath();
           c.moveTo(x + 0.031 * size, y + 0.045 * size);
@@ -433,6 +508,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
           c.lineTo(x, y + 0.072 * size);
           c.fill();
         }
+      }
       if (o.pat === "pane") {
         // a small lit window
         c.fillStyle = o.a;
@@ -457,13 +533,22 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.bezierCurveTo(0.25, h * 0.32, -0.05, h * 0.42, -0.3, 0.05);
         thread(c, o.f, 0.011, 0.9);
         c.setLineDash([]);
-        for (const [x, y, size, color] of [
-          [0.075, -0.125, 0.068, o.a],
-          [-0.095, -0.055, 0.054, "#d9705f"],
-          [0.02, -0.255, 0.042, "#5f9a94"],
-          [-0.2, -0.02, 0.034, o.a],
-        ]) {
-          c.fillStyle = lit ? o.a : color;
+        // whatever buttons there were in the tin
+        const tin = [o.a, "#d9705f", "#5f9a94", o.a],
+          first = count(0, 0, 3),
+          // one may have come off
+          missing = count(4, 1, 6);
+        for (const [i, [bx, by, usual]] of [
+          [0.075, -0.125, 0.068],
+          [-0.095, -0.055, 0.054],
+          [0.02, -0.255, 0.042],
+          [-0.2, -0.02, 0.034],
+        ].entries()) {
+          if (i === missing) continue;
+          const x = bx + off(0.014),
+            y = by + off(0.014),
+            size = usual * vary(1, 0.7, 1.35);
+          c.fillStyle = lit ? o.a : tin[(first + i) % 4];
           c.beginPath();
           c.arc(x, y, size, 0, TAU);
           c.fill();
@@ -544,10 +629,23 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.lineWidth = 0.014;
         c.beginPath();
         // Every one was broken and mended in a different place.
-        const x1 = 0.06 + off(0.05),
-          y1 = -h * (0.1 + off(0.25)),
+        const x1 = 0.06 + off(0.08),
+          y1 = -h * (0.1 + off(0.4)),
           x2 = -0.08 + off(0.04),
-          y2 = -h * (0.35 + off(0.25));
+          y2 = -h * (0.35 + off(0.4)),
+          more = count(0, 0, 2);
+        c.lineWidth = vary(0.014, 0.011, 0.022);
+        // and some of them more than once
+        if (more > 0) {
+          c.moveTo(x1, y1);
+          c.lineTo(0.2 + off(0.03), h * (0.25 + off(0.15)));
+          c.lineTo(0.26, h);
+        }
+        if (more > 1) {
+          c.moveTo(x2, y2);
+          c.lineTo(-0.1 + off(0.03), h * (0.3 + off(0.1)));
+          c.lineTo(-0.16 + off(0.04), h);
+        }
         c.moveTo(0.24 + off(0.03), -h);
         c.lineTo(0.17, -h * 0.4);
         c.lineTo(x1, y1);
@@ -561,33 +659,47 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.stroke();
       }
       if (o.pat === "bones") {
+        const n = count(8, 5, 11),
+          long = vary(0.5, 0.32, 0.68);
         c.strokeStyle = o.f;
-        c.lineWidth = 0.01;
+        c.lineWidth = vary(0.01, 0.008, 0.019);
         c.beginPath();
         c.moveTo(0.18, 0);
         c.lineTo(-0.32, 0);
-        for (let i = 0; i < 8; i++) {
-          c.moveTo(0.12 - i * 0.05, 0);
-          c.lineTo(0.09 - i * 0.05, -h * 0.5);
-          c.moveTo(0.12 - i * 0.05, 0);
-          c.lineTo(0.09 - i * 0.05, h * 0.5);
+        for (let i = 0; i < n; i++) {
+          const x = 0.12 - (i * 0.4) / n;
+          c.moveTo(x, 0);
+          c.lineTo(x - 0.03, -h * (long + off(0.06)));
+          c.moveTo(x, 0);
+          c.lineTo(x - 0.03, h * (long + off(0.06)));
         }
         c.stroke();
       }
       if (o.pat === "cap") {
         c.beginPath();
-        c.ellipse(0.25, -h * 0.8, 0.14, h * 0.33, 0.3, 0, TAU);
+        c.ellipse(
+          vary(0.25, 0.14, 0.25),
+          -h * 0.8,
+          vary(0.14, 0.1, 0.24),
+          h * vary(0.33, 0.24, 0.42),
+          vary(0.3, 0.1, 0.3),
+          0,
+          TAU,
+        );
         c.fill();
       }
       // the hidden kinds
       if (o.pat === "moss") {
+        // a thin cover, or thick and hanging down its side
+        const thick = vary(1, 0.6, 1.6),
+          flowers = count(7, 2, 14);
         for (let i = 0; i < 14; i++) {
           c.beginPath();
-          c.arc(0.27 - i * 0.042, -h * 0.86 + R2(r, 0, 0.05), R2(r, 0.025, 0.045), 0, TAU);
+          c.arc(0.27 - i * 0.042, -h * 0.86 + R2(r, 0, 0.05) * thick, R2(r, 0.025, 0.045) * thick, 0, TAU);
           c.fill();
         }
         c.fillStyle = "#fffbe8";
-        for (let i = 0; i < 7; i++) {
+        for (let i = 0; i < flowers; i++) {
           c.beginPath();
           c.arc(R2(r, -0.24, 0.24), R2(r, -h * 0.82, -h * 0.55), 0.012, 0, TAU);
           c.fill();
@@ -597,11 +709,13 @@ function drawFish(c, f, L, t, mode, col, pose) {
         const a = c.globalAlpha;
         c.globalAlpha = a * 0.7;
         c.fillStyle = "#ffffff";
-        for (const [x, w] of [
+        for (const [at, wide] of [
           [0.2, 0.05],
           [0.04, 0.08],
           [-0.13, 0.035],
-        ]) {
+        ].slice(count(0, 0, 1))) {
+          const x = at + off(0.06),
+            w = wide * vary(1, 0.4, 1.9);
           c.beginPath();
           c.moveTo(x, -h);
           c.lineTo(x + w, -h);
@@ -615,31 +729,41 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.strokeStyle = o.f;
         c.lineWidth = 0.024;
         c.beginPath();
+        const x1 = 0.06 + off(0.05),
+          y1 = -h * (0.42 + off(0.25)),
+          x2 = -0.08 + off(0.05),
+          y2 = h * (0.1 + off(0.3));
+        c.lineWidth = vary(0.024, 0.015, 0.036);
         c.moveTo(0.3, -h * 0.5);
-        c.lineTo(0.16, -h * 0.05);
-        c.lineTo(0.06, -h * 0.42);
-        c.lineTo(-0.08, h * 0.1);
-        c.lineTo(-0.16, -h * 0.3);
+        c.lineTo(0.16 + off(0.03), -h * (0.05 + off(0.25)));
+        c.lineTo(x1, y1);
+        c.lineTo(x2, y2);
+        c.lineTo(-0.16 + off(0.02), -h * (0.3 + off(0.25)));
         c.lineTo(-0.3, 0.02);
-        c.moveTo(0.06, -h * 0.42);
-        c.lineTo(0, -h * 0.9);
-        c.moveTo(-0.08, h * 0.1);
-        c.lineTo(-0.03, h * 0.62);
+        c.moveTo(x1, y1);
+        c.lineTo(off(0.05), -h * 0.9);
+        c.moveTo(x2, y2);
+        c.lineTo(-0.03 + off(0.05), h * 0.62);
         c.stroke();
       }
       if (o.pat === "gears") {
         c.strokeStyle = o.a;
-        c.lineWidth = 0.014;
-        for (const [x, y, g] of [
+        const heavy = vary(0.014, 0.011, 0.022);
+        for (const [gx, gy, size] of [
           [0.07, -h * 0.3, h * 0.42],
           [-0.15, h * 0.12, h * 0.32],
           [-0.12, -h * 0.45, h * 0.18],
         ]) {
+          const x = gx + off(0.018),
+            y = gy + off(0.018),
+            g = size * vary(1, 0.55, 1.3),
+            turn = off(0.3);
+          c.lineWidth = Math.min(heavy, g * 0.31);
           c.beginPath();
           for (let i = 0; i <= 20; i++) {
-            const u = (i * TAU) / 20,
+            const u = turn + (i * TAU) / 20,
               k = g * (i % 2 ? 0.8 : 1);
-            i ? c.lineTo(x + Math.cos(u) * k, y + Math.sin(u) * k) : c.moveTo(x + k, y);
+            c.lineTo(x + Math.cos(u) * k, y + Math.sin(u) * k);
           }
           c.closePath();
           c.stroke();

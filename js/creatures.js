@@ -42,7 +42,9 @@ const MARKS = {
     }
     c.fill();
     if (k.flat) return;
-    const stem = (u) => at(u, -0.12 + 0.3 * Math.sin(u * 34));
+    const start = k.off(3),
+      bends = k.vary(34, 20, 50),
+      stem = (u) => at(u, -0.12 + 0.3 * Math.sin(u * bends + start));
     c.beginPath();
     for (let u = 0.15; u < 0.86; u += 0.012) c.lineTo(...stem(u));
     thread(c, k.o.a, 0.008, 0.85);
@@ -61,25 +63,31 @@ const MARKS = {
     leaf(c, ...at(0.006, -0.3), -0.55, 0.045, 0.014);
     c.fill();
     if (k.flat) return;
+    const jaw = k.vary(0.15, 0.09, 0.26),
+      line = k.vary(-0.12, -0.4, 0.1);
     c.beginPath();
     c.moveTo(...at(0.004, 0.25));
-    for (let u = 0.02; u < 0.15; u += 0.02) c.lineTo(...at(u, 0.4 + u * 2));
-    for (let u = 0.15; u > 0; u -= 0.01) c.lineTo(...at(u, 1));
+    for (let u = 0.02; u < jaw; u += 0.02) c.lineTo(...at(u, 0.4 + u * 2));
+    for (let u = jaw; u > 0; u -= 0.01) c.lineTo(...at(u, 1));
     c.fill();
     c.beginPath();
-    for (let u = 0.12; u < 0.94; u += 0.02) c.lineTo(...at(u, -0.12));
-    thread(c, k.o.b, 0.009, 0.7);
+    for (let u = 0.12; u < 0.94; u += 0.02) c.lineTo(...at(u, line));
+    thread(c, k.o.b, k.vary(0.009, 0.006, 0.022), 0.7);
   },
   // Thread Eel: one long running stitch
   stitch(c, k, at) {
     if (k.flat) return;
+    // small neat ones, or long loose ones
+    const n = k.count(24, 12, 30),
+      long = 0.816 / n;
     c.beginPath();
-    for (let i = 0; i < 24; i++) {
-      const u = 0.14 + i * 0.034;
-      c.moveTo(...at(u, -0.15));
-      c.lineTo(...at(u + 0.02, -0.15));
+    for (let i = 0; i < n; i++) {
+      const u = 0.14 + i * long;
+      // sewn by hand
+      c.moveTo(...at(u, -0.15 + k.off(0.22)));
+      c.lineTo(...at(u + long * 0.59, -0.15 + k.off(0.22)));
     }
-    thread(c, k.o.a, 0.011);
+    thread(c, k.o.a, Math.min(long * 0.33, k.vary(0.011, 0.009, 0.018)));
   },
   // Garden Eel: leaves all the way down, so it can pass for a stem
   stem(c, k, at) {
@@ -107,19 +115,25 @@ const MARKS = {
     wash(c, k, "a", 1);
     if (k.flat) return;
     c.fillStyle = k.o.a;
-    for (let i = 0; i < 9; i++) dot(c, ...at(0.15 + i * 0.085, -0.3), 0.008);
+    const n = k.count(9, 4, 16),
+      size = k.vary(0.008, 0.006, 0.014);
+    for (let i = 0; i < n; i++)
+      dot(c, ...at(0.15 + (i * 0.765) / n, -0.3 + k.off(0.25)), size);
   },
   // Archway Eel: a row of arches, as on a bridge
   arches(c, k, at) {
     if (k.flat) return;
+    // a few wide spans, or a lot of narrow ones
+    const n = k.count(9, 5, 13),
+      wide = 0.261 / n,
+      tall = k.vary(0.55, 0.35, 0.8);
     c.beginPath();
-    for (let i = 0; i < 9; i++) {
-      const u = 0.155 + i * 0.082,
-        wide = 0.029;
+    for (let i = 0; i < n; i++) {
+      const u = 0.126 + wide + (i * 0.738) / n;
       c.moveTo(...at(u - wide, 0.35));
       for (let n = 0; n <= 8; n++) {
         const a = Math.PI * (1 - n / 8);
-        c.lineTo(...at(u + Math.cos(a) * wide, -0.02 - Math.sin(a) * 0.55));
+        c.lineTo(...at(u + Math.cos(a) * wide, -0.02 - Math.sin(a) * tall));
       }
       c.lineTo(...at(u + wide, 0.35));
     }
@@ -148,25 +162,29 @@ const MARKS = {
       for (const v of [1, 0.3, -0.4, -1]) c.lineTo(...at(u + wide - 0.012 * (1 - v * v), v));
       c.fill();
     };
-    for (const u of [0.2, 0.42, 0.64, 0.82]) {
+    const n = k.count(4, 2, 7),
+      wide = k.vary(0.034, 0.022, 0.2 / n);
+    for (let i = 0; i < n; i++) {
+      const u = k.dressed ? 0.19 + (i * 0.72) / n : [0.2, 0.42, 0.64, 0.82][i];
       c.fillStyle = k.o.f;
-      stripe(u, 0.034);
+      stripe(u, wide);
       c.fillStyle = k.o.a;
-      stripe(u + 0.044, 0.014);
+      stripe(u + wide + 0.01, 0.014);
       stripe(u - 0.024, 0.014);
     }
   },
   // Ribbon Oarfish: scribbled silver sides
   scribble(c, k, at) {
     if (k.flat) return;
+    const n = k.count(16, 8, 24);
     c.beginPath();
-    for (let i = 0; i < 16; i++) {
-      const u = 0.15 + i * 0.05,
-        v = i % 2 ? -0.45 : 0.05;
+    for (let i = 0; i < n; i++) {
+      const u = 0.15 + (i * 0.8) / n,
+        v = (i % 2 ? -0.45 : 0.05) + k.off(0.16);
       c.moveTo(...at(u, v));
-      c.quadraticCurveTo(...at(u + 0.012, v - 0.35), ...at(u + 0.026, v + 0.12));
+      c.quadraticCurveTo(...at(u + 0.012, v - 0.35 + k.off(0.15)), ...at(u + 0.026, v + 0.12));
     }
-    thread(c, k.o.a, 0.01, 0.85);
+    thread(c, k.o.a, k.vary(0.01, 0.008, 0.018), 0.85);
   },
 };
 // More points where the snout is round
@@ -402,12 +420,18 @@ export function drawJelly(c, k) {
     c.quadraticCurveTo(0, -0.045, half + 0.02, -0.085);
     thread(c, o.f, 0.016, 0.55);
     // the four rings a moon jelly carries, as petals
+    const rings = k.count(4, 3, 6),
+      size = Math.min(1.3, 4.2 / rings) * k.vary(1, 0.75, 1.15);
     c.beginPath();
-    for (const x of [-0.105, -0.036, 0.036, 0.105]) {
-      c.moveTo(x + 0.026, -0.215 + x * x * 2.4);
-      oval(c, x, -0.215 + x * x * 2.4, 0.026, 0.034, x * 3.4);
+    for (let i = 0; i < rings; i++) {
+      const x = rings === 4 ? [-0.105, -0.036, 0.036, 0.105][i] : (i / (rings - 1) - 0.5) * 0.23;
+      const y = -0.215 + x * x * 2.4 + k.off(0.008),
+        wide = 0.026 * size,
+        turn = x * 3.4 + k.off(0.3);
+      c.moveTo(x + Math.cos(turn) * wide, y + Math.sin(turn) * wide);
+      oval(c, x, y, wide, 0.034 * size, turn);
     }
-    thread(c, o.f, 0.013, 0.75);
+    thread(c, o.f, k.vary(0.013, 0.01, 0.02), 0.75);
   }
   c.restore();
   // where the light catches it
@@ -482,11 +506,16 @@ function drawTeacup(c, k, p) {
     c.quadraticCurveTo(0, y + 0.07 - up, half * 1.05, y - up);
     thread(c, o.a, width);
   }
-  for (const [x, dy, r] of [
+  for (const [fx, fy, size] of [
     [-0.165, 0.125, 0.017],
     [0, 0.055, 0.015],
     [0.165, 0.125, 0.017],
   ]) {
+    // painted by hand
+    const x = fx + k.off(0.018),
+      dy = fy + k.off(0.012),
+      r = size * k.vary(1, 0.7, 1.7),
+      turn = k.off(0.6);
     c.fillStyle = o.f;
     c.beginPath();
     leaf(c, x, top + dy, 0.35, r * 2.9, r * 0.8);
@@ -494,7 +523,7 @@ function drawTeacup(c, k, p) {
     c.fill();
     c.fillStyle = o.a;
     for (let i = 0; i < 5; i++)
-      dot(c, x + Math.cos(i * 1.257) * r, top + dy + Math.sin(i * 1.257) * r, r * 0.68);
+      dot(c, x + Math.cos(i * 1.257 + turn) * r, top + dy + Math.sin(i * 1.257 + turn) * r, r * 0.68);
     c.fillStyle = o.b;
     dot(c, x, top + dy, r * 0.55);
   }
@@ -605,7 +634,7 @@ function carapace(c, k) {
     ])
       c.lineTo(...corner(a, b));
     c.closePath();
-    wash(c, k, "b", 0.3);
+    wash(c, k, "b", k.vary(0.3, 0, 0.85));
   });
 }
 // The old ferry bell, with its rope still tied to it

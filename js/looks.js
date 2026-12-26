@@ -8,6 +8,7 @@ import { clamp, rng } from "./util.js";
 const HUE = 10, // the furthest a color goes round the wheel, in degrees
   TINT = 0.05, // and towards amber or blue, which is what shows on a gray fish
   LIGHT = 0.07; // and towards light or dark
+const FADED = ["bands", "bars", "spots", "line"];
 export const newLook = () => 1 + Math.floor(Math.random() * 2 ** 30);
 
 // A color moved round the wheel and made lighter or darker. It stays as vivid as it was, and white
@@ -56,8 +57,8 @@ export function dress(f, look) {
       ),
     { c, b, f: fins, a } = f.o,
     o = { ...f.o, c: shade(c, 1), b: shade(b, 0.7), f: shade(fins, 1) };
-  // its markings change less than the rest of it, so they are bolder on some
-  if (a) o.a = shade(a, 0.3);
+  // its markings are a little stronger on some than on others
+  if (a) o.a = tone(shade(a, 0.3), c, FADED.includes(o.pat) ? r() * 0.22 : 0);
   return { ...f, look, o };
 }
 // The same, worked out once for each fish. `x` is one in the water or one in the museum.
