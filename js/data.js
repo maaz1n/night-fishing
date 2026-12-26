@@ -691,7 +691,7 @@ const FISH = [
     {
       c: "#4c6d94",
       b: "#f1a37d",
-      f: "#e8edf4",
+      f: "#d4775c",
       a: "#c3d6ea",
       h: 0.22,
       tail: "fork",

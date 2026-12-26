@@ -394,6 +394,29 @@ test("every pose of every kind can be drawn and leaves the canvas as it was", ()
       }
 });
 
+test("no two spotted fish wear the same spots, and none has one on its face", () => {
+  const worn = new Map();
+  for (const f of everyKind.filter((f) => f.o.pat === "spots")) {
+    const dots = [];
+    const c = new Proxy(
+      { globalAlpha: 1 },
+      {
+        get: (o, k) =>
+          k in o ? o[k] : (...args) => void (k === "arc" && args[2] < 0.0221 && dots.push(args)),
+        set: (o, k, v) => ((o[k] = v), true),
+      },
+    );
+    drawFish(c, f, 80, 0, "paper");
+    // the pupil and the light in its eye are arcs too
+    const spots = dots.filter(([x]) => x < 0.3);
+    assert.ok(spots.length > 8, f.id);
+    assert.ok(spots.every(([x]) => x < 0.22), f.id);
+    const look = spots.map(([x]) => x.toFixed(3)).join();
+    assert.ok(!worn.has(look), f.id + " and " + worn.get(look));
+    worn.set(look, f.id);
+  }
+});
+
 // Every bite, as [uid, seconds since the food was dropped]
 function dine(life, fish, seconds, from, each) {
   const bites = [];
