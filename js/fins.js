@@ -643,7 +643,15 @@ function drawBeak(c, k) {
 // The jaws of an old salmon, which hook towards each other. The lower one drops when it breathes.
 function drawKype(c, k) {
   const { o, C, flat, gulp } = k,
-    top = backAt(o, 0.43),
+    // where the snout leaves the brow, and which way the brow slopes there
+    brow = 0.395,
+    top = backAt(o, brow),
+    slope = (backAt(o, brow + 0.01) - backAt(o, brow - 0.01)) / 0.02,
+    snout = () => {
+      c.beginPath();
+      c.moveTo(brow, top);
+      c.bezierCurveTo(brow + 0.06, top + 0.06 * slope, 0.538, -0.022, 0.531, 0.03);
+    },
     low = edgeAt(o, 0.36, 1),
     whole = c.globalAlpha,
     // the same light and shade as on its body, carried on to the tip
@@ -660,7 +668,7 @@ function drawKype(c, k) {
   c.beginPath();
   c.moveTo(0.375, 0.036);
   c.quadraticCurveTo(0.44, 0.05, 0.487, 0.042);
-  c.quadraticCurveTo(0.5, 0.036, 0.507, 0.014);
+  c.quadraticCurveTo(0.5, 0.036, 0.506, 0.03);
   c.quadraticCurveTo(0.53, 0.05, 0.5, 0.074);
   c.quadraticCurveTo(0.45, low - 0.006, 0.36, low);
   c.closePath();
@@ -675,22 +683,18 @@ function drawKype(c, k) {
     tint(INK, 0.09);
   }
   c.restore();
-  c.beginPath();
-  c.moveTo(0.43, top);
-  c.bezierCurveTo(0.49, top * 0.6, 0.555, -0.02, 0.543, 0.052);
-  c.quadraticCurveTo(0.527, 0.022, 0.497, 0.026);
+  snout();
+  c.quadraticCurveTo(0.52, 0.024, 0.497, 0.026);
   c.quadraticCurveTo(0.44, 0.04, 0.375, 0.036);
   c.closePath();
   c.fillStyle = C("c");
   c.fill();
   if (flat) return;
-  c.beginPath();
-  c.moveTo(0.43, top);
-  c.bezierCurveTo(0.49, top * 0.6, 0.555, -0.02, 0.543, 0.052);
-  c.bezierCurveTo(0.545, -0.005, 0.49, top * 0.42, 0.43, top * 0.84);
+  snout();
+  c.bezierCurveTo(0.53, -0.005, 0.46, top * 0.42, brow, top * 0.84);
   tint("#fff", 0.17);
   c.beginPath();
-  c.moveTo(0.527, 0.027);
+  c.moveTo(0.522, 0.027);
   c.quadraticCurveTo(0.515, 0.023, 0.497, 0.026);
   c.quadraticCurveTo(0.44, 0.04, 0.375, 0.036);
   thread(c, INK, 0.012, 0.6);
@@ -698,7 +702,7 @@ function drawKype(c, k) {
 // The northern lights along its side: curtains that hang in folds, green at the hem and violet
 // further up. They stir slowly.
 function drawCurtains(c, k) {
-  const { o, h, t, rays } = k;
+  const { o, h, t } = k;
   for (const [from, to, y, rise, slow, alpha] of [
     [0.15, -0.36, -0.52, 0.5, 0.5, 0.5],
     [0.235, -0.36, -0.02, 0.85, 0.8, 1],
@@ -724,22 +728,9 @@ function drawCurtains(c, k) {
     c.lineTo(from - 0.13, -h * 1.4);
     c.quadraticCurveTo(from + 0.02, h * (y - 0.6), from, hem(from));
     c.fill();
-    if (rays) {
-      c.beginPath();
-      for (let i = 2; i < n; i++) {
-        const x = at(i),
-          low = hem(x);
-        c.moveTo(x, low);
-        c.lineTo(x - 0.012, low - h * rise * (0.5 + 0.35 * Math.sin(i * 2.3 + t * slow)));
-      }
-      const fade = c.createLinearGradient(0, h * y, 0, h * (y - rise * 0.8));
-      fade.addColorStop(0, o.a + "b0");
-      fade.addColorStop(1, o.a + "00");
-      thread(c, fade, 0.0065);
-    }
     c.beginPath();
     for (let i = 0; i <= n; i++) c.lineTo(at(i), hem(at(i)));
-    thread(c, o.a, 0.02);
+    thread(c, o.a, 0.013);
     c.globalAlpha = whole;
   }
 }
