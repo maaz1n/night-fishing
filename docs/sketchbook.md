@@ -14,6 +14,17 @@ Legends never come up moonlit, so they have two marks and each water has 23.
 - `best` is a whole number of centimetres. The trophy mark goes by the shortest length a trophy can round to, so for a small fish it can come slightly before the museum's Trophy quality. It never comes after it.
 - After the second study of a kind, one in five of them is trophy size until its mark is earned. Without this a trophy is about 1 fish in 30, and finishing a page could take over 50 catches. With it, half of all pages take 10 catches and nine in ten take 12, not counting moonlight.
 
+## Clean catch
+
+A fourth mark, kept apart from the other three. It is for landing a kind with a **steady hand** and a **good read** together, the same two things that already raise the pay:
+
+- Steady hand: the line was in the green for at least 55% of the fight. Leaps do not count, and nor does waiting for the turtle in Moonflower Bay to come out of its shell and taking up the line again.
+- Good read: the right answer to the fish for at least 80% of the time it was making a move, with more than 0.8 seconds of moves.
+
+`c` in the save counts them for each kind. Older saves start with none, because the game did not record it before. It does not count toward finishing a water or toward **Every mark on all eight** hidden kinds, so nothing already finished opens again.
+
+With a simulated player on Normal, one who reacts in a quarter of a second makes a clean catch about 87% of the time, and one who takes 0.4 seconds about 38%. Small fish hooked near the surface can come in before they have made enough moves.
+
 ## Finishing a water
 
 All the marks in a water earn coins, 1,400 times what the water multiplies prices by, and a lantern glass in that water's own colour. `finished` in the save lists the waters already rewarded. The reward comes when the boat is idle and nothing else is open, one water at a time.

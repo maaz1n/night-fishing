@@ -10,12 +10,16 @@ export const MARKS = {
   trophy: "Trophy",
   moonlit: "Moonlit",
 };
+// One more, for how a fish was brought in. It came later and older saves cannot know it, so it is
+// kept apart: a finished water stays finished, and nothing is held back for it.
+export const CLEAN = "Clean catch";
 // The length on the page is a whole number, so this is the shortest one a trophy can show.
 export const trophyCm = (f) => Math.round(lerp(f.c0, f.c1, TROPHY));
 const earned = {
   studied: (f, e) => e.n >= STUDIES[1],
   trophy: (f, e) => e.best >= trophyCm(f),
   moonlit: (f, e) => e.m > 0,
+  clean: (f, e) => e.c > 0,
 };
 // Legends never come up moonlit.
 export const marksOf = (f) => Object.keys(MARKS).filter((k) => k !== "moonlit" || f.r < 3);
@@ -27,6 +31,7 @@ export const progress = (w) =>
     const kinds = FISH.filter((f) => f.w === w && marksOf(f).includes(k));
     return { k, n: kinds.filter((f) => has(f, k)).length, of: kinds.length };
   });
+export const cleanIn = (w) => FISH.filter((f) => f.w === w && has(f, "clean")).length;
 export const mastered = (w) => progress(w).every((p) => p.n === p.of);
 
 // Trophies are rare, so once a kind has been studied twice its big ones turn up more often,

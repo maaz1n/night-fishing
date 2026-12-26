@@ -216,6 +216,22 @@ test("a catch is paid for at once, and its card waits until it is swung in or fo
   }
 });
 
+test("waiting for a shell to open is not held against a steady hand", () => {
+  hook("lily");
+  for (let i = 0; i < 90; i++) tick(rest);
+  const was = [G.zone, G.zoneT];
+  assert.ok(was[1] > 0.5);
+  for (let i = 0; i < 60; i++) tick({ ph: "shell", phT: 5, hold: false, ten: 0.2, slack: 0, hook: 8 });
+  assert.deepEqual([G.zone, G.zoneT], was);
+  // it has just looked out, and the line is still slack
+  tick({ ph: null, tugT: 9, free: 1, ten: 0.3 });
+  assert.deepEqual([G.zone, G.zoneT], was);
+  tick({ free: 0, ten: 0.3 });
+  assert.ok(G.zoneT > was[1] && G.zone === was[0], "but not for long");
+  for (let i = 0; i < 30; i++) tick(rest);
+  assert.ok(G.zoneT > was[1] + 0.4);
+});
+
 test("every fish can be fought at every level, and its pose stays within bounds", () => {
   for (const level of Object.keys(LEVELS))
     for (const f of FISH) {

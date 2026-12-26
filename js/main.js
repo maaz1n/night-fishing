@@ -55,7 +55,10 @@ for (const id in ROWS)
     A.start();
     G.row = ROWS[id];
   });
-addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("contextmenu", (e) => {
+  // a postcard can be kept with a long press
+  if (!e.target.closest?.(".postcard img")) e.preventDefault();
+});
 addEventListener("keydown", (e) => {
   if (e.target.matches?.("input, select") && !["Escape", "Tab"].includes(e.key)) return;
   if (e.key === "Escape" && !UI.open && !$("lurePick").hidden) {

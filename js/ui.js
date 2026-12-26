@@ -3,7 +3,7 @@ import { unseen, hiddenIn, hiddenFound, lureFor, hiddenPrize, useLure, owned as 
 import { museum, catchNote, catchActions, chooseTank, firstTime } from "./museum.js";
 import { HOLD, keep, specimen, unlocked, tankName, newStars, claimable, wanted } from "./aquarium.js";
 import { askShort, askWhere } from "./visitors.js";
-import { MARKS, STUDIES, trophyCm, marksOf, has, progress, prize, finished, reward } from "./mastery.js";
+import { MARKS, CLEAN, STUDIES, trophyCm, marksOf, has, progress, cleanIn, prize, finished, reward } from "./mastery.js";
 import {
   WATERS,
   CH2,
@@ -34,6 +34,8 @@ import { TOP, current } from "./game.js";
 import { SIGHT, fare, charted, canPass, wayTip, canCross } from "./voyage.js";
 import { PASSING, written, journalOpen, unreadPages, canSignal } from "./passing.js";
 import { paintPage, paintBlank } from "./passing-art.js";
+import { CARD_ICON, showPostcard } from "./postcard.js";
+import { catchPostcard } from "./postcard-art.js";
 import { chart, paintRelic } from "./voyage-art.js";
 import { paintPlace } from "./skies.js";
 
@@ -54,13 +56,14 @@ const ICONS = {
   studied: '<path d="M3 13l1-3.500L10.500 3 13 5.500 6.500 12z"/>',
   trophy: '<path d="M4.500 3h7v3.500a3.500 3.500 0 0 1-7 0zM8 10v3M5.500 13.500h5M4.500 4.500h-2c0 2 1 3 2 3M11.500 4.500h2c0 2-1 3-2 3"/>',
   moonlit: '<path d="M10.500 2.500A5.800 5.800 0 1 0 13.500 10 5 5 0 0 1 10.500 2.500z"/>',
+  clean: '<path d="M9.500 2v7.500a3.200 3.200 0 1 1-6.400 0V7.200l2.500 2.300M9.500 2h2.800"/>',
 };
 const mark = (k, on) =>
-  `<svg class="mark${on ? " on" : ""}" viewBox="0 0 16 16" aria-hidden="true">${ICONS[k]}</svg>`;
+  `<svg class="mark ${k}${on ? " on" : ""}" viewBox="0 0 16 16" aria-hidden="true">${ICONS[k]}</svg>`;
 const marks = (f) => {
-  const list = marksOf(f),
+  const list = [...marksOf(f), "clean"],
     got = list.filter((k) => has(f, k));
-  return `<span class="marks" role="img" aria-label="${got.length ? got.map((k) => MARKS[k]).join(", ") : "No marks yet"}">${list.map((k) => mark(k, got.includes(k))).join("")}</span>`;
+  return `<span class="marks" role="img" aria-label="${got.length ? got.map((k) => MARKS[k] || CLEAN).join(", ") : "No marks yet"}">${list.map((k) => mark(k, got.includes(k))).join("")}</span>`;
 };
 // The exhibit where a kind of fish is on display, if any
 const home = (id) => {
@@ -477,15 +480,15 @@ const UI = {
     else if (e.litNew) tags.push("First moonlit sketch of its kind");
     if (e.trophy) tags.push("First trophy of its kind");
     else if (e.rec && !tags.length) tags.push("Your largest yet");
+    if (e.cleanNew) tags.push("First clean catch of its kind");
     // What the pay includes, on one quiet line
     const extra = [
-      e.good && "steady hand",
-      e.wise && "good read",
+      e.clean ? "clean catch: steady hand, good read" : e.good ? "steady hand" : e.wise && "good read",
       e.bonus && `${e.bt.toLowerCase()} +${fmt(e.bonus)}`,
     ]
       .filter(Boolean)
       .join(", ");
-    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags.join("<br>")}</p>` : ""}<h2>${f.name}</h2>${e.isNew ? `<p class="note">${f.note}</p>` : ""}<dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd class="kind${f.hid ? "h" : f.r}">${kindOf(f)}</dd></div><div><dt>You earned</dt><dd class="earned">+${fmt(e.pay + e.bonus)}</dd></div></dl>${extra ? `<p class="extra">${extra[0].toUpperCase() + extra.slice(1)}</p>` : ""}${S.caught === 1 ? '<p class="lead">The Night Museum buys your sketches, so the fish can swim home.</p>' : ""}${catchNote(p, save)}${catchActions(p)}`;
+    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags.join("<br>")}</p>` : ""}<h2>${f.name}</h2>${e.isNew ? `<p class="note">${f.note}</p>` : ""}<dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd class="kind${f.hid ? "h" : f.r}">${kindOf(f)}</dd></div><div><dt>You earned</dt><dd class="earned">+${fmt(e.pay + e.bonus)}</dd></div></dl>${extra ? `<p class="extra">${extra[0].toUpperCase() + extra.slice(1)}</p>` : ""}${S.caught === 1 ? '<p class="lead">The Night Museum buys your sketches, so the fish can swim home.</p>' : ""}${catchNote(p, save)}${catchActions(p)}<button class="to-postcard" aria-label="Make a postcard">${CARD_ICON}Postcard</button>`;
     C.scrollTop = 0;
     C.classList.add("on");
     $("veil").classList.add("on");
@@ -510,6 +513,31 @@ const UI = {
     release.onclick = () => {
       if (ready()) finish();
     };
+    // Something else in the card's place for a while. Going back brings the same card back.
+    const aside = (from) => {
+      const original = [...C.children],
+        back = () => {
+          C.replaceChildren(...original);
+          ready = tapGuard(350);
+          from.focus();
+          this.cancelCatch = null;
+        };
+      this.cancelCatch = back;
+      return back;
+    };
+    const post = C.querySelector(".to-postcard");
+    post.onclick = () => {
+      if (!ready()) return;
+      A.tap();
+      const back = aside(post);
+      C.innerHTML = `<div class="picker-head"><button class="picker-back" aria-label="Back to catch">‹ Catch</button><h3>Postcard</h3></div><div class="postcard"></div>`;
+      C.scrollTop = 0;
+      const b = C.querySelector(".picker-back");
+      b.onclick = back;
+      b.focus({ preventScroll: true });
+      const card = { ...e, trophy: e.cm >= trophyCm(f) };
+      showPostcard(C.querySelector(".postcard"), () => catchPostcard(card), f.name);
+    };
     if (unlocked()) {
       const kept = (i) => {
         this.cancelCatch = null;
@@ -523,15 +551,7 @@ const UI = {
       };
       const choose = () => {
         if (!ready()) return;
-        const original = [...C.children];
-        const back = () => {
-          C.replaceChildren(...original);
-          ready = tapGuard(350);
-          release.focus();
-          this.cancelCatch = null;
-        };
-        this.cancelCatch = back;
-        chooseTank(C, p, kept, back);
+        chooseTank(C, p, kept, aside(release));
       };
       const picker = C.querySelector("#chooseHome"),
         quick = C.querySelector("[data-keep]");
@@ -592,6 +612,8 @@ const UI = {
           ? `Finished. Your ${glass.name.toLowerCase()} is with your boat things, under Gear.`
           : `Finish all three for ${fmt(coins)} coins and ${glass.name.toLowerCase()} for your lantern.`
       }</p>`;
+      const clean = cleanIn(this.tab);
+      h += `<div class="tally apart"><span>${mark("clean", clean === L.length)}Clean catches <b>${clean}/${L.length}</b></span><span>Just for the pleasure of it</span></div>`;
       h += `<div class="grid">${L.map((f) => {
         const e = S.sp[f.id];
         return `<button class="fishb" data-f="${f.id}"><canvas></canvas><b>${e ? f.name : "Not yet seen"}</b>${e ? marks(f) : ""}<span>${e ? (e.w ? "" : "New. ") + `${e.best} cm best${home(f.id) ? " · On display" : ""}` : f.r === 3 ? `Rises with ${WXN[WATERS[f.w].legend]}` : `${f.d0} to ${f.d1} m`}</span></button>`;
@@ -690,7 +712,7 @@ const UI = {
       goal = (k, title, value, text) =>
         `<div class="row"><h3>${mark(k, has(f, k))}${title}</h3><p>${value}</p><p style="grid-column:1/-1">${text}</p></div>`;
     B.innerHTML = `<canvas style="width:100%;height:170px;display:block"></canvas><p class="letter" style="margin:8px 0 14px">${e ? f.note : f.r === 3 ? `Something large. It rises with ${WXN[WATERS[f.w].legend]}.` : "Only an outline so far."}</p>
-  <div class="row"><h3>Lives at</h3><p>${WATERS[f.w].name}, ${f.d0} to ${f.d1} m</p></div><div class="row"><h3>Kind</h3><p>${kindOf(f)}</p></div>${f.hid ? `<div class="row"><h3>Comes to</h3><p>${lureFor(f).name}</p></div>` : ""}${e ? `<div class="row"><h3>On the line</h3><p style="grid-column:1/-1">${styleOf(f).t}${["", " Leaps near the boat. Let go until it is back in the water.", " Leaps twice near the boat. Let go until it is back in the water."][leapsOf(f)]}${LEVELS[S.level].wild && f.r > 1 ? " On Hard it mixes up its moves, and finds a second wind near the boat." : ""}</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${home(f.id) || "Not on display"}</p></div>` : ""}${goal("studied", "Studies", `${st} of 3`, st === 3 ? `Caught ${e.n} times. You know this one well.` : `Caught ${e.n} ${e.n === 1 ? "time" : "times"}. Next study at ${STUDIES[st - 1]}, with a coin bonus.`)}${goal("trophy", "Largest", `${e.best} cm`, has(f, "trophy") ? "A trophy." : `A trophy is ${trophyCm(f)} cm or longer. ${st > 1 ? "You know where to look for the big ones now." : "The big ones are easier to find after the second study."}`)}${f.r < 3 && !e.m ? goal("moonlit", "Moonlit", "Not yet", S.open > 2 ? (f.hid ? `Now and then a pale one swims by, if the ${lureFor(f).name.toLowerCase()} is on the line.` : "Now and then a pale one swims by. A message says how deep.") : `Pale ones are seen once you can reach ${WATERS[2].name}.`) : ""}` : ""}${e && e.m ? `<div class="row" style="display:block"><h3>${mark("moonlit", true)}Moonlit</h3><canvas id="lit" style="width:100%;height:120px;display:block;margin-top:6px"></canvas></div>` : ""}<button class="wide alt" style="margin-top:18px">${this.from == null ? "Back to sketchbook" : "Back to the museum"}</button>`;
+  <div class="row"><h3>Lives at</h3><p>${WATERS[f.w].name}, ${f.d0} to ${f.d1} m</p></div><div class="row"><h3>Kind</h3><p>${kindOf(f)}</p></div>${f.hid ? `<div class="row"><h3>Comes to</h3><p>${lureFor(f).name}</p></div>` : ""}${e ? `<div class="row"><h3>On the line</h3><p style="grid-column:1/-1">${styleOf(f).t}${["", " Leaps near the boat. Let go until it is back in the water.", " Leaps twice near the boat. Let go until it is back in the water."][leapsOf(f)]}${LEVELS[S.level].wild && f.r > 1 ? " On Hard it mixes up its moves, and finds a second wind near the boat." : ""}</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${home(f.id) || "Not on display"}</p></div>` : ""}${goal("studied", "Studies", `${st} of 3`, st === 3 ? `Caught ${e.n} times. You know this one well.` : `Caught ${e.n} ${e.n === 1 ? "time" : "times"}. Next study at ${STUDIES[st - 1]}, with a coin bonus.`)}${goal("trophy", "Largest", `${e.best} cm`, has(f, "trophy") ? "A trophy." : `A trophy is ${trophyCm(f)} cm or longer. ${st > 1 ? "You know where to look for the big ones now." : "The big ones are easier to find after the second study."}`)}${goal("clean", CLEAN, e.c ? `${fmt(e.c)} ${e.c === 1 ? "time" : "times"}` : "Not yet", "Keep the line in the green and answer its moves, all the way in. It has to put up a fight first.")}${f.r < 3 && !e.m ? goal("moonlit", "Moonlit", "Not yet", S.open > 2 ? (f.hid ? `Now and then a pale one swims by, if the ${lureFor(f).name.toLowerCase()} is on the line.` : "Now and then a pale one swims by. A message says how deep.") : `Pale ones are seen once you can reach ${WATERS[2].name}.`) : ""}` : ""}${e && e.m ? `<div class="row" style="display:block"><h3>${mark("moonlit", true)}Moonlit</h3><canvas id="lit" style="width:100%;height:120px;display:block;margin-top:6px"></canvas></div>` : ""}<button class="wide alt" style="margin-top:18px">${this.from == null ? "Back to sketchbook" : "Back to the museum"}</button>`;
     paintInto(B.querySelector("canvas"), f, !!e);
     if (e && e.m) paintInto($("lit"), litOf(f), true);
     B.querySelector(".wide").onclick = () => {

@@ -23,19 +23,20 @@ export function atTheGlass(people, w, h, seen, left, t) {
 // Returns where each fish was drawn, so a tap can find one.
 // A tank can be several screens wide. Then the canvas is a window onto it, `left` from its left end.
 // Given the width of a whole `screen`, the canvas shows the same tank from end to end, zoomed out.
+// With `near` as well it is not zoomed out, so the canvas can take in more than the screen does.
 export function paintTank(
   canvas,
   tank,
   fish,
   time,
-  { life = newLife(), people = 0, wide = 1, left = 0, screen = 0 } = {},
+  { life = newLife(), people = 0, wide = 1, left = 0, screen = 0, near = false } = {},
 ) {
   const box = canvas.getBoundingClientRect();
   if (!box.width || !box.height) return [];
   const pixels = Math.min(devicePixelRatio, 2),
     seen = screen || box.width,
     w = seen * wide,
-    zoom = screen ? box.width / w : 1,
+    zoom = screen && !near ? box.width / w : 1,
     scale = pixels * zoom,
     h = box.height / zoom,
     view = box.width / zoom;

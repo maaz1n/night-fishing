@@ -109,6 +109,39 @@ test("landing a trophy says so once", () => {
   assert.ok(mastery.has(BY.perch, "moonlit"));
 });
 
+test("a clean catch needs a steady hand and a good read, and is told of once", () => {
+  const cards = [], real = UI.card, f = BY.perch;
+  UI.card = (e) => cards.push(e);
+  const bring = (zone, rd, rdT = 2) => {
+    // how the fight has gone, just before it ends
+    Object.assign(G, { zone: zone * 10, zoneT: 10, rd: rd * rdT, rdT });
+    land(f, 0.5);
+  };
+  try {
+    bring(0.9, 0.2); // the line was good and the moves were not
+    bring(0.2, 1);
+    bring(0.9, 1, 0.3); // it hardly fought
+    assert.equal(S.sp.perch.c, undefined);
+    assert.ok(!mastery.has(f, "clean"));
+    bring(0.9, 1);
+    bring(0.9, 1);
+  } finally {
+    UI.card = real;
+  }
+  assert.deepEqual(cards.map((e) => e.clean), [false, false, false, true, true]);
+  assert.deepEqual(cards.map((e) => e.cleanNew), [false, false, false, true, false]);
+  assert.equal(S.sp.perch.c, 2);
+  assert.equal(mastery.cleanIn(0), 1);
+});
+
+test("clean catches are kept apart from finishing a water", () => {
+  fill(0);
+  assert.ok(!mastery.has(BY.perch, "clean"));
+  assert.ok(mastery.mastered(0));
+  assert.ok(!mastery.marksOf(BY.perch).includes("clean"));
+  assert.equal(mastery.progress(0).length, 3);
+});
+
 test("big ones turn up more often after the second study, until there is a trophy", () => {
   const f = BY.bream;
   scene.enterWater(0, true);

@@ -1310,7 +1310,10 @@ function reel(dt) {
         dt * (k === "leap" ? 2.6 : k === "twist" || k === "dig" ? 7 : k === "run" ? 3.6 * Math.max(1, F.sway) : 2.4),
       );
   G.jx = clear(G.hk, G.jx);
-  if (G.reelT > 0.7 && k !== "leap") {
+  // while it is in its shell the line has to be slack, and it takes a moment to tighten again
+  // afterwards. Neither is held against a steady hand
+  const slack = k === "shell" || (F.seq[0] === "shell" && G.free > 0 && G.ten <= 0.45);
+  if (G.reelT > 0.7 && k !== "leap" && !slack) {
     G.zoneT += dt;
     if (inz) G.zone += dt;
   }
@@ -1480,6 +1483,10 @@ function land() {
     S.sp[f.id].m = (S.sp[f.id].m || 0) + 1;
     S.moonlit = (S.moonlit || 0) + 1;
   }
+  // a steady hand and a good read together
+  const clean = good && wise,
+    cleanNew = clean && !has(f, "clean");
+  if (clean) S.sp[f.id].c = (S.sp[f.id].c || 0) + 1;
   const n = S.sp[f.id].n,
     trophy = !big && has(f, "trophy");
   let bonus = 0,
@@ -1503,7 +1510,7 @@ function land() {
     S.mus++;
   } else if (ferryN() > mail) G.note = "F" + mail;
   save();
-  const card = { f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew, trophy };
+  const card = { f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew, trophy, clean, cleanNew };
   swing(() => {
     A.win(f.r);
     buzz(f.r > 1 ? [60, 60, 60, 60, 140] : 70);

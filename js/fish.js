@@ -1054,6 +1054,25 @@ const MOUTH = {
 const ABOVE = { sail: 0.23, spike: 0.12, long: 0.11, petals: 0.23, ice: 0.17 };
 const mouth = (f) => MOUTH[f.form] || [0.5, 0],
   hangs = (f) => HANGS.includes(f.form);
+// How long to draw a fish so that it fits in a box, and how far from the middle of the box to put it
+function fitFish(f, w, h, scale = 1) {
+  const tall = ["jelly", "pony", "octo", "relic"].includes(f.form),
+    hh = f.o.h
+      ? 2 * (f.o.h + (ABOVE[f.o.fine || f.o.dors] || 0.09)) + 0.03
+      : tall
+        ? 1
+        : { naut: 0.86, turtle: f.o.bell ? 0.88 : 0.74 }[f.form] || 0.62,
+    // a veil or a train reaches well past the usual tail
+    veil = f.o.tail === "veil" ? 1.38 : 1,
+    train = f.o.fine === "ice" ? 1.14 : 1,
+    wide = (w * 0.84 * (0.62 + 0.38 * clamp(f.px / 110, 0, 1))) / train,
+    L = (Math.min(wide, (h * 0.92) / hh) * scale) / veil;
+  return {
+    L,
+    x: tall || f.form === "ray" ? 0 : L * (0.02 + (veil * train - 1) / 2),
+    y: f.form === "turtle" ? L * (f.o.bell ? 0.02 : -0.02) : 0,
+  };
+}
 function paintInto(cv, f, known, scale = 1, t = 0.3, pose) {
   const r = Math.min(devicePixelRatio || 1, 3),
     w = cv.clientWidth || 150,
@@ -1069,21 +1088,8 @@ function paintInto(cv, f, known, scale = 1, t = 0.3, pose) {
   c.clearRect(0, 0, W, H);
   c.scale(r, r);
   c.translate(w / 2, h / 2);
-  const tall = ["jelly", "pony", "octo", "relic"].includes(f.form),
-    hh = f.o.h
-      ? 2 * (f.o.h + (ABOVE[f.o.fine || f.o.dors] || 0.09)) + 0.03
-      : tall
-        ? 1
-        : { naut: 0.86, turtle: f.o.bell ? 0.88 : 0.74 }[f.form] || 0.62;
-  // a veil or a train reaches well past the usual tail
-  const veil = f.o.tail === "veil" ? 1.38 : 1,
-    train = f.o.fine === "ice" ? 1.14 : 1,
-    wide = (w * 0.84 * (0.62 + 0.38 * clamp(f.px / 110, 0, 1))) / train,
-    L = (Math.min(wide, (h * 0.92) / hh) * scale) / veil;
-  c.translate(
-    tall || f.form === "ray" ? 0 : L * (0.02 + (veil * train - 1) / 2),
-    f.form === "turtle" ? L * (f.o.bell ? 0.02 : -0.02) : 0,
-  );
+  const { L, x, y } = fitFish(f, w, h, scale);
+  c.translate(x, y);
   if (known) {
     c.save();
     c.globalAlpha = 0.16;
@@ -1121,4 +1127,4 @@ function swimInto(cv, f, here) {
   frame();
 }
 
-export { coil, drawFish, halo, mouth, hangs, paintInto, swimInto };
+export { coil, drawFish, halo, mouth, hangs, fitFish, paintInto, swimInto };

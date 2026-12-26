@@ -1,6 +1,7 @@
 import { BY, GEAR, WATERS } from "./data.js";
 import { S, fresh } from "./state.js";
 import { save } from "./save.js";
+import { handOver, today } from "./share.js";
 
 /* ---------- Copies of the save, as a file ---------- */
 const GAME = "night-fishing";
@@ -65,28 +66,10 @@ function unpack(text) {
   }
 }
 
-// Hands the player a file. Returns its name if it went to their downloads.
+// Returns the copy's name if it went to the player's downloads.
 async function saveCopy() {
   save();
-  const d = new Date(),
-    two = (n) => String(n).padStart(2, "0"),
-    name = `${GAME}-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.json`,
-    file = new File([pack()], name, { type: "application/json" });
-  // An iPhone keeps a file more reliably through its share sheet, above all from the home screen.
-  if (matchMedia("(pointer:coarse)").matches && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return "";
-    } catch (e) {
-      if (e.name === "AbortError") return "";
-    }
-  }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(file);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  return name;
+  return handOver(new File([pack()], `${GAME}-${today()}.json`, { type: "application/json" }));
 }
 
 export { pack, unpack, saveCopy };

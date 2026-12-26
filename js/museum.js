@@ -3,6 +3,7 @@ import { BY, WATERS, WXN, litOf } from "./data.js";
 import { $, fmt, calm, pick, tapGuard } from "./util.js";
 import { paintInto } from "./fish.js";
 import { paintTank, fishAt } from "./aquarium-art.js";
+import { CARD_ICON, showPostcard, tankPostcard } from "./postcard.js";
 import { paintOrnament } from "./ornaments.js";
 import { newLife, dropFood, greet } from "./swim.js";
 import { remark, bubble, askTitle, askFrom, askLine, askGoal } from "./visitors.js";
@@ -595,12 +596,26 @@ export function museum(el, saveChanges, openSketch, start) {
         update?.();
       }
     };
-    return (time) => {
+    // A picture for a postcard: what is on the screen, and more to either side
+    const picture = () => {
+      const { height } = cv.getBoundingClientRect(),
+        screen = fullWidth(),
+        width = Math.min(screen * wide, height * 1.45),
+        shot = document.createElement("canvas");
+      shot.getBoundingClientRect = () => ({ width, height });
+      const left = pan.scrollLeft + (screen - width) / 2;
+      paintTank(shot, a.tanks[i], residents(i), performance.now() / 1000, {
+        life, people, wide, left, screen, near: true,
+      });
+      return shot;
+    };
+    const paint = (time) => {
       const view = pan ? { left: pan.scrollLeft } : { screen: fullWidth() };
       swimmers = paintTank(cv, a.tanks[i], residents(i), time, { life, people, wide, ...view });
       talk?.(time);
       return swimmers;
     };
+    return Object.assign(paint, { picture });
   }
 
   function visit(i) {
@@ -1042,10 +1057,22 @@ export function museum(el, saveChanges, openSketch, start) {
         `<div style="--wide:${screens(i)}"><canvas role="img" aria-label="${tankName(i)}"></canvas></div></div>` +
         '<div class="says" aria-hidden="true"></div>' +
         btn("‹ Back", () => home(), "over") +
+        btn(CARD_ICON, postcard, "over to-postcard", false, 'aria-label="Make a postcard"') +
         btn("‹", () => look(-1), "look", false, 'aria-label="Look left"') +
         btn("›", () => look(1), "look right", false, 'aria-label="Look right"') +
         "</div>",
     );
+    // Painted at once, so the picture is of the moment the button was pressed
+    function postcard() {
+      const view = paint.picture(),
+        dialog = panel("Postcard", () => '<div class="postcard"></div>');
+      A.tap();
+      showPostcard(
+        dialog.querySelector(".postcard"),
+        () => tankPostcard(view, tankName(i), residents(i).length),
+        tankName(i),
+      );
+    }
     const pan = el.querySelector(".pan"),
       paint = liveTank(pan.querySelector("canvas"), i, pan);
     scene = paint;
