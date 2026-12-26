@@ -19,8 +19,10 @@ Legends never come up moonlit, so they have two marks and each water has 23.
 Moonlit sketches have a book of their own, at the top of Sketches once Glass Lake is open, which is when moonlit fish start to come. It has a page for each water, on night-blue paper.
 
 - It holds the 56 ordinary kinds. The hidden kind is under the others once it has been sketched, and is counted apart. Legends are not in it.
-- A kind drawn but not yet caught moonlit shows its outline and its depth, or its lure if it is hidden. Moonlit fish only come from kinds already sketched, so the rest say to do that first.
-- It is another view of `m` in the save, so older saves have it filled in already. `mw` is 0 for a first moonlit sketch that has not been looked at, and 1 after. Older ones have no `mw` and are not marked new.
+- A kind drawn but not yet caught moonlit shows a brighter outline and its depth, or its lure if it is hidden. Moonlit fish only come from kinds already sketched, so the rest have faint outlines and say to sketch them first.
+- It is another view of `m` in the save, so older saves have it filled in already. `mw` is 0 until the player opens that fish's moonlit sketch, then 1. Older ones have no `mw` and are not marked new.
+- The book opens at the first new sketch. A dot marks each water with unread sketches. Looking through a water leaves these marks in place until the individual sketches have been opened.
+- Each moonlit fish has a note of its own. The arrow in the header and the button at the foot of the page both return to where the player left off.
 - The Moonlit mark stays in the main sketchbook, because it counts toward finishing a water. The fish's page there leads to the moonlit sketch.
 
 It is `UI.moonlit` and `UI.pale` in `js/ui.js`, and its counts are in `js/mastery.js`.

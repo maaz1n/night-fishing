@@ -41,7 +41,8 @@ export const paleSeen = (list = PALE) => list.filter((f) => has(f, "moonlit")).l
 // Moonlit fish come once Glass Lake is open.
 export const paleOpen = () => S.open > 2 || S.moonlit > 0;
 // Sketches not looked at yet. Those from before the book had its own pages do not count as new.
-export const paleNew = () => [...PALE, ...HIDDEN].filter((f) => S.sp[f.id]?.mw === 0);
+export const paleNew = () =>
+  [...PALE, ...HIDDEN].filter((f) => S.sp[f.id]?.mw === 0 && f.w < S.open && has(f, "moonlit"));
 
 // Trophies are rare, so once a kind has been studied twice its big ones turn up more often,
 // until there is one in the book.

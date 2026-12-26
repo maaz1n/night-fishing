@@ -291,7 +291,10 @@ setInterval(() => {
   if (cloud && !cloudReady && tries++ < 20) pullCloud();
   pushCloud();
 }, 4000);
-new ResizeObserver(resize).observe($("stage"));
+new ResizeObserver(() => {
+  resize();
+  UI.paintBook($("body"));
+}).observe($("stage"));
 function start(d) {
   if (d && d.S && ahead(d.S, S)) adopt(d.S);
   if (S.loc >= S.open || !WATERS[S.loc]) S.loc = 0;

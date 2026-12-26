@@ -573,7 +573,20 @@ button:focus-visible {
 .sheet h2 {
   font-size: 27px;
 }
+#bBack {
+  margin-left: -12px;
+}
+#bBack svg {
+  display: block;
+  margin: auto;
+}
+#bBack:not([hidden]) + h2 {
+  text-align: center;
+  font-size: clamp(21px, 6vw, 27px);
+  overflow-wrap: anywhere;
+}
 .x {
+  flex-shrink: 0;
   width: 44px;
   height: 44px;
   font-size: 28px;
@@ -770,7 +783,17 @@ button:focus-visible {
   height: 190px;
 }
 .blank .night canvas {
-  opacity: 0.3;
+  opacity: 0.24;
+}
+.sketched .night canvas {
+  opacity: 0.68;
+}
+.fishb .fresh {
+  display: inline-block;
+  padding: 0 7px;
+  border-radius: 9px;
+  color: var(--moon);
+  background: var(--ink);
 }
 /* The Night Journal */
 .page {
@@ -1082,10 +1105,12 @@ button:focus-visible {
   color: #80522d;
 }
 /* Tackle: the lure being looked at stays in view above the box of them */
-.gear-tabs .dot {
+.gear-tabs .dot,
+.tabs .dot {
   position: relative;
 }
-.gear-tabs .dot::after {
+.gear-tabs .dot::after,
+.tabs .dot::after {
   content: "";
   position: absolute;
   top: 6px;
@@ -1094,6 +1119,9 @@ button:focus-visible {
   height: 8px;
   border-radius: 50%;
   background: #c8792f;
+}
+.tabs .dot[aria-pressed="true"]::after {
+  background: var(--moon);
 }
 .lure-show {
   position: sticky;

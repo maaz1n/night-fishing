@@ -96,7 +96,18 @@ const times = (n) => `${fmt(n)} ${n === 1 ? "time" : "times"}`;
 const inside = (id, name, fresh, n, of) =>
   `<button class="lrow" id="${id}">${name}<span class="${fresh ? "n" : ""}">${fresh ? "New" : `${n} of ${of}`}</span></button>`;
 const tabRow = (tabs, on) =>
-  `<div class="tabs">${tabs.map((t) => `<button data-t="${t[0]}" aria-pressed="${t[0] === on}">${t[1]}</button>`).join("")}</div>`;
+  `<div class="tabs">${tabs.map(([id, name, fresh]) => {
+    const dot = fresh ? ` class="dot" aria-label="${name}, new sketches"` : "";
+    return `<button data-t="${id}" aria-pressed="${id === on}"${dot}>${name}</button>`;
+  }).join("")}</div>`;
+// The header stays within reach even on a long page. Both buttons go back one page.
+function pageBack(button, go) {
+  const back = $("bBack");
+  back.hidden = false;
+  back.ariaLabel = button.textContent;
+  back.onclick = button.onclick = go;
+  back.focus({ preventScroll: true });
+}
 const kindOf = (f) => (f.hid ? "Hidden" : RAR[f.r]);
 // A water's hidden kind, under the other eight. It says more as the water's page fills, and once
 // its lure is in the tackle box.
@@ -124,8 +135,8 @@ const UI = {
   hintNow: "",
   shown: 0,
   tab: 0,
-  back: null,
-  bookAt: 0, // how far down the sketchbook was when a fish was opened
+  bookAt: 0,
+  bookTab: 0,
   news: null, // the message that a water is open
   // Bea's invitation. It asks once, and then waits under Letters
   invite() {
@@ -156,6 +167,7 @@ const UI = {
     resume.onclick = () => this.close();
   },
   museum(B, exhibit) {
+    $("bBack").hidden = true;
     this.visit = museum(
       B,
       () => {
@@ -460,6 +472,7 @@ const UI = {
     G.hold = false;
     this.last = document.activeElement;
     const B = $("body");
+    $("bBack").hidden = true;
     B.innerHTML = "";
     B.scrollTop = 0;
     this[k](B, a);
@@ -484,7 +497,9 @@ const UI = {
     }
     this.refresh();
     applyPending();
-    if (document.activeElement) document.activeElement.blur();
+    if (was !== "card" && this.last?.dataset?.open === "book") this.last.focus({ preventScroll: true });
+    else if (document.activeElement) document.activeElement.blur();
+    this.last = null;
   },
   re() {
     if (!this.open) return;
@@ -612,7 +627,22 @@ const UI = {
     };
     this.refresh();
   },
+  leaveBook(B, page) {
+    this.bookTab = this.tab;
+    this.bookAt = B.scrollTop;
+    this.open = page;
+    B.scrollTop = 0;
+    this[page](B, true); // first visit, as opposed to changing tabs or coming back
+  },
+  returnToBook(B, selector) {
+    this.tab = this.bookTab;
+    this.open = "book";
+    this.re();
+    B.scrollTop = this.bookAt;
+    B.querySelector(selector).focus({ preventScroll: true });
+  },
   book(B, tab) {
+    $("bBack").hidden = true;
     if (tab != null) this.tab = tab;
     $("sh").textContent = "Sketchbook";
     const tabs = WATERS.slice(0, S.open).map((w, i) => [i, w.name]),
@@ -630,9 +660,6 @@ const UI = {
       const n = Object.keys(S.art).length;
       h += `<p class="lead">${n ? `${n} of ${RELICS.length} things from the old ferry. They go to the museum; you keep the drawings.` : "Things from the old ferry turn up in the weed out here. Look for a glint, stop beside it and wait."}</p><div class="grid">${RELICS.map((r) => `<div class="fishb" data-r="${r.id}"><canvas></canvas><b>${S.art[r.id] ? r.name : "Not yet found"}</b><span>${S.art[r.id] ? r.note : r.w < S.open ? `${WATERS[r.w].name}, ${r.d0} to ${r.d1}&nbsp;m` : "Further along"}</span></div>`).join("")}</div>`;
       B.innerHTML = h;
-      B.querySelectorAll("[data-r]").forEach((b) =>
-        paintRelic(b.querySelector("canvas"), b.dataset.r, !!S.art[b.dataset.r]),
-      );
     } else {
       const L = FISH.filter((f) => f.w === this.tab);
       if (S.aquarium.serial)
@@ -655,20 +682,12 @@ const UI = {
       h += hiddenEntry(hf);
       L.push(hf);
       B.innerHTML = h;
-      B.querySelectorAll("[data-h]").forEach((cv) => paintInto(cv, BY[cv.dataset.h], false));
-      B.querySelectorAll(".hid-mystery [data-lure]").forEach((cv) => paintLure(cv, cv.dataset.lure));
       B.querySelectorAll("button.fishb").forEach((b) => {
-        const f = BY[b.dataset.f];
-        paintInto(b.querySelector("canvas"), f, !!S.sp[f.id]);
         b.onclick = () => {
           A.tap();
-          this.open = "one";
-          this.fid = f.id;
+          this.fid = b.dataset.f;
           this.from = null;
-          this.bookAt = B.scrollTop; // to come back to the same place
-          $("body").innerHTML = "";
-          $("body").scrollTop = 0;
-          this.one($("body"));
+          this.leaveBook(B, "one");
         };
       });
       let ch = false;
@@ -685,21 +704,12 @@ const UI = {
     if ($("toMoonlit"))
       $("toMoonlit").onclick = () => {
         A.tap();
-        this.open = "moonlit";
-        // start where there is something new to see
-        const f = paleNew()[0];
-        if (f) this.tab = f.w;
-        B.innerHTML = "";
-        B.scrollTop = 0;
-        this.moonlit(B);
+        this.leaveBook(B, "moonlit");
       };
     if ($("toJournal"))
       $("toJournal").onclick = () => {
         A.tap();
-        this.open = "journal";
-        B.innerHTML = "";
-        B.scrollTop = 0;
-        this.journal(B);
+        this.leaveBook(B, "journal");
       };
   },
   // The waters along the top of a book, with the open page's tab in view
@@ -710,15 +720,49 @@ const UI = {
           this.tab = +b.dataset.t;
           A.tap();
           this.re();
+          B.querySelector("[aria-pressed=true]").focus({ preventScroll: true });
         }),
     );
+    this.paintBook(B);
+  },
+  // On rotation, refit the pictures and the tab strip without replacing focused buttons.
+  paintBook(B) {
+    if (this.open === "journal") {
+      B.querySelectorAll("[data-page]").forEach((cv) => paintPage(cv, cv.dataset.page, S.journal[cv.dataset.page].loc));
+      B.querySelectorAll("[data-blank]").forEach((cv) => paintBlank(cv, cv.dataset.blank));
+      return;
+    }
+    if (this.open === "one" || this.open === "pale") {
+      const f = BY[this.fid];
+      paintInto(B.querySelector("canvas"), this.open === "pale" ? litOf(f) : f, !!S.sp[f.id]);
+      return;
+    }
+    if (this.open === "book") {
+      B.querySelectorAll("[data-r]").forEach((b) =>
+        paintRelic(b.querySelector("canvas"), b.dataset.r, !!S.art[b.dataset.r]),
+      );
+      B.querySelectorAll("[data-h]").forEach((cv) => paintInto(cv, BY[cv.dataset.h], false));
+      B.querySelectorAll(".hid-mystery [data-lure]").forEach((cv) => paintLure(cv, cv.dataset.lure));
+      B.querySelectorAll("button.fishb").forEach((b) =>
+        paintInto(b.querySelector("canvas"), BY[b.dataset.f], !!S.sp[b.dataset.f]),
+      );
+    } else if (this.open === "moonlit") {
+      B.querySelectorAll("[data-pale]").forEach((cv) => {
+        const f = BY[cv.dataset.pale],
+          got = has(f, "moonlit");
+        // Leave a little space for the highest fins when a wide cell is limited by its height.
+        paintInto(cv, got ? litOf(f) : f, got, 0.95);
+      });
+    } else return;
     const T = B.querySelector(".tabs"),
       p = T.querySelector("[aria-pressed=true]");
     if (p) T.scrollLeft = p.offsetLeft - T.offsetLeft - (T.clientWidth - p.offsetWidth) / 2;
   },
   // The same fish by a paler light, in a book of their own. Legends are never in it.
-  moonlit(B) {
+  moonlit(B, first) {
     $("sh").textContent = "Moonlit Sketchbook";
+    const unread = paleNew();
+    if (first && unread.length) this.tab = unread[0].w;
     if (!(this.tab < S.open)) this.tab = S.loc;
     const L = PALE.filter((f) => f.w === this.tab),
       hf = hiddenIn(this.tab),
@@ -728,20 +772,15 @@ const UI = {
         const e = S.sp[f.id],
           art = `<i class="night"><canvas data-pale="${f.id}" aria-hidden="true"></canvas></i>`;
         if (e?.m)
-          return `<button class="fishb" data-f="${f.id}">${art}<b>${f.name}</b><span>${e.mw === 0 ? "New. " : ""}Caught ${times(e.m)}${paleHome(f.id) ? " · On display" : ""}</span></button>`;
-        return `<div class="fishb blank">${art}<b>${e ? f.name : "Not yet seen"}</b><span>${e ? (f.hid ? `Comes to the ${lureFor(f).name.toLowerCase()}` : `${f.d0} to ${f.d1} m`) : "Sketch it first"}</span></div>`;
+          return `<button class="fishb" data-f="${f.id}">${art}<b>${f.name}</b><span>${e.mw === 0 ? '<strong class="fresh">New</strong> ' : ""}Caught ${times(e.m)}${paleHome(f.id) ? " · On display" : ""}</span></button>`;
+        return `<div class="fishb blank${e ? " sketched" : ""}">${art}<b>${e ? f.name : "Not yet seen"}</b><span>${e ? (f.hid ? `Comes to the ${lureFor(f).name.toLowerCase()}` : `${f.d0} to ${f.d1} m`) : "Sketch it first"}</span></div>`;
       };
     B.innerHTML = `<p class="lead">${paleSeen()} of ${PALE.length} fish drawn by moonlight${hn ? `, and ${hn} of ${HIDDEN.length} hidden kinds` : ""}. Now and then a pale one swims by, and a message says how deep.</p>${tabRow(
-      WATERS.slice(0, S.open).map((w, i) => [i, w.name]),
+      WATERS.slice(0, S.open).map((w, i) => [i, w.name, unread.some((f) => f.w === i)]),
       this.tab,
     )}<div class="tally"><span>${mark("moonlit", n === L.length)}${MARKS.moonlit} <b>${n}/${L.length}</b></span></div><div class="grid">${L.map(entry).join("")}</div>${
       S.sp[hf.id] ? `<h3 class="hid-rule"><span>Hidden discovery</span></h3><div class="grid">${entry(hf)}</div>` : ""
     }<p class="lead" style="margin:16px 0 0">Legends never come up moonlit.</p><button class="wide alt" id="toBook" style="margin-top:18px">Back to sketchbook</button>`;
-    B.querySelectorAll("[data-pale]").forEach((cv) => {
-      const f = BY[cv.dataset.pale],
-        got = has(f, "moonlit");
-      paintInto(cv, got ? litOf(f) : f, got);
-    });
     B.querySelectorAll("button.fishb").forEach(
       (b) =>
         (b.onclick = () => {
@@ -750,16 +789,14 @@ const UI = {
         }),
     );
     this.tabs(B);
-    $("toBook").onclick = () => {
+    pageBack($("toBook"), () => {
       A.tap();
-      this.open = "book";
-      this.re();
-    };
-    const fresh = paleNew().filter((f) => f.w === this.tab);
-    if (fresh.length) {
-      for (const f of fresh) S.sp[f.id].mw = 1;
-      save();
-      this.refresh();
+      this.returnToBook(B, "#toMoonlit");
+    });
+    if (first && unread.length) {
+      const next = B.querySelector(`[data-f="${unread[0].id}"]`);
+      next.focus({ preventScroll: true });
+      next.scrollIntoView({ block: "nearest" });
     }
   },
   // Opens a moonlit sketch from its book or from the fish's ordinary page, and goes back there after
@@ -779,13 +816,14 @@ const UI = {
       own = this.paleBack === "one";
     $("sh").textContent = f.name;
     B.innerHTML = `<i class="night big"><canvas></canvas></i><p class="letter" style="margin:14px 0">${f.note}</p><div class="row"><h3>Lives at</h3><p>${WATERS[f.w].name}, ${f.d0} to ${f.d1} m</p></div>${f.hid ? `<div class="row"><h3>Comes to</h3><p>${lureFor(f).name}</p></div>` : ""}<div class="row"><h3>${mark("moonlit", true)}Caught moonlit</h3><p>${times(e.m)}</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${paleHome(f.id) || "Not on display"}</p></div>` : ""}<button class="wide alt" style="margin-top:18px">${own ? `Back to ${BY[f.id].name}` : "Back to Moonlit Sketchbook"}</button>`;
-    paintInto(B.querySelector("canvas"), f, true);
-    B.querySelector(".wide").onclick = () => {
+    this.paintBook(B);
+    pageBack(B.querySelector(".wide"), () => {
       A.tap();
       this.open = this.paleBack;
       this.re();
       B.scrollTop = this.paleAt;
-    };
+      B.querySelector(own ? "#toPale" : `[data-f="${f.id}"]`).focus({ preventScroll: true });
+    });
     if (e.mw === 0) {
       e.mw = 1;
       save();
@@ -815,13 +853,11 @@ const UI = {
         ? `${got.length ? `<h2 class="sec">Empty pages</h2>` : ""}<div class="grid">${left.map((k) => `<div class="fishb blank"><canvas data-blank="${k.id}" aria-hidden="true"></canvas><b>Not yet seen</b><span>${k.hint}</span></div>`).join("")}</div>`
         : ""
     }<button class="wide alt" style="margin-top:18px">Back to sketchbook</button>`;
-    B.querySelectorAll("[data-page]").forEach((cv) => paintPage(cv, cv.dataset.page, S.journal[cv.dataset.page].loc));
-    B.querySelectorAll("[data-blank]").forEach((cv) => paintBlank(cv, cv.dataset.blank));
-    B.querySelector(".wide").onclick = () => {
+    this.paintBook(B);
+    pageBack(B.querySelector(".wide"), () => {
       A.tap();
-      this.open = "book";
-      this.re();
-    };
+      this.returnToBook(B, "#toJournal");
+    });
     if (unreadPages()) {
       for (const k of got) S.journal[k.id].read = 1;
       save();
@@ -837,13 +873,13 @@ const UI = {
         `<div class="row"><h3>${mark(k, has(f, k))}${title}</h3><p>${value}</p><p style="grid-column:1/-1">${text}</p></div>`;
     B.innerHTML = `<canvas style="width:100%;height:170px;display:block"></canvas><p class="letter" style="margin:8px 0 14px">${e ? f.note : f.r === 3 ? `Something large. It rises with ${WXN[WATERS[f.w].legend]}.` : "Only an outline so far."}</p>
   <div class="row"><h3>Lives at</h3><p>${WATERS[f.w].name}, ${f.d0} to ${f.d1} m</p></div><div class="row"><h3>Kind</h3><p>${kindOf(f)}</p></div>${f.hid ? `<div class="row"><h3>Comes to</h3><p>${lureFor(f).name}</p></div>` : ""}${e ? `<div class="row"><h3>On the line</h3><p style="grid-column:1/-1">${styleOf(f).t}${["", " Leaps near the boat. Let go until it is back in the water.", " Leaps twice near the boat. Let go until it is back in the water."][leapsOf(f)]}${LEVELS[S.level].wild && f.r > 1 ? " On Hard it mixes up its moves, and finds a second wind near the boat." : ""}</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${home(f.id) || "Not on display"}</p></div>` : ""}${goal("studied", "Studies", `${st} of 3`, st === 3 ? `Caught ${e.n} times. You know this one well.` : `Caught ${e.n} ${e.n === 1 ? "time" : "times"}. Next study at ${STUDIES[st - 1]}, with a coin bonus.`)}${goal("trophy", "Largest", `${e.best} cm`, has(f, "trophy") ? "A trophy." : `A trophy is ${trophyCm(f)} cm or longer. ${st > 1 ? "You know where to look for the big ones now." : "The big ones are easier to find after the second study."}`)}${goal("clean", CLEAN, e.c ? `${fmt(e.c)} ${e.c === 1 ? "time" : "times"}` : "Not yet", "Keep the line in the green and answer its moves, all the way in. It has to put up a fight first.")}${f.r < 3 && !e.m ? goal("moonlit", "Moonlit", "Not yet", S.open > 2 ? (f.hid ? `Now and then a pale one swims by, if the ${lureFor(f).name.toLowerCase()} is on the line.` : "Now and then a pale one swims by. A message says how deep.") : `Pale ones are seen once you can reach ${WATERS[2].name}.`) : ""}` : ""}${e && e.m ? `<div class="row"><h3>${mark("moonlit", true)}Moonlit</h3><button class="buy alt" id="toPale">See the sketch</button><p style="grid-column:1/-1">Caught ${times(e.m)}. It is in your Moonlit Sketchbook.</p></div>` : ""}<button class="wide alt" style="margin-top:18px">${this.from == null ? "Back to sketchbook" : "Back to the museum"}</button>`;
-    paintInto(B.querySelector("canvas"), f, !!e);
+    this.paintBook(B);
     if (e && e.m)
       $("toPale").onclick = () => {
         A.tap();
         this.toPale(f.id, "one");
       };
-    B.querySelector(".wide").onclick = () => {
+    pageBack(B.querySelector(".wide"), () => {
       A.tap();
       if (this.from != null) {
         this.open = "museum";
@@ -852,10 +888,8 @@ const UI = {
         this.from = null;
         return;
       }
-      this.open = "book";
-      this.re();
-      B.scrollTop = this.bookAt;
-    };
+      this.returnToBook(B, `[data-f="${f.id}"]`);
+    });
   },
   shop(B) {
     this.gear = shop(B, () => this.refresh());

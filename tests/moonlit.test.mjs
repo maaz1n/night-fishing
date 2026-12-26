@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 
-let saved;
+let saved, focused, scrolled;
 const noop = () => {};
 const canvas = new Proxy({}, { get: (o, k) => o[k] ?? (() => canvas) });
 const elements = new Map();
@@ -15,7 +15,9 @@ function element(id) {
         toggle: (k, v) => (v ? on.add(k) : on.delete(k)), add: (k) => on.add(k),
         remove: (k) => on.delete(k), contains: (k) => on.has(k),
       },
-      append: noop, remove: noop, replaceChildren: noop, focus: noop, getContext: () => canvas,
+      append: noop, remove: noop, replaceChildren: noop, getContext: () => canvas,
+      focus: () => { focused = id; },
+      scrollIntoView: () => { scrolled = id; },
       getBoundingClientRect: () => ({ width: 390, height: 800 }),
       querySelector: element, querySelectorAll: () => [],
       addEventListener: noop, scrollBy: noop, closest: () => null, offsetLeft: 0, clientWidth: 390,
@@ -44,6 +46,7 @@ const initial = structuredClone(G);
 let S;
 
 beforeEach(() => {
+  saved = focused = scrolled = null;
   Math.random = rng(5);
   state.resetSave();
   S = state.S;
@@ -86,11 +89,15 @@ test("moonlit sketches have a book of their own", () => {
   assert.equal(UI.open, "moonlit");
   assert.equal(UI.tab, 0, "it opens where the new one is");
   assert.match(body(), /1 of 56 fish/);
-  assert.match(body(), /Lantern Perch<\/b><span>New\. Caught 2 times/);
+  assert.match(body(), /Lantern Perch<\/b><span><strong class="fresh">New<\/strong> Caught 2 times/);
   assert.ok(!body().includes(BY.master.name) && !body().includes("undefined"));
-  assert.equal(saved.sp.perch.mw, 1);
+  assert.equal(S.sp.perch.mw, 0);
   UI.re();
-  assert.doesNotMatch(body(), /New\./);
+  assert.match(body(), /class="fresh"/);
+  UI.toPale("perch", "moonlit");
+  assert.equal(saved.sp.perch.mw, 1);
+  element("bBack").onclick();
+  assert.doesNotMatch(body(), /class="fresh"/);
   UI.close();
   UI.show("book");
   assert.match(body(), /Moonlit Sketchbook<span class="">1 of 56/);
@@ -111,6 +118,7 @@ test("a moonlit sketch goes back to the page it was opened from", () => {
     element(".wide").onclick();
     assert.equal(UI.open, from);
     assert.equal(element("body").scrollTop, 240, "where it was left");
+    assert.equal(focused, from === "moonlit" ? '[data-f="perch"]' : "#toPale");
   }
   assert.match(element("body").innerHTML, /See the sketch/);
   UI.close();
@@ -139,6 +147,83 @@ test("the sketchbook comes back to where it was after looking at a fish", () => 
     assert.deepEqual([UI.open, B.scrollTop], ["one", 0]);
     element(".wide").onclick();
     assert.deepEqual([UI.open, B.scrollTop], ["book", 420]);
+    assert.equal(focused, '[data-f="perch"]');
+  } finally {
+    B.querySelectorAll = all;
+    UI.close();
+  }
+});
+
+test("the Moonlit Sketchbook returns to Finds without reading another water", () => {
+  S.open = 8;
+  page(BY.sprat, { m: 0, w: 0 });
+  page(BY.guppy, { mw: 0 });
+  page(BY.starlit, { mw: 0 });
+  const B = element("body");
+  UI.show("book", 99);
+  B.scrollTop = 38;
+  element("toMoonlit").onclick();
+  assert.equal(UI.tab, 0);
+  assert.equal(scrolled, '[data-f="guppy"]');
+  assert.equal(focused, scrolled);
+  assert.match(B.innerHTML, /Lantern Cove, new sketches/);
+  assert.match(B.innerHTML, /Aurora Sound, new sketches/);
+  assert.match(B.innerHTML, /fishb blank sketched/);
+  assert.match(B.innerHTML, /fishb blank"/);
+  assert.equal(element("bBack").hidden, false);
+  B.scrollTop = 470;
+  UI.toPale("guppy", "moonlit");
+  element("bBack").onclick();
+  assert.equal(B.scrollTop, 470);
+  assert.doesNotMatch(B.innerHTML, /Lantern Cove, new sketches/);
+  assert.match(B.innerHTML, /Aurora Sound, new sketches/);
+  assert.equal(saved.sp.starlit.mw, 0);
+  element("toBook").onclick();
+  assert.deepEqual([UI.open, UI.tab, B.scrollTop, focused], ["book", 99, 38, "#toMoonlit"]);
+  assert.equal(element("bBack").hidden, true);
+  assert.equal(S.sp.sprat.w, 0);
+  UI.close();
+});
+
+test("reading a sketch from the ordinary fish page clears only that fish's badge", () => {
+  S.open = 3;
+  page(BY.perch, { mw: 0 });
+  page(BY.guppy, { mw: 0 });
+  UI.fid = "perch";
+  UI.show("one");
+  element("toPale").onclick();
+  assert.equal(saved.sp.perch.mw, 1);
+  assert.deepEqual(mastery.paleNew(), [BY.guppy]);
+  UI.close();
+});
+
+test("each moonlit kind has a note of its own", () => {
+  const kinds = [...mastery.PALE, ...HIDDEN];
+  const notes = kinds.map((f) => litOf(f).note);
+  assert.equal(new Set(notes).size, kinds.length);
+  kinds.forEach((f, i) => assert.ok(notes[i] && notes[i] !== f.note, f.id));
+});
+
+test("resizing refits the art and recentres the tab without rebuilding the page", () => {
+  S.open = 3;
+  page(BY.perch, { mw: 0 });
+  const B = element("body"), all = B.querySelectorAll;
+  const cv = element("moonlitCanvas"), strip = element(".tabs"), tab = element("[aria-pressed=true]");
+  Object.assign(cv, { clientWidth: 276, clientHeight: 84, dataset: { pale: "perch" } });
+  Object.assign(tab, { offsetLeft: 420, offsetWidth: 100 });
+  B.querySelectorAll = (q) => q === "[data-pale]" ? [cv] : [];
+  try {
+    UI.show("moonlit");
+    assert.equal(cv.width, 276);
+    const scroll = strip.scrollLeft;
+    cv.clientWidth = 153;
+    strip.clientWidth = 320;
+    B.scrollTop = 70;
+    UI.paintBook(B);
+    assert.deepEqual([cv.width, cv.height], [153, 84]);
+    assert.equal(strip.scrollLeft, scroll + 35);
+    assert.equal(B.scrollTop, 70);
+    assert.equal(S.sp.perch.mw, 0);
   } finally {
     B.querySelectorAll = all;
     UI.close();
