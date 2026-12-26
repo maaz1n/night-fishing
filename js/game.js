@@ -338,7 +338,10 @@ function setHook() {
   G.tug = 0;
   G.ph = null;
   G.phT = 0;
+  G.seq = moves();
   G.q = 0;
+  G.slips = G.wrong = 0;
+  G.wind = false;
   G.pry = 0;
   G.free = 0;
   G.swell = 0;
@@ -358,7 +361,7 @@ function setHook() {
 const tough = () => WATERS[S.loc].tough ?? S.loc;
 const power = (o) => 0.5 + o.f.r * 0.2 + o.q * 0.25 + tough() * 0.1;
 const snapAt = () =>
-    (0.8 + S.up.reel * 0.08 - (G.cur ? G.cur.f.r * 0.05 : 0)) *
+    (0.8 + S.up.reel * 0.08 * level().reel - (G.cur ? G.cur.f.r * 0.05 : 0)) *
     (S.caught < 3 ? 1.8 : 1) *
     level().give,
   slackAt = () => (S.caught < 3 ? 3.2 : 2) * level().give;
@@ -810,17 +813,50 @@ function lureIn(o) {
   G.nibLeft = 1 + ((Math.random() * 2.4) | 0);
   G.nibT = 0.35;
 }
-const nextMove = () => {
-  const F = styleOf(G.cur.f);
-  return F.seq[G.q % F.seq.length];
+// On Hard, rare fish and legends do not keep to their usual order
+const wild = () => !!level().wild && G.cur.f.r > 1 && !G.cur.f.relic;
+// The moves it makes before its next long rest
+function moves() {
+  const { seq } = styleOf(G.cur.f);
+  if (!wild()) return seq;
+  const out = [...seq];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = (Math.random() * (i + 1)) | 0;
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  // one that only knows one move sometimes makes it once more
+  if (out.every((k) => k === out[0]) && Math.random() < 0.4) out.push(out[0]);
+  return out;
+}
+const nextMove = () => G.seq[G.q];
+// How many times the hook can slip before this fish is off it, or 0 if it never slips
+const slipsAt = () => {
+  const { slips } = level(),
+    { f } = G.cur;
+  return slips ? styleOf(f).slips || slips[f.r] : 0;
+};
+// What each move wants from the line, for a player who has just got it wrong
+const ANSWER = {
+  dig: "Pull gently while it holds on.",
+  puff: "Wait while it is puffed up.",
+  beat: "Let go each time it pulls.",
+  twist: "Use shorter taps.",
+  shell: "Let go until it looks out.",
+  ink: "Tap gently until the ink clears.",
+  run: "Let go when it runs.",
+  rush: "Reel when it swims at you.",
 };
 function startMove(o, P) {
   const F = styleOf(o.f),
-    n = F.seq.length,
-    i = G.q % n,
-    k = F.seq[i];
+    n = G.seq.length,
+    i = G.q,
+    k = G.seq[i];
   G.ph = k;
-  G.q++;
+  G.wrong = 0;
+  if (++G.q === n) {
+    G.seq = moves();
+    G.q = 0;
+  }
   G.side = -G.side;
   G.pry = 0;
   G.phT =
@@ -828,7 +864,7 @@ function startMove(o, P) {
       ? 8
       : F.len * (k === "beat" ? 1 : R(0.85, 1.25) * (0.6 + 0.5 * G.sta)) * (1 + (F.grow || 0) * i) +
         (k === "run" ? o.f.r * 0.08 : 0);
-  G.tugT = i < n - 1 ? F.in : R(...F.gap) + (F.seq[0] === "beat" ? 0 : (1 - G.sta) * 1.7);
+  G.tugT = i < n - 1 ? (F.in ?? 0.7) : R(...F.gap) + (F.seq[0] === "beat" ? 0 : (1 - G.sta) * 1.7);
   if (!G.saw[k]) {
     G.saw[k] = 1;
     S.moves[k] = (S.moves[k] || 0) + 1;
@@ -881,10 +917,23 @@ function reel(dt) {
     G.tugT -= dt;
     if (G.tugT <= 0 && G.sta > 0.06) startMove(o, P);
   }
+  if (!G.wind && wild() && G.hook < G.hookedAt * 0.45) {
+    G.wind = true;
+    G.sta = Math.max(G.sta, o.f.r > 2 ? 0.9 : 0.65);
+    G.tugT = Math.min(G.tugT, 0.6);
+    UI.say = "It has found a second wind.";
+    UI.sayT = 2.2;
+    buzz([60, 40, 60]);
+    A.note(150, { to: 300, d: 0.4, g: 0.12, type: "triangle" });
+  }
   const k = G.ph;
   G.tug = k === "run" ? G.phT : 0;
   const inz = G.ten > 0.45 && G.ten < 0.82,
-    up = Math.max(0.44, ((0.74 * P) / g) * (0.65 + 0.35 * G.sta)) * level().pull,
+    up =
+      Math.max(
+        level().least,
+        ((0.74 * P) / grip(S.up.reel * level().reel)) * (0.65 + 0.35 * G.sta),
+      ) * level().pull,
     hard = o.f.r * 0.35,
     tired = 1 + 0.5 * (1 - G.sta),
     hold = G.hold && G.slip <= 0,
@@ -989,6 +1038,15 @@ function reel(dt) {
   if (k) {
     G.rdT += dt;
     if (well) G.rd += dt;
+    else if (slipsAt() && (G.wrong += dt) >= level().late) {
+      // it has been misread for too long, and the hook works looser
+      G.wrong = -0.5;
+      if (++G.slips >= slipsAt()) return lose("hook");
+      A.slip();
+      buzz(80);
+      UI.say = "The hook slipped. " + ANSWER[k];
+      UI.sayT = 2.2;
+    }
   }
   G.sta = Math.max(
     0,
@@ -1049,8 +1107,8 @@ function reel(dt) {
       UI.sayT = 1.8;
       G.zoneT += 0.6;
     }
-  } else if (G.strain >= snapAt()) return lose(true);
-  else if (G.slack >= slackAt()) return lose(false);
+  } else if (G.strain >= snapAt()) return lose("snap");
+  else if (G.slack >= slackAt()) return lose("slack");
   if (Math.random() < dt * (k === "run" || k === "rush" ? 22 : k === "twist" ? 16 : 6))
     G.parts.push({
       x: G.hk + G.jx + R(-10, 10),
@@ -1063,7 +1121,8 @@ function reel(dt) {
     });
   if (G.hook <= 0.5) land();
 }
-function lose(snap) {
+// why: "snap" too tight, "slack" too loose, "hook" misread too often
+function lose(why) {
   const o = G.cur,
     k = G.ph;
   G.ph = null;
@@ -1078,31 +1137,24 @@ function lose(snap) {
   G.wait = 0;
   G.cool = 0.35;
   G.jx = 0;
-  if (snap) {
+  if (why === "snap") {
     G.mode = "raise";
     G.snapped = true;
     A.note(900, { to: 140, d: 0.22, g: 0.22, type: "triangle" });
     buzz(150);
     UI.say =
-      "The line snapped. " +
-      ({
-        dig: "Pull gently while it holds on.",
-        puff: "Wait while it is puffed up.",
-        beat: "Let go each time it pulls.",
-        twist: "Use shorter taps.",
-        shell: "Let go until it looks out.",
-        ink: "Tap gently until the ink clears.",
-        run: "Let go when it runs.",
-      }[k] || "Ease off before the red.");
+      "The line snapped. " + ((k !== "rush" && ANSWER[k]) || "Ease off before the red.");
   } else {
     G.mode = "wait";
     A.slip();
     buzz(80);
     UI.say = o.f.relic
       ? "It slipped back into the weed. Keep the line tight."
-      : k === "rush"
-        ? "It outran your line. Reel when it swims at you."
-        : "It shook the hook loose. Keep the line tight.";
+      : why === "hook"
+        ? "It threw the hook. " + ANSWER[k]
+        : k === "rush"
+          ? "It outran your line. Reel when it swims at you."
+          : "It shook the hook loose. Keep the line tight.";
   }
   UI.sayT = 3;
   S.away = (S.away || 0) + 1;
@@ -1260,6 +1312,7 @@ export {
   bringUp,
   step,
   nextMove,
+  slipsAt,
   takeBottle,
   awayPay,
 };

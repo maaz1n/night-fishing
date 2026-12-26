@@ -1634,7 +1634,7 @@ const HIDDEN = [
 ];
 const BY = {};
 [...FISH, ...HIDDEN].forEach((f) => (BY[f.id] = f));
-// How each kind behaves on the line. seq: moves in order, gap: rest after the sequence, in: rest between its moves, len: how long moves last, sway: how far it swims about
+// How each kind behaves on the line. seq: moves in order, gap: rest after the sequence, in: rest between its moves, len: how long moves last, sway: how far it swims about, slips: how many slips it takes on Hard if not the usual number
 // run: takes line, let go. rush: swims at you, reel. dig: holds on, keep steady tension until it comes loose. puff: swells, wait. beat: pulls in time. twist: jerks the line, short taps.
 const FIGHT = {
   steady: {
@@ -1736,6 +1736,7 @@ const FIGHT = {
   sun: {
     pace: 0.8,
     tire: 0.9,
+    slips: 5,
     seq: ["beat", "beat", "beat", "dig"],
     in: 0.8,
     gap: [1.5, 2.1],
@@ -1746,6 +1747,7 @@ const FIGHT = {
   twin: {
     pace: 0.36,
     tire: 0.5,
+    slips: 6,
     seq: ["run", "rush", "dig", "beat", "beat", "puff", "twist"],
     in: 1.15,
     gap: [1.4, 2],
@@ -1962,6 +1964,10 @@ const GEAR = {
 };
 // bite: seconds to tap. pull: how fast the line tightens. give: how long it lasts when too tight
 // or too loose. stamina: how long fish take to tire. Coins are the same at every level.
+// reel: how much of a better reel's help goes to the line, and least: the slowest the line can tighten.
+// slips: how many misread moves throw the hook, from common fish to legends, which fight for longest.
+// late: seconds a move can be misread before it counts.
+// wild: rare fish and legends mix up their moves and find a second wind.
 // On Easy a fish hooks itself when the bite time is up, and the line slips instead of snapping.
 const LEVELS = {
   easy: {
@@ -1972,6 +1978,8 @@ const LEVELS = {
     pull: 0.85,
     give: Infinity,
     stamina: 0.85,
+    reel: 1,
+    least: 0.44,
   },
   normal: {
     name: "Normal",
@@ -1980,14 +1988,21 @@ const LEVELS = {
     pull: 1,
     give: 1,
     stamina: 1,
+    reel: 1,
+    least: 0.44,
   },
   hard: {
     name: "Hard",
-    text: "Quick bites, stronger fish and a line that snaps sooner",
+    text: "Quick bites, strong fish, and a hook that slips if you misread them",
     bite: 1.5,
-    pull: 1.2,
-    give: 0.75,
+    pull: 1.12,
+    give: 0.9,
     stamina: 1.2,
+    reel: 0.25,
+    least: 0.65,
+    slips: [2, 3, 3, 3],
+    late: 0.38,
+    wild: true,
   },
 };
 const LINE = [10, 18, 28, 40, 55, 75, 92, 110],

@@ -20,7 +20,7 @@ import {
   adrift,
   floorAt,
 } from "./scene.js";
-import { LOCK, stroke, bump, BANDS, stands, lampR, inReeds, snapAt, slackAt, nextMove } from "./game.js";
+import { LOCK, stroke, bump, BANDS, stands, lampR, inReeds, snapAt, slackAt, nextMove, slipsAt } from "./game.js";
 import { HANG, POOL, beam } from "./voyage.js";
 import { northern, LOW, rainClouds } from "./skies.js";
 import { passFar, passUnder, passSurface } from "./passing-art.js";
@@ -552,6 +552,19 @@ function gauge(c, x, y) {
     );
     c.stroke();
     c.globalAlpha = 1;
+  }
+  // how well it is hooked: a mark goes out each time the hook slips
+  const slips = G.cur ? slipsAt() : 0;
+  for (let i = 0; i < slips; i++) {
+    const mx = x + (i - (slips - 1) / 2) * Math.min(15, 66 / slips),
+      my = y + r * 0.84;
+    c.beginPath();
+    c.arc(mx, my, 4.5, 0, TAU);
+    c.fillStyle = i < slips - G.slips ? "#f6e3a8" : "rgba(12,18,48,.72)";
+    c.fill();
+    c.lineWidth = 1.6;
+    c.strokeStyle = i < slips - G.slips ? "#141c3d" : "#8f9ac4";
+    c.stroke();
   }
   const nx = G.cur ? G.ph || (G.tugT < 0.45 && G.sta > 0.06 ? nextMove() : null) : null;
   if (nx) {
