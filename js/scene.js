@@ -1,4 +1,5 @@
 import { PPM, WATERS, RW, TROPHY, FISH, litOf, LINE, WX } from "./data.js";
+import { newLook } from "./looks.js";
 import { S, G } from "./state.js";
 import { $, R, clamp, lerp, pick, TAU } from "./util.js";
 import { A } from "./audio.js";
@@ -200,6 +201,7 @@ function addFish(first, d, f, force) {
     dir: x < 0 ? 1 : x > W ? -1 : side,
     v: R(13, 30) * ({ jelly: 0.4, crab: 0.5, turtle: 0.7, naut: 0.6 }[f.form] || 1),
     p: R(0, 99),
+    look: newLook(),
     st: "swim",
     shy: 0,
     q: Math.pow(Math.random(), 1.5),

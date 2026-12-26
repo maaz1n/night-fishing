@@ -51,21 +51,24 @@ const coil = (o, t, stroke) => ({
 /* ----- the body most fish share ----- */
 const INK = "#1a1d38",
   DRESSED = { ...FINERY, ...LEGENDS };
-// What has to be worked out once for each kind
+// What has to be worked out once for each kind, and for each fish with a look of its own
 const once = (make) => {
-  const kept = new Map();
+  const kept = new WeakMap();
   return (f) => {
-    if (!kept.has(f.id)) kept.set(f.id, make(f));
-    return kept.get(f.id);
+    if (!kept.has(f)) kept.set(f, make(f));
+    return kept.get(f);
   };
 };
 const seedOf = (id) => [...id].reduce((s, ch) => (Math.imul(s, 31) + ch.charCodeAt(0)) | 0, 7);
+// The luck its markings are drawn with
+const luckOf = (f) => rng(f.look || seedOf(f.id));
 // Spots on its back, as x, y and size. They keep clear of each other, of its face and of the edge.
 const spotsOf = once((f) => {
   const { o } = f,
-    r = rng(seedOf(f.id)),
+    r = luckOf(f),
+    many = f.look ? R2(r, 11, 20) : 16,
     spots = [];
-  for (let i = 0; i < 160 && spots.length < 16; i++) {
+  for (let i = 0; i < 160 && spots.length < many; i++) {
     const x = R2(r, -0.27, 0.21),
       size = R2(r, 0.009, 0.022),
       y = R2(r, backAt(o, x) + size + 0.008, o.h * 0.12);
@@ -364,20 +367,22 @@ function drawFish(c, f, L, t, mode, col, pose) {
       }
       if (fine.coat) fine.coat(c, k);
       c.fillStyle = o.a || o.f;
-      const r = rng(seedOf(f.id));
+      const r = luckOf(f),
+        // how far one marking is from where its kind has it
+        off = (most) => (f.look ? R2(r, -most, most) : 0);
       if (o.pat === "bands")
         for (let i = 0; i < 4; i++) {
           c.globalAlpha *= 1;
           c.beginPath();
-          c.ellipse(0.17 - i * 0.13, -0.02, 0.024, h * 0.85, 0.12, 0, TAU);
+          c.ellipse(0.17 - i * 0.13 + off(0.018), -0.02, 0.024 + off(0.01), h * 0.85, 0.12 + off(0.13), 0, TAU);
           c.fill();
         }
       if (o.pat === "bars")
         for (let i = 0; i < 9; i++) {
           c.save();
-          c.translate(0.2 - i * 0.058, -h * 0.55);
-          c.rotate(0.35);
-          c.fillRect(0, -h * 0.4, 0.02, h * 0.62);
+          c.translate(0.2 - i * 0.058 + off(0.01), -h * 0.55);
+          c.rotate(0.35 + off(0.2));
+          c.fillRect(0, -h * 0.4, 0.02 + off(0.006), h * (0.62 + off(0.16)));
           c.restore();
         }
       if (o.pat === "spots")
@@ -387,12 +392,12 @@ function drawFish(c, f, L, t, mode, col, pose) {
           c.fill();
         }
       if (o.pat === "line") {
-        c.lineWidth = 0.03;
+        c.lineWidth = 0.03 + off(0.011);
         c.strokeStyle = o.a;
         c.beginPath();
         // It starts behind the eye.
         c.moveTo(0.3, -h * 0.2);
-        c.quadraticCurveTo(0.02, -h * 0.42, -0.34, 0);
+        c.quadraticCurveTo(0.02 + off(0.06), -h * (0.42 + off(0.2)), -0.34, 0);
         c.stroke();
       }
       if (o.pat === "aurora") drawCurtains(c, k);
@@ -538,15 +543,20 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.strokeStyle = o.a;
         c.lineWidth = 0.014;
         c.beginPath();
-        c.moveTo(0.24, -h);
+        // Every one was broken and mended in a different place.
+        const x1 = 0.06 + off(0.05),
+          y1 = -h * (0.1 + off(0.25)),
+          x2 = -0.08 + off(0.04),
+          y2 = -h * (0.35 + off(0.25));
+        c.moveTo(0.24 + off(0.03), -h);
         c.lineTo(0.17, -h * 0.4);
-        c.lineTo(0.06, -h * 0.1);
-        c.lineTo(0.09, h);
-        c.moveTo(0.06, -h * 0.1);
-        c.lineTo(-0.08, -h * 0.35);
-        c.lineTo(-0.06, -h);
-        c.moveTo(-0.08, -h * 0.35);
-        c.lineTo(-0.2, h * 0.05);
+        c.lineTo(x1, y1);
+        c.lineTo(0.09 + off(0.05), h);
+        c.moveTo(x1, y1);
+        c.lineTo(x2, y2);
+        c.lineTo(-0.06 + off(0.05), -h);
+        c.moveTo(x2, y2);
+        c.lineTo(-0.2 + off(0.03), h * (0.05 + off(0.2)));
         c.lineTo(-0.34, -h * 0.1);
         c.stroke();
       }

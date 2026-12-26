@@ -2,6 +2,7 @@ import { S } from "./state.js";
 import { BY, WATERS, WXN, litOf } from "./data.js";
 import { $, fmt, calm, pick, tapGuard } from "./util.js";
 import { paintInto } from "./fish.js";
+import { dress, lookOf } from "./looks.js";
 import { isChild, paintTank, fishAt } from "./aquarium-art.js";
 import { CARD_ICON, showPostcard, tankPostcard } from "./postcard.js";
 import { paintOrnament } from "./ornaments.js";
@@ -81,13 +82,17 @@ const lead = (text) => `<p class="lead">${text}</p>`;
 const row = (title, text, button = "", picture = "") =>
   `<div class="row${picture ? " pictured" : ""}">${picture}<div><h3>${title}</h3><p>${text}</p></div>${button}</div>`;
 // A small picture of a fish, painted once it is on the page.
-const mini = (id, lit, known = true) =>
-  `<canvas class="mini${lit ? " lit" : ""}" data-fish="${id}" ${known ? "" : "data-shadow"} aria-hidden="true"></canvas>`;
-const picture = (p) => mini(p.id, p.lit);
+const mini = (id, lit, known = true, look = 0) =>
+  `<canvas class="mini${lit ? " lit" : ""}" data-fish="${id}" data-look="${look}" ${known ? "" : "data-shadow"} aria-hidden="true"></canvas>`;
+const picture = (p) => mini(p.id, p.lit, true, lookOf(p));
 function paintMinis(el) {
   el.querySelectorAll("canvas[data-fish]").forEach((cv) => {
     const f = BY[cv.dataset.fish];
-    paintInto(cv, cv.classList.contains("lit") ? litOf(f) : f, !("shadow" in cv.dataset));
+    paintInto(
+      cv,
+      dress(cv.classList.contains("lit") ? litOf(f) : f, +cv.dataset.look),
+      !("shadow" in cv.dataset),
+    );
   });
 }
 // What a change does to the whole museum's income

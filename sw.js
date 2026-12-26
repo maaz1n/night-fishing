@@ -39,6 +39,7 @@ const FILES = [
   "js/fish.js",
   "js/game.js",
   "js/gear.js",
+  "js/looks.js",
   "js/lures.js",
   "js/legends.js",
   "js/letters.js",

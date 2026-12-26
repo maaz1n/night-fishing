@@ -1,4 +1,5 @@
-import { BY, litOf, WATERS } from "./data.js";
+import { WATERS } from "./data.js";
+import { residentLook } from "./looks.js";
 import { calm, rng, TAU } from "./util.js";
 import { paintOrnament } from "./ornaments.js";
 import { freshness, newLife, standing, swim } from "./swim.js";
@@ -93,7 +94,7 @@ export function paintTank(
   });
   const density = Math.min(1, Math.sqrt((11 * wide) / Math.max(fish.length, 1)));
   const bodies = fish.map((p) => {
-    const f = p.lit ? litOf(BY[p.id]) : BY[p.id];
+    const f = residentLook(p);
     const length = Math.min(
       seen * 0.45 * density,
       h * 0.45,

@@ -54,6 +54,8 @@ For lists of five or more fish, search by species or nickname and sort by catch 
 - Movement runs in steps of a sixtieth of a second, so it is the same at any frame rate. After a long gap the fish carry on from where they were.
 - With reduced motion everyone holds a well spaced place.
 
+Each resident keeps the shade and markings it had in the water, from `look` in the save. Fish kept before looks were saved take theirs from `uid`.
+
 ## Scenery
 
 `js/tank-scenes.js` draws what stands behind the fish, one scene for each water, with the brushes in `js/tank-brush.js`. The names are the waters', so a scene should be recognisable at a glance, though it need not copy the fishing screen.

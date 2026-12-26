@@ -2,6 +2,7 @@ import { PPM, WATERS, CH2, styleOf } from "./data.js";
 import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix, calm } from "./util.js";
 import { drawFish, mouth, hangs, longOf } from "./fish.js";
+import { dressed } from "./looks.js";
 import { drawRelic } from "./relics.js";
 import { drawLure } from "./lures.js";
 import { lanternGlow, lanternPole, lemonTree, flag, stringLights, starRope } from "./boat-art.js";
@@ -231,7 +232,8 @@ function render() {
     if (y < -L || y > H + L || o.x < -L || o.x > W + L) continue;
     const li = o.st === "hooked" ? 1 : light(o.d, o.x),
       kn = o.f.relic || !!S.sp[o.f.id],
-      shape = o.st === "hooked" && G.shut > 0.5 ? shutIn(o.f) : o.f;
+      own = dressed(o, o.f, o.look),
+      shape = o.st === "hooked" && G.shut > 0.5 ? shutIn(own) : own;
     c.save();
     c.translate(o.x, y);
     if (o.rot) c.rotate(o.rot);
@@ -553,9 +555,12 @@ function shimmer(c, o, L, t) {
   c.globalAlpha = 1;
 }
 // a turtle with its head and feet in
-const SHUT = {};
-const shutIn = (f) =>
-  f.form === "turtle" ? SHUT[f.id] || (SHUT[f.id] = { ...f, o: { ...f.o, shut: 1 } }) : f;
+const SHUT = new WeakMap();
+const shutIn = (f) => {
+  if (f.form !== "turtle") return f;
+  if (!SHUT.has(f)) SHUT.set(f, { ...f, o: { ...f.o, shut: 1 } });
+  return SHUT.get(f);
+};
 function gauge(c, x, y) {
   const r = 54,
     a0 = Math.PI * 0.75,

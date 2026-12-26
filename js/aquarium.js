@@ -107,6 +107,7 @@ export function specimen(f, cm, q, weather) {
     id: f.id,
     cm,
     lit: !!f.lit,
+    ...(f.look && { look: f.look }), // see looks.js
     weather,
     grade: q >= TROPHY ? 3 : q >= 0.8 ? 2 : q >= 0.5 ? 1 : 0,
     personality: personalities[Math.floor(Math.random() * personalities.length)],

@@ -2291,6 +2291,7 @@ export {
   FISH,
   BY,
   litOf,
+  tone,
   styleOf,
   leapsOf,
   GEAR,

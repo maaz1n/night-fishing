@@ -5,6 +5,7 @@ import { save, applyPending } from "./save.js";
 import { R, clamp, lerp, pick, fmt, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { has } from "./mastery.js";
+import { dressed } from "./looks.js";
 import { mouth, hangs, sizeOf, longOf } from "./fish.js";
 import { ITEM, NOTE_AT, nextLetter, ferryN } from "./letters.js";
 import {
@@ -1449,7 +1450,8 @@ function splash(x, n) {
 }
 function land() {
   const o = G.cur,
-    f = o.f,
+    // as this one looks, for its card and wherever it goes after that
+    f = dressed(o, o.f, o.look),
     size = longOf(o),
     x = G.hk + (G.jx || 0);
   G.fish.splice(G.fish.indexOf(o), 1);
