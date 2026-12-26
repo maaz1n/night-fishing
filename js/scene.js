@@ -20,7 +20,6 @@ let W = 390,
   US = 1,
   bg = null,
   shore = null,
-  decor = [],
   stars = [];
 
 function resize() {
@@ -366,10 +365,6 @@ function buildWater() {
   stars = [];
   for (let i = 0; i < 64; i++) stars.push([r() * W, r() * SURF * 0.62, 0.6 + r() * 1.1, r() * TAU]);
   clearBeds();
-  // sea bed decoration
-  decor = [];
-  const far = span() / 2 + W * 1.2;
-  for (let x = -far; x < far; x += 9 + r() * 14) decor.push({ x, k: r(), h: r(), p: r() * TAU });
 }
 function enterWater(i, quiet) {
   S.loc = i;
@@ -558,7 +553,6 @@ export {
   US,
   bg,
   shore,
-  decor,
   stars,
   resize,
   START,

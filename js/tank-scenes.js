@@ -2499,166 +2499,350 @@ const LAMPS = [
   [0.015, 0.34, 1.3],
   [0.965, 0.36, 1.3],
 ];
+// A tower of the old city at a share q of the width, this wide and high. `roof` is "dome", "spire" or
+// "broken", and `detail` is how much of the stone can be made out.
+const spire = (c, s, rand, q, width, k, color, roof, detail) => {
+  const { w, h, u } = s,
+    x = w * q,
+    half = (width * u) / 2,
+    top = rise(s, k),
+    round = fade(
+      c,
+      x - half,
+      0,
+      x + half,
+      0,
+      [0, blend(color, LIGHT, 0.07)],
+      [0.24, blend(color, LIGHT, 0.12)],
+      [0.6, color],
+      [1, blend(color, DARK, 0.3)],
+    ),
+    band = (y, out, tall) => {
+      c.fillStyle = round;
+      c.fillRect(x - half - out * u, y, half * 2 + out * 2 * u, tall * u);
+      c.fillStyle = veil(LIGHT, 0.1);
+      c.fillRect(x - half - out * u, y, half * 2 + out * 2 * u, 0.8 * u);
+      c.fillStyle = veil(DARK, 0.24);
+      c.fillRect(x - half - out * u, y + tall * u, half * 2 + out * 2 * u, 1.4 * u);
+    };
+  if (roof === "dome") {
+    c.fillStyle = blend(color, DARK, 0.1);
+    c.fillRect(x - 1.1 * u, top - half - 13 * u, 2.2 * u, 14 * u);
+    oval(c, x, top - half - 5 * u, 2.4 * u, 2.4 * u, color);
+    form(
+      c,
+      fade(
+        c,
+        x - half * 0.7,
+        top - half,
+        x + half,
+        top,
+        [0, blend(color, LIGHT, 0.18)],
+        [0.5, color],
+        [1, blend(color, DARK, 0.32)],
+      ),
+      () => c.ellipse(x, top + 1, half * 0.96, half, 0, Math.PI, 0),
+      () => {
+        for (let j = -3; j < 4; j++) {
+          c.strokeStyle = veil(DARK, 0.16 * detail);
+          c.lineWidth = 0.9 * u;
+          c.beginPath();
+          c.ellipse(
+            x,
+            top + 1,
+            Math.abs(j) * half * 0.27 + 0.1,
+            half,
+            0,
+            j < 0 ? Math.PI : Math.PI * 1.5,
+            j < 0 ? Math.PI * 1.5 : TAU,
+          );
+          c.stroke();
+        }
+      },
+    );
+  } else if (roof === "spire")
+    form(
+      c,
+      fade(
+        c,
+        x - half,
+        0,
+        x + half,
+        0,
+        [0, blend(color, LIGHT, 0.15)],
+        [0.45, color],
+        [1, blend(color, DARK, 0.36)],
+      ),
+      [
+        [x - half - 4 * u, top + 1],
+        [x, top - half * 2.5],
+        [x + half + 4 * u, top + 1],
+      ],
+      () => {
+        // slates
+        for (let y = top, row = 0; y > top - half * 2.5; y -= 4.4 * u, row++)
+          for (let a = x - half * 1.3 + (row % 2) * 2.4 * u; a < x + half * 1.3; a += 4.8 * u) {
+            c.strokeStyle = veil(DARK, 0.17 * detail);
+            c.lineWidth = 0.7 * u;
+            c.beginPath();
+            c.arc(a, y - 2.2 * u, 2.4 * u, 0, Math.PI);
+            c.stroke();
+          }
+      },
+    );
+  const body = [[x - half, h]];
+  if (roof === "broken")
+    for (const [a, b] of [
+      [-1, 14],
+      [-0.72, 15],
+      [-0.7, 9],
+      [-0.42, 8],
+      [-0.4, 3],
+      [0, 2],
+      [0.02, 7],
+      [0.34, 8],
+      [0.36, 12],
+      [0.62, 11],
+      [0.64, 4],
+      [1, 3],
+    ])
+      body.push([x + a * half, top - b * u]);
+  else body.push([x - half, top], [x + half, top]);
+  body.push([x + half, h]);
+  form(c, round, body, () => {
+    masonry(
+      c,
+      s,
+      x - half,
+      top - 16 * u,
+      half * 2,
+      h - top + 16 * u,
+      6.4 * u,
+      detail,
+      Math.round(q * 100) + 1,
+    );
+    // cracks, and stains under the ledge
+    for (let j = 0; j < 7 * detail; j++) {
+      const a = x + (rand() * 2 - 1) * half;
+      c.fillStyle = fade(
+        c,
+        0,
+        top,
+        0,
+        top + (20 + rand() * 60) * u,
+        [0, veil(DARK, 0.18 * detail)],
+        [1, veil(DARK, 0)],
+      );
+      c.fillRect(a, top, (1 + rand() * 4) * u, 80 * u);
+    }
+  });
+  if (roof !== "broken") band(top - 1 * u, 3, 5);
+  band(top + (h - top) * 0.34, 1.4, 2.6);
+  if (detail > 0.7) band(top + (h - top) * 0.68, 1.4, 2.6);
+  // weed trailing from the ledges
+  for (let j = 0; j < 12 * detail; j++) {
+    const a = x + (rand() * 2 - 1) * (half + 2 * u),
+      b = rand() > 0.5 ? top + 4 * u : top + (h - top) * 0.34 + 2 * u,
+      long = (8 + rand() * 24) * u;
+    curve(
+      c,
+      veil(blend("#357a72", color, 0.3), 0.7),
+      (0.9 + rand()) * u,
+      a,
+      b,
+      a + 2 * u,
+      b + long * 0.5,
+      a - u,
+      b + long,
+    );
+  }
+};
+// A bridge of four arches from x0, with this span to each and its deck at this height
+const viaduct = (c, s, rand, x0, span, deck, color) => {
+  const { h, u } = s,
+    a = span * 0.39,
+    crown = Math.min(a * 0.85, (h * 0.88 - deck) * 0.6),
+    spring = deck + 7 * u + crown;
+  form(
+    c,
+    fade(
+      c,
+      0,
+      deck,
+      0,
+      h * 0.9,
+      [0, blend(color, LIGHT, 0.09)],
+      [0.3, color],
+      [1, blend(color, DARK, 0.2)],
+    ),
+    () => {
+      c.moveTo(x0, h);
+      c.lineTo(x0, deck);
+      c.lineTo(x0 + span * 4, deck);
+      c.lineTo(x0 + span * 4, h);
+      for (let k = 3; k >= 0; k--) {
+        const x = x0 + span * (k + 0.5);
+        c.lineTo(x + a, h);
+        c.lineTo(x + a, spring);
+        c.ellipse(x, spring, a, crown, 0, 0, Math.PI, true);
+        c.lineTo(x - a, h);
+      }
+      c.closePath();
+    },
+    () => masonry(c, s, x0, deck, span * 4, h - deck, 6.4 * u, 0.75, 61),
+  );
+  for (let k = 0; k < 4; k++) {
+    const x = x0 + span * (k + 0.5);
+    // wedges round each arch
+    for (let j = 0; j <= 14; j++) {
+      const v = Math.PI + (j / 14) * Math.PI,
+        out = 6 * u;
+      line(
+        c,
+        veil(DARK, 0.26),
+        0.7 * u,
+        [x + Math.cos(v) * a, spring + Math.sin(v) * crown],
+        [x + Math.cos(v) * (a + out), spring + Math.sin(v) * (crown + out)],
+      );
+    }
+    c.strokeStyle = veil(LIGHT, 0.1);
+    c.lineWidth = 0.9 * u;
+    c.beginPath();
+    c.ellipse(x, spring, a + 6 * u, crown + 6 * u, 0, Math.PI, 0);
+    c.stroke();
+    for (let j = 0; j < 7; j++) {
+      const at = x + (rand() * 2 - 1) * a * 0.9,
+        from = spring - Math.sqrt(1 - ((at - x) / a) ** 2) * crown,
+        long = (6 + rand() * 26) * u;
+      curve(
+        c,
+        veil("#357a72", 0.6),
+        (0.8 + rand()) * u,
+        at,
+        from,
+        at + 2 * u,
+        from + long * 0.5,
+        at - u,
+        from + long,
+      );
+    }
+  }
+  // its parapet, with a gap where something came down
+  for (let x = x0 + 4 * u, k = 0; x < x0 + span * 4; x += 7 * u, k++) {
+    if (k > 34 && k < 39) continue;
+    form(c, blend(color, k % 2 ? LIGHT : DARK, 0.06), () =>
+      c.ellipse(x, deck - 5 * u, 1.7 * u, 4 * u, 0, 0, TAU),
+    );
+    c.fillStyle = blend(color, LIGHT, 0.12);
+    c.fillRect(x - 3.7 * u, deck - 11 * u, 7.4 * u, 2.6 * u);
+  }
+  c.fillStyle = blend(color, LIGHT, 0.14);
+  c.fillRect(x0, deck - 2 * u, span * 4, 2.6 * u);
+  c.fillStyle = veil(DARK, 0.25);
+  c.fillRect(x0, deck + 0.6 * u, span * 4, 1.4 * u);
+};
+// A fallen column at 0, 0, broken in two
+const column = (c, stone, rand) => {
+  const drum = (from, to) =>
+    form(
+      c,
+      fade(
+        c,
+        0,
+        -12,
+        0,
+        2,
+        [0, blend(stone, LIGHT, 0.24)],
+        [0.4, stone],
+        [1, blend(stone, DARK, 0.55)],
+      ),
+      () => c.rect(from, -12, to - from, 14),
+      () => {
+        for (let k = 0; k < 7; k++) {
+          const y = -11.4 + k * 2;
+          line(c, veil(DARK, 0.24), 0.8, [from, y], [to, y]);
+          line(c, veil(LIGHT, 0.13), 0.5, [from, y + 0.8], [to, y + 0.8]);
+        }
+        for (let k = 0; k < 14; k++)
+          oval(
+            c,
+            from + rand() * (to - from),
+            -12 + rand() * 4,
+            1.6 + rand() * 1.6,
+            0.9,
+            veil("#4a9080", 0.5),
+          );
+      },
+    );
+  oval(c, 0, 2.4, 40, 3, veil(DARK, 0.36));
+  drum(-24, 4);
+  line(c, veil(DARK, 0.5), 1, [4, -12], [5, -8], [3.4, -4], [4.6, 2]);
+  drum(6, 26);
+  oval(c, 26, -5, 3.2, 7, blend(stone, LIGHT, 0.16));
+  ring(c, 26, -5, 2, 4.6, veil(DARK, 0.2), 0.6);
+  // the capital, with its scrolls
+  form(c, fade(c, 0, -16, 0, 6, [0, blend(stone, LIGHT, 0.26)], [1, blend(stone, DARK, 0.4)]), [
+    [-24, -13],
+    [-29, -16],
+    [-29, 6],
+    [-24, 3],
+  ]);
+  form(
+    c,
+    fade(c, 0, -17, 0, 7, [0, blend(stone, LIGHT, 0.2)], [1, blend(stone, DARK, 0.5)]),
+    () => c.rect(-33, -17, 4, 24),
+  );
+  for (const y of [-14, 4]) {
+    oval(c, -27, y, 3.4, 3.4, blend(stone, LIGHT, 0.06));
+    for (const r of [2.3, 1.1]) ring(c, -27, y, r, r, veil(DARK, 0.32), 0.6);
+  }
+};
+// A tall jar with two handles, standing at 0, 0
+const jar = (c, clay, rand) => {
+  c.strokeStyle = blend(clay, DARK, 0.15);
+  c.lineWidth = 1.4;
+  for (const side of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(side * 2.4, -24);
+    c.bezierCurveTo(side * 9, -25, side * 9, -19, side * 6, -16);
+    c.stroke();
+  }
+  form(
+    c,
+    fade(
+      c,
+      -8,
+      0,
+      9,
+      0,
+      [0, blend(clay, LIGHT, 0.1)],
+      [0.25, blend(clay, LIGHT, 0.2)],
+      [1, blend(clay, DARK, 0.5)],
+    ),
+    () => {
+      c.moveTo(-3.6, -28);
+      c.lineTo(3.6, -28);
+      c.lineTo(2.6, -22);
+      c.bezierCurveTo(12, -18, 9, -4, 2.4, 1);
+      c.lineTo(-2.4, 1);
+      c.bezierCurveTo(-9, -4, -12, -18, -2.6, -22);
+    },
+    () => {
+      for (const y of [-15, -12.4]) curve(c, veil(DARK, 0.3), 0.8, -10, y, 0, y + 2.4, 10, y);
+      for (let k = -4; k < 5; k++)
+        line(c, veil(DARK, 0.25), 0.6, [k * 2.3 - 1, -14], [k * 2.3 + 0.2, -12]);
+      for (let k = 0; k < 9; k++)
+        oval(c, -7 + rand() * 14, -20 + rand() * 20, 0.9, 0.6, veil(LIGHT, 0.2));
+    },
+  );
+  oval(c, 0, -28, 3.7, 1.1, blend(clay, DARK, 0.5));
+};
 const city = {
   ripples: 0.5,
   back(c, s) {
     const { w, h, u, water } = s,
       rand = rng(93);
-    const tower = (c, q, width, k, color, roof, detail) => {
-      const x = w * q,
-        half = (width * u) / 2,
-        top = rise(s, k),
-        round = fade(
-          c,
-          x - half,
-          0,
-          x + half,
-          0,
-          [0, blend(color, LIGHT, 0.07)],
-          [0.24, blend(color, LIGHT, 0.12)],
-          [0.6, color],
-          [1, blend(color, DARK, 0.3)],
-        ),
-        band = (y, out, tall) => {
-          c.fillStyle = round;
-          c.fillRect(x - half - out * u, y, half * 2 + out * 2 * u, tall * u);
-          c.fillStyle = veil(LIGHT, 0.1);
-          c.fillRect(x - half - out * u, y, half * 2 + out * 2 * u, 0.8 * u);
-          c.fillStyle = veil(DARK, 0.24);
-          c.fillRect(x - half - out * u, y + tall * u, half * 2 + out * 2 * u, 1.4 * u);
-        };
-      if (roof === "dome") {
-        c.fillStyle = blend(color, DARK, 0.1);
-        c.fillRect(x - 1.1 * u, top - half - 13 * u, 2.2 * u, 14 * u);
-        oval(c, x, top - half - 5 * u, 2.4 * u, 2.4 * u, color);
-        form(
-          c,
-          fade(
-            c,
-            x - half * 0.7,
-            top - half,
-            x + half,
-            top,
-            [0, blend(color, LIGHT, 0.18)],
-            [0.5, color],
-            [1, blend(color, DARK, 0.32)],
-          ),
-          () => c.ellipse(x, top + 1, half * 0.96, half, 0, Math.PI, 0),
-          () => {
-            for (let j = -3; j < 4; j++) {
-              c.strokeStyle = veil(DARK, 0.16 * detail);
-              c.lineWidth = 0.9 * u;
-              c.beginPath();
-              c.ellipse(
-                x,
-                top + 1,
-                Math.abs(j) * half * 0.27 + 0.1,
-                half,
-                0,
-                j < 0 ? Math.PI : Math.PI * 1.5,
-                j < 0 ? Math.PI * 1.5 : TAU,
-              );
-              c.stroke();
-            }
-          },
-        );
-      } else if (roof === "spire")
-        form(
-          c,
-          fade(
-            c,
-            x - half,
-            0,
-            x + half,
-            0,
-            [0, blend(color, LIGHT, 0.15)],
-            [0.45, color],
-            [1, blend(color, DARK, 0.36)],
-          ),
-          [
-            [x - half - 4 * u, top + 1],
-            [x, top - half * 2.5],
-            [x + half + 4 * u, top + 1],
-          ],
-          () => {
-            // slates
-            for (let y = top, row = 0; y > top - half * 2.5; y -= 4.4 * u, row++)
-              for (let a = x - half * 1.3 + (row % 2) * 2.4 * u; a < x + half * 1.3; a += 4.8 * u) {
-                c.strokeStyle = veil(DARK, 0.17 * detail);
-                c.lineWidth = 0.7 * u;
-                c.beginPath();
-                c.arc(a, y - 2.2 * u, 2.4 * u, 0, Math.PI);
-                c.stroke();
-              }
-          },
-        );
-      const body = [[x - half, h]];
-      if (roof === "broken")
-        for (const [a, b] of [
-          [-1, 14],
-          [-0.72, 15],
-          [-0.7, 9],
-          [-0.42, 8],
-          [-0.4, 3],
-          [0, 2],
-          [0.02, 7],
-          [0.34, 8],
-          [0.36, 12],
-          [0.62, 11],
-          [0.64, 4],
-          [1, 3],
-        ])
-          body.push([x + a * half, top - b * u]);
-      else body.push([x - half, top], [x + half, top]);
-      body.push([x + half, h]);
-      form(c, round, body, () => {
-        masonry(
-          c,
-          s,
-          x - half,
-          top - 16 * u,
-          half * 2,
-          h - top + 16 * u,
-          6.4 * u,
-          detail,
-          Math.round(q * 100) + 1,
-        );
-        // cracks, and stains under the ledge
-        for (let j = 0; j < 7 * detail; j++) {
-          const a = x + (rand() * 2 - 1) * half;
-          c.fillStyle = fade(
-            c,
-            0,
-            top,
-            0,
-            top + (20 + rand() * 60) * u,
-            [0, veil(DARK, 0.18 * detail)],
-            [1, veil(DARK, 0)],
-          );
-          c.fillRect(a, top, (1 + rand() * 4) * u, 80 * u);
-        }
-      });
-      if (roof !== "broken") band(top - 1 * u, 3, 5);
-      band(top + (h - top) * 0.34, 1.4, 2.6);
-      if (detail > 0.7) band(top + (h - top) * 0.68, 1.4, 2.6);
-      // weed trailing from the ledges
-      for (let j = 0; j < 12 * detail; j++) {
-        const a = x + (rand() * 2 - 1) * (half + 2 * u),
-          b = rand() > 0.5 ? top + 4 * u : top + (h - top) * 0.34 + 2 * u,
-          long = (8 + rand() * 24) * u;
-        curve(
-          c,
-          veil(blend("#357a72", color, 0.3), 0.7),
-          (0.9 + rand()) * u,
-          a,
-          b,
-          a + 2 * u,
-          b + long * 0.5,
-          a - u,
-          b + long,
-        );
-      }
-    };
+    const tower = (c, ...rest) => spire(c, s, rand, ...rest);
     const farther = blend(water.water[0], water.water[1], 0.24),
       far = blend(water.water[0], water.water[1], 0.42),
       middle = blend(water.silD, water.water[1], 0.52),
@@ -2690,89 +2874,7 @@ const city = {
     tower(c, 0.72, 34, 0.4, far, "broken", 0.4);
     haze(c, s, 0.4, 0.35);
     // the bridge between them
-    const x0 = w * 0.2,
-      span = (w * 0.63) / 4,
-      deck = rise(s, 0.29),
-      a = span * 0.39,
-      crown = Math.min(a * 0.85, (h * 0.88 - deck) * 0.6),
-      spring = deck + 7 * u + crown;
-    form(
-      c,
-      fade(
-        c,
-        0,
-        deck,
-        0,
-        h * 0.9,
-        [0, blend(middle, LIGHT, 0.09)],
-        [0.3, middle],
-        [1, blend(middle, DARK, 0.2)],
-      ),
-      () => {
-        c.moveTo(x0, h);
-        c.lineTo(x0, deck);
-        c.lineTo(x0 + span * 4, deck);
-        c.lineTo(x0 + span * 4, h);
-        for (let k = 3; k >= 0; k--) {
-          const x = x0 + span * (k + 0.5);
-          c.lineTo(x + a, h);
-          c.lineTo(x + a, spring);
-          c.ellipse(x, spring, a, crown, 0, 0, Math.PI, true);
-          c.lineTo(x - a, h);
-        }
-        c.closePath();
-      },
-      () => masonry(c, s, x0, deck, span * 4, h - deck, 6.4 * u, 0.75, 61),
-    );
-    for (let k = 0; k < 4; k++) {
-      const x = x0 + span * (k + 0.5);
-      // wedges round each arch
-      for (let j = 0; j <= 14; j++) {
-        const v = Math.PI + (j / 14) * Math.PI,
-          out = 6 * u;
-        line(
-          c,
-          veil(DARK, 0.26),
-          0.7 * u,
-          [x + Math.cos(v) * a, spring + Math.sin(v) * crown],
-          [x + Math.cos(v) * (a + out), spring + Math.sin(v) * (crown + out)],
-        );
-      }
-      c.strokeStyle = veil(LIGHT, 0.1);
-      c.lineWidth = 0.9 * u;
-      c.beginPath();
-      c.ellipse(x, spring, a + 6 * u, crown + 6 * u, 0, Math.PI, 0);
-      c.stroke();
-      for (let j = 0; j < 7; j++) {
-        const at = x + (rand() * 2 - 1) * a * 0.9,
-          from = spring - Math.sqrt(1 - ((at - x) / a) ** 2) * crown,
-          long = (6 + rand() * 26) * u;
-        curve(
-          c,
-          veil("#357a72", 0.6),
-          (0.8 + rand()) * u,
-          at,
-          from,
-          at + 2 * u,
-          from + long * 0.5,
-          at - u,
-          from + long,
-        );
-      }
-    }
-    // its parapet, with a gap where something came down
-    for (let x = x0 + 4 * u, k = 0; x < x0 + span * 4; x += 7 * u, k++) {
-      if (k > 34 && k < 39) continue;
-      form(c, blend(middle, k % 2 ? LIGHT : DARK, 0.06), () =>
-        c.ellipse(x, deck - 5 * u, 1.7 * u, 4 * u, 0, 0, TAU),
-      );
-      c.fillStyle = blend(middle, LIGHT, 0.12);
-      c.fillRect(x - 3.7 * u, deck - 11 * u, 7.4 * u, 2.6 * u);
-    }
-    c.fillStyle = blend(middle, LIGHT, 0.14);
-    c.fillRect(x0, deck - 2 * u, span * 4, 2.6 * u);
-    c.fillStyle = veil(DARK, 0.25);
-    c.fillRect(x0, deck + 0.6 * u, span * 4, 1.4 * u);
+    viaduct(c, s, rand, w * 0.2, (w * 0.63) / 4, rise(s, 0.29), middle);
     tower(c, 0.2, 34, 0.58, middle, "dome", 0.8);
     tower(c, 0.83, 32, 0.64, middle, "spire", 0.8);
     haze(c, s, 0.2, 0.5);
@@ -2930,106 +3032,14 @@ const city = {
     );
     // a fallen column
     const stone = blend(water.bed, "#a4c0c6", 0.42);
-    const drum = (from, to) =>
-      form(
-        c,
-        fade(
-          c,
-          0,
-          -12,
-          0,
-          2,
-          [0, blend(stone, LIGHT, 0.24)],
-          [0.4, stone],
-          [1, blend(stone, DARK, 0.55)],
-        ),
-        () => c.rect(from, -12, to - from, 14),
-        () => {
-          for (let k = 0; k < 7; k++) {
-            const y = -11.4 + k * 2;
-            line(c, veil(DARK, 0.24), 0.8, [from, y], [to, y]);
-            line(c, veil(LIGHT, 0.13), 0.5, [from, y + 0.8], [to, y + 0.8]);
-          }
-          for (let k = 0; k < 14; k++)
-            oval(
-              c,
-              from + rand() * (to - from),
-              -12 + rand() * 4,
-              1.6 + rand() * 1.6,
-              0.9,
-              veil("#4a9080", 0.5),
-            );
-        },
-      );
-    stand(c, s, 0.385, 4, -0.06, () => {
-      oval(c, 0, 2.4, 40, 3, veil(DARK, 0.36));
-      drum(-24, 4);
-      line(c, veil(DARK, 0.5), 1, [4, -12], [5, -8], [3.4, -4], [4.6, 2]);
-      drum(6, 26);
-      oval(c, 26, -5, 3.2, 7, blend(stone, LIGHT, 0.16));
-      ring(c, 26, -5, 2, 4.6, veil(DARK, 0.2), 0.6);
-      // the capital, with its scrolls
-      form(c, fade(c, 0, -16, 0, 6, [0, blend(stone, LIGHT, 0.26)], [1, blend(stone, DARK, 0.4)]), [
-        [-24, -13],
-        [-29, -16],
-        [-29, 6],
-        [-24, 3],
-      ]);
-      form(
-        c,
-        fade(c, 0, -17, 0, 7, [0, blend(stone, LIGHT, 0.2)], [1, blend(stone, DARK, 0.5)]),
-        () => c.rect(-33, -17, 4, 24),
-      );
-      for (const y of [-14, 4]) {
-        oval(c, -27, y, 3.4, 3.4, blend(stone, LIGHT, 0.06));
-        for (const r of [2.3, 1.1]) ring(c, -27, y, r, r, veil(DARK, 0.32), 0.6);
-      }
-    });
+    stand(c, s, 0.385, 4, -0.06, () => column(c, stone, rand));
     // jars nobody came back for
     const clay = blend(water.bed, "#b8805c", 0.5);
-    const jar = () => {
-      c.strokeStyle = blend(clay, DARK, 0.15);
-      c.lineWidth = 1.4;
-      for (const side of [-1, 1]) {
-        c.beginPath();
-        c.moveTo(side * 2.4, -24);
-        c.bezierCurveTo(side * 9, -25, side * 9, -19, side * 6, -16);
-        c.stroke();
-      }
-      form(
-        c,
-        fade(
-          c,
-          -8,
-          0,
-          9,
-          0,
-          [0, blend(clay, LIGHT, 0.1)],
-          [0.25, blend(clay, LIGHT, 0.2)],
-          [1, blend(clay, DARK, 0.5)],
-        ),
-        () => {
-          c.moveTo(-3.6, -28);
-          c.lineTo(3.6, -28);
-          c.lineTo(2.6, -22);
-          c.bezierCurveTo(12, -18, 9, -4, 2.4, 1);
-          c.lineTo(-2.4, 1);
-          c.bezierCurveTo(-9, -4, -12, -18, -2.6, -22);
-        },
-        () => {
-          for (const y of [-15, -12.4]) curve(c, veil(DARK, 0.3), 0.8, -10, y, 0, y + 2.4, 10, y);
-          for (let k = -4; k < 5; k++)
-            line(c, veil(DARK, 0.25), 0.6, [k * 2.3 - 1, -14], [k * 2.3 + 0.2, -12]);
-          for (let k = 0; k < 9; k++)
-            oval(c, -7 + rand() * 14, -20 + rand() * 20, 0.9, 0.6, veil(LIGHT, 0.2));
-        },
-      );
-      oval(c, 0, -28, 3.7, 1.1, blend(clay, DARK, 0.5));
-    };
+    const pot = () => jar(c, clay, rand);
     stand(c, s, 0.155, 6, 0, () => oval(c, 2, 0, 10, 2, veil(DARK, 0.36)));
-    stand(c, s, 0.155, 6, 0.09, jar, 0.9);
+    stand(c, s, 0.155, 6, 0.09, pot, 0.9);
     stand(c, s, 0.655, 5, 0, () => oval(c, 11, 1, 15, 2.4, veil(DARK, 0.36)));
-    stand(c, s, 0.655, 0, 1.44, jar, 0.82);
+    stand(c, s, 0.655, 0, 1.44, pot, 0.82);
     for (const [q, size, seed] of [
       [0.3, 5, 1],
       [0.445, 6, 2],
@@ -3489,6 +3499,7 @@ export {
   bones,
   brain,
   chain,
+  column,
   crabPot,
   fallen,
   fence,
@@ -3496,6 +3507,7 @@ export {
   fumes,
   hung,
   iceLump,
+  jar,
   log,
   milfoil,
   petal,
@@ -3505,6 +3517,7 @@ export {
   scallop,
   seaPen,
   seedling,
+  spire,
   stack,
   starfish,
   table,
@@ -3512,6 +3525,7 @@ export {
   tubeWorm,
   urn,
   vent,
+  viaduct,
   whelk,
 };
 

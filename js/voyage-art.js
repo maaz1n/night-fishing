@@ -3,8 +3,9 @@ import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix, calm } from "./util.js";
 import { drawFish, paintInto } from "./fish.js";
 import { asCatch, drawRelic } from "./relics.js";
-import { W, H, US, SURF, reach, span, offset, adrift, floorAt } from "./scene.js";
+import { DPR, W, H, US, SURF, reach, span, offset, adrift, floorAt } from "./scene.js";
 import { stems, POOL, beam, paradeX, houseX, RIBBON, WINDOWS, HANG, CROSS, WATCH_TIME } from "./voyage.js";
+import { EAVES, OVER, roof, storey } from "./city.js";
 
 /* ---------- Painting the ferry route ---------- */
 const PINK = "#f6b3d2";
@@ -241,32 +242,11 @@ function moonflower(c, x, y, r, a, t) {
   c.fill();
   c.restore();
 }
+// whole screen pixels, so that the floors of a house meet without a seam
+const snap = (n) => Math.round(n * DPR) / DPR;
 const wall = (i, s) => W * (0.15 + 0.045 * Math.sin(i * 2.7 + s * 2.1)) + 6;
 function ruins(c, sy, t) {
   const lit = G.win;
-  // towers further off
-  c.fillStyle = "#1b3f58";
-  c.globalAlpha = 0.5;
-  for (const [x, wd, d] of [
-    [0.33, 34, 25],
-    [0.68, 46, 17],
-    [0.52, 26, 38],
-  ]) {
-    // they are far off, so they go by slowly
-    const X = adrift(W * x + offset() * 0.65),
-      y = sy + d * PPM - G.cam * 0.06,
-      b = Math.min(H + 20, sy + floorAt(X + wd) * PPM);
-    if (y > H || b < y) continue;
-    c.fillRect(X - wd / 2, Math.max(-20, y), wd, b - Math.max(-20, y));
-    if (y > -60) {
-      c.beginPath();
-      c.moveTo(X - wd / 2 - 4, y);
-      c.lineTo(X, y - wd * 0.9);
-      c.lineTo(X + wd / 2 + 4, y);
-      c.fill();
-    }
-  }
-  c.globalAlpha = 1;
   WINDOWS.forEach((d, i) => {
     const y = sy + d * PPM,
       h = 6 * PPM;
@@ -284,23 +264,20 @@ function ruins(c, sy, t) {
       if (!on && (mid < -W * 0.25 || mid > W * 1.25)) continue;
       if (floorAt(mid + W * 0.2) < d - 3) continue;
       const X = (x) => mid + (s ? -x : x),
-        R = (x, yy, w, hh) => c.fillRect(s ? mid - x - w : mid + x, yy, w, hh);
-      c.fillStyle = "#1a3a52";
-      R(-4, y - h / 2, wd + 4, h + 1);
-      c.fillStyle = "#24506a";
-      R(wd - 3, y - h / 2, 3, h);
-      // ledge
-      c.fillStyle = "#2f5f78";
-      R(-4, y - h / 2, wd + 10, 7);
-      // stones
-      c.fillStyle = "#204760";
-      for (let k = 0; k < 5; k++)
-        R(((k * 37 + i * 13) % Math.max(20, wd - 16)) + 1, y - h / 2 + 24 + k * 30, 13, 6);
+        picture = storey(i, s, wd),
+        wide = picture.width / DPR;
+      c.drawImage(picture, snap(s ? mid + 4 - wide : mid - 4), snap(y - h / 2), wide, picture.height / DPR);
+      if (i === 0 && !s) {
+        const top = roof(wall(0, 1), wd);
+        c.drawImage(top, snap(mid - wall(0, 1) - OVER), snap(y - h / 2 - EAVES), top.width / DPR, top.height / DPR);
+      }
+      if (on <= 0.02) continue;
       const wx = wd * 0.52,
         ww = 26 * US,
         wh = 40;
-      // the window, arched
-      c.fillStyle = mix("#0c2236", "#ffdf9a", on);
+      // the window, lit
+      c.globalAlpha = on;
+      c.fillStyle = "#ffdf9a";
       const path = (e) => {
         c.beginPath();
         c.moveTo(X(wx - ww / 2 - e), y + wh / 2 + e);
@@ -312,7 +289,7 @@ function ruins(c, sy, t) {
       };
       path(0);
       c.fill();
-      c.strokeStyle = on > 0.2 ? "#8a6a3f" : "#3a6b84";
+      c.strokeStyle = "#8a6a3f";
       c.lineWidth = 2.6;
       path(1);
       c.stroke();
@@ -323,37 +300,35 @@ function ruins(c, sy, t) {
       c.moveTo(X(wx - ww / 2), y);
       c.lineTo(X(wx + ww / 2), y);
       c.stroke();
-      if (on > 0.02) {
-        // light thrown right across the street
-        const far = X(lit.r),
-          g = c.createLinearGradient(X(wx), 0, far, 0);
-        g.addColorStop(0, "rgba(255,222,150,.5)");
-        g.addColorStop(0.6, "rgba(255,216,140,.2)");
-        g.addColorStop(1, "rgba(255,216,140,0)");
-        c.fillStyle = g;
-        c.globalAlpha = on * (0.92 + 0.08 * Math.sin(t * 5));
-        c.beginPath();
-        c.moveTo(X(wx), y - wh / 2);
-        c.lineTo(far, y - 40);
-        c.lineTo(far, y + 40);
-        c.lineTo(X(wx), y + wh / 2);
-        c.fill();
-        c.strokeStyle = "#ffe9b8";
-        c.lineWidth = 1.4;
-        c.globalAlpha = on * 0.45;
-        c.setLineDash([2, 10]);
-        c.beginPath();
-        c.moveTo(X(wx), y - wh / 2);
-        c.lineTo(far, y - 40);
-        c.moveTo(X(wx), y + wh / 2);
-        c.lineTo(far, y + 40);
-        c.stroke();
-        c.setLineDash([]);
-        c.globalAlpha = 1;
-        if (G.mode !== "wait" || !beam(lit, G.hk)) continue;
-        if (lit.lo && !lit.done) arrow(c, G.hk, y + 16, t, -1);
-        else if (!lit.lo) arrow(c, G.hk, y + 16, t, 1);
-      }
+      // light thrown right across the street
+      const far = X(lit.r),
+        g = c.createLinearGradient(X(wx), 0, far, 0);
+      g.addColorStop(0, "rgba(255,222,150,.5)");
+      g.addColorStop(0.6, "rgba(255,216,140,.2)");
+      g.addColorStop(1, "rgba(255,216,140,0)");
+      c.fillStyle = g;
+      c.globalAlpha = on * (0.92 + 0.08 * Math.sin(t * 5));
+      c.beginPath();
+      c.moveTo(X(wx), y - wh / 2);
+      c.lineTo(far, y - 40);
+      c.lineTo(far, y + 40);
+      c.lineTo(X(wx), y + wh / 2);
+      c.fill();
+      c.strokeStyle = "#ffe9b8";
+      c.lineWidth = 1.4;
+      c.globalAlpha = on * 0.45;
+      c.setLineDash([2, 10]);
+      c.beginPath();
+      c.moveTo(X(wx), y - wh / 2);
+      c.lineTo(far, y - 40);
+      c.moveTo(X(wx), y + wh / 2);
+      c.lineTo(far, y + 40);
+      c.stroke();
+      c.setLineDash([]);
+      c.globalAlpha = 1;
+      if (G.mode !== "wait" || !beam(lit, G.hk)) continue;
+      if (lit.lo && !lit.done) arrow(c, G.hk, y + 16, t, -1);
+      else if (!lit.lo) arrow(c, G.hk, y + 16, t, 1);
     }
   });
   // The landing bell stays here. The ship carried its own smaller bell.
@@ -364,16 +339,35 @@ function ruins(c, sy, t) {
 function landingBell(c, bx, by, t, alpha = 1) {
   c.save();
   c.globalAlpha = alpha;
-  c.strokeStyle = "#2f5f78";
-  c.lineWidth = 11;
   c.lineCap = "butt";
+  // an arch of stone, darker on the side away from the light
+  for (const [color, wide, side] of [
+    ["#1c435a", 13, 0],
+    ["#34657c", 9.4, -1.2],
+    ["#4f8296", 1.6, -5],
+  ]) {
+    const x = bx + side;
+    c.strokeStyle = color;
+    c.lineWidth = wide;
+    c.beginPath();
+    c.moveTo(x - 44, by + 210);
+    c.lineTo(x - 44, by);
+    c.quadraticCurveTo(x - 44, by - 44, x, by - 44);
+    c.quadraticCurveTo(x + 44, by - 44, x + 44, by);
+    c.lineTo(x + 44, by + 210);
+    c.stroke();
+  }
+  c.strokeStyle = "#1c435a";
+  c.lineWidth = 1.2;
   c.beginPath();
-  c.moveTo(bx - 44, by + 210);
-  c.lineTo(bx - 44, by);
-  c.quadraticCurveTo(bx - 44, by - 44, bx, by - 44);
-  c.quadraticCurveTo(bx + 44, by - 44, bx + 44, by);
-  c.lineTo(bx + 44, by + 210);
+  for (let y = by + 22; y < by + 210; y += 22)
+    for (const x of [bx - 44, bx + 44]) {
+      c.moveTo(x - 6, y);
+      c.lineTo(x + 6, y);
+    }
   c.stroke();
+  c.fillStyle = "#447489";
+  for (const x of [bx - 44, bx + 44]) c.fillRect(x - 9, by - 2, 18, 5);
   c.translate(bx, by - 38);
   c.rotate(Math.sin(t * 0.7) * 0.05);
   c.translate(0, 34);

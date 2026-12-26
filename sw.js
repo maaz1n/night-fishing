@@ -44,6 +44,7 @@ const FILES = [
   "js/reef.js",
   "js/deep.js",
   "js/bay.js",
+  "js/city.js",
   "js/aurora.js",
   "js/relics.js",
   "js/render.js",

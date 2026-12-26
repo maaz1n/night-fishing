@@ -13,7 +13,6 @@ import {
   US,
   bg,
   shore,
-  decor,
   stars,
   START,
   offset,
@@ -26,6 +25,7 @@ import { passFar, passUnder, passSurface } from "./passing-art.js";
 import { heave } from "./passing.js";
 import { auroraFar, auroraWall } from "./aurora.js";
 import { bayBed, bayFar } from "./bay.js";
+import { cityBed, cityFar } from "./city.js";
 import { coveBed, coveFar } from "./cove.js";
 import { deepFar, deepWall } from "./deep.js";
 import { lakeFar, lakeBed } from "./lake.js";
@@ -204,6 +204,7 @@ function render() {
   }
   if (S.loc === 4) deepFar(c, sy, t, off);
   if (S.loc === 5) bayFar(c, sy, t, off);
+  if (S.loc === 6) cityFar(c, off);
   if (S.loc === 7) auroraFar(c, sy, t, off);
   if (S.loc >= CH2) wayBack(c, sy, t);
   // drifting motes
@@ -227,8 +228,8 @@ function render() {
   else if (S.loc === 3) reefWall(c, sy, t, off);
   else if (S.loc === 4) deepWall(c, sy, t, off);
   else if (S.loc === 5) bayBed(c, sy, t, off);
+  else if (S.loc === 6) cityBed(c, sy, t, off);
   else if (S.loc === 7) auroraWall(c, sy, t, off);
-  else bed(c, w, sy, t, off);
   hanging(c, sy, t);
   // hook light
   const hy =
@@ -791,98 +792,6 @@ function reeds(c, sy, t) {
     c.restore();
   });
   c.globalAlpha = 1;
-}
-// The sea bed: shelves near the shore, then the fall
-function bed(c, w, sy, t, off) {
-  if (sy + floorAt(-20) * PPM > H + 110) return;
-  const layer = (col, back, up) => {
-    c.fillStyle = col;
-    c.beginPath();
-    c.moveTo(-9, H + 9);
-    for (let x = -9; x <= W + 15; x += 6)
-      c.lineTo(x, sy + floorAt(x - back) * PPM - up + Math.sin((x + off) * 0.024) * 5);
-    c.lineTo(W + 15, H + 9);
-    c.fill();
-  };
-  layer(mix(w.bed, w.water[2], 0.35), 20, 12);
-  for (const d of decor) {
-    const x = d.x - off + G.hx;
-    if (x < -60 || x > W + 60) continue;
-    const by = sy + floorAt(x) * PPM + 2;
-    if (by < -20 || by > H + 110) continue;
-    // only coral holds on to the wall
-    const steep = floorAt(x + 9) - floorAt(x - 9) > 0.9;
-    if (!steep || d.k < 0.5) plant(c, w, steep ? { ...d, k: d.k * 0.5 } : d, x, by, t);
-  }
-  c.globalAlpha = 1;
-  const g = c.createLinearGradient(0, sy + 60, 0, sy + 1500);
-  g.addColorStop(0, mix(w.bed, w.sky[2], 0.24));
-  g.addColorStop(0.3, w.bed);
-  g.addColorStop(1, mix(w.bed, w.water[2], 0.6));
-  layer(g, 0, -8);
-  // ledges in the rock
-  for (let i = 1; i < 5; i++) {
-    c.globalAlpha = 0.13;
-    layer("#0c1436", -16 * i * i, -8 - 26 * i);
-  }
-  c.globalAlpha = 1;
-}
-function plant(c, w, d, x, by, t) {
-  const P = [
-    ["#3f6f7a", "#4d5a86"],
-    ["#4d7f4c", "#6d6a3c"],
-    ["#5b8f9a", "#7f93b5"],
-    ["#e0708a", "#f0a35c"],
-    ["#5a4f9a", "#3f7fa0"],
-    ["#b06a9c", "#4f8f7c"],
-    ["#3f7080", "#5a7a72"],
-    ["#4a7fb0", "#6fa8b8"],
-  ][S.loc];
-  c.strokeStyle = c.fillStyle = P[d.k > 0.5 ? 1 : 0];
-  c.globalAlpha = 0.85;
-  if (d.k < 0.55) {
-    if (S.loc >= 3 && d.k < 0.3) {
-      c.lineWidth = 6;
-      c.lineCap = "round";
-      for (let a = -1; a <= 1; a++) {
-        c.beginPath();
-        c.moveTo(x, by);
-        c.quadraticCurveTo(
-          x + a * 8,
-          by - 14 - d.h * 14,
-          x + a * (13 + d.h * 6),
-          by - 24 - d.h * 24 + Math.abs(a) * 6,
-        );
-        c.stroke();
-      }
-      if (S.loc === 5) {
-        c.fillStyle = "#ffd3ea";
-        c.beginPath();
-        c.arc(x, by - 26 - d.h * 24, 3 + Math.sin(t * 2 + d.p), 0, TAU);
-        c.fill();
-      }
-    } else {
-      c.lineWidth = 4;
-      c.lineCap = "round";
-      const h = 30 + d.h * 70;
-      c.beginPath();
-      c.moveTo(x, by);
-      c.bezierCurveTo(
-        x + Math.sin(t * 0.7 + d.p) * 7,
-        by - h * 0.35,
-        x - Math.sin(t * 0.7 + d.p) * 10,
-        by - h * 0.7,
-        x + Math.sin(t * 0.7 + d.p + 1) * 13,
-        by - h,
-      );
-      c.stroke();
-    }
-  } else {
-    c.fillStyle = mix(w.bed, "#8892b8", 0.12 + d.h * 0.2);
-    c.beginPath();
-    c.ellipse(x, by + 4, 12 + d.h * 18, 8 + d.h * 12, 0, Math.PI, 0);
-    c.fill();
-  }
 }
 // an oar turning in its rowlock
 function oar(c, st, col) {
