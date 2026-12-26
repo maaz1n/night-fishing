@@ -24,6 +24,7 @@ import { LOCK, stroke, bump, BANDS, stands, lampR, inReeds, snapAt, slackAt, nex
 import { HANG, POOL, beam } from "./voyage.js";
 import { passFar, passUnder, passSurface } from "./passing-art.js";
 import { heave } from "./passing.js";
+import { reefFar, reefWall } from "./reef.js";
 import {
   wayBack,
   sighting,
@@ -188,7 +189,10 @@ function render() {
     }
     c.restore();
   }
-  if (S.loc === 3) streams(c, sy, t, off);
+  if (S.loc === 3) {
+    reefFar(c, off);
+    streams(c, sy, t, off);
+  }
   if (S.loc >= CH2) wayBack(c, sy, t);
   // drifting motes
   const gl = G.wxK === "glow" ? G.wxA : 0;
@@ -205,7 +209,8 @@ function render() {
   }
   c.globalAlpha = 1;
   passUnder(c, sy, t);
-  bed(c, w, sy, t, off);
+  if (S.loc === 3) reefWall(c, sy, t, off);
+  else bed(c, w, sy, t, off);
   hanging(c, sy, t);
   // hook light
   const hy =
@@ -790,7 +795,7 @@ function bed(c, w, sy, t, off) {
   }
   c.globalAlpha = 1;
   const g = c.createLinearGradient(0, sy + 60, 0, sy + 1500);
-  g.addColorStop(0, mix(w.bed, S.loc === 3 ? "#d99a94" : w.sky[2], S.loc === 3 ? 0.42 : 0.24));
+  g.addColorStop(0, mix(w.bed, w.sky[2], 0.24));
   g.addColorStop(0.3, w.bed);
   g.addColorStop(1, mix(w.bed, w.water[2], 0.6));
   layer(g, 0, -8);

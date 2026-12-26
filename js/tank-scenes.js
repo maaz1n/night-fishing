@@ -3407,6 +3407,8 @@ const sound = {
   },
 };
 const SCENES = { cove, marsh, lake, reef, deep, bay, city, sound };
+// The reef in the fishing scene grows the same things
+export { barrel, brain, table, tubes };
 
 /* ----- putting them together ----- */
 const once = (make) => {

@@ -8,6 +8,7 @@ import { bigOne } from "./mastery.js";
 import { clearPassing } from "./passing.js";
 import { horizon } from "./voyage-art.js";
 import { lureWeight, hiddenIn } from "./lures.js";
+import { clearReef } from "./reef.js";
 
 /* ---------- Scene ---------- */
 const cv = $("cv"),
@@ -364,6 +365,7 @@ function buildWater() {
   if (S.loc >= CH2) horizon(c, w, any, r, base, ridge);
   stars = [];
   for (let i = 0; i < 64; i++) stars.push([r() * W, r() * SURF * 0.62, 0.6 + r() * 1.1, r() * TAU]);
+  clearReef();
   // sea bed decoration
   decor = [];
   const far = span() / 2 + W * 1.2;

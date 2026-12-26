@@ -37,6 +37,7 @@ const FILES = [
   "js/mastery.js",
   "js/passing.js",
   "js/passing-art.js",
+  "js/reef.js",
   "js/relics.js",
   "js/render.js",
   "js/save.js",
