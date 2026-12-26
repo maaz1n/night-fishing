@@ -10,7 +10,16 @@ The sketch, payment, study and story credit are already recorded. **‹ Catch** 
 
 When all destinations are full, open **Add 4 holding spaces** to see the price and your balance. **Buy & keep** purchases the next holding tank upgrade and puts the catch in one of its four new spaces. The three levels cost 150, 900 and 5,000 coins, the same as in the museum shop. All existing residents stay where they are.
 
-Tap a swimming fish or select it in **Fish** to open a small sheet with its name, heart, **Rename**, **Move** and **More details**. The details include catch history, lifetime earnings and a confirmed release option. Open **Fish → Holding** to manage off-display fish. **Move** takes it to a tank with space. **Swap** trades places with a fish in a full one, including the holding tanks. For lists of five or more fish, search by species or nickname and sort by catch order, name, appeal, length or quality, or by the best change to income when choosing whom to replace or swap. Each tank remembers its search, sort and page during a museum visit.
+## Moving fish and using holding
+
+Buy holding space under **Museum → Upgrades → Facilities** or when keeping a catch. The first time, **View holding tank** opens the list. After that, look for **Holding** beside **Fish** in the museum. The count shows how many spaces are occupied. Holding stays separate from the exhibits you swipe through.
+
+- From **Holding**, tap **Put on display** under a fish. Exhibits with room come first. Tap **Move** beside its new home.
+- From an exhibit with room, tap **Add fish from holding** and choose a fish to move it straight in. This button appears when you have fish in holding.
+- For a full tank, tap **Swap…** and choose a fish to trade places. Review both destinations and the change in museum income before feeding bonuses. **Swap fish** confirms the trade. Both fish stay in the museum. Suggested swaps use the same confirmation.
+- To move a fish into holding, tap it in the water or in **Fish**, then choose **Move** and the holding tanks. The same sheet offers a favourite heart, **Rename** and **More details**, including catch history, lifetime earnings and a confirmed release option.
+
+For lists of five or more fish, search by species or nickname and sort by catch order, name, appeal, length or quality. When adding, replacing or swapping fish, you can also sort by the best change to income. Each tank remembers its search, sort and page during a museum visit.
 
 ## Looking around
 

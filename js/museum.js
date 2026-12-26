@@ -71,7 +71,7 @@ import {
 } from "./aquarium.js";
 
 const escapeName = (name) =>
-  name.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  name.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const name = (p) => (p.name ? escapeName(p.name) : displayName(p));
 const info = (p) => `${p.cm} cm · ${quality(p)} · ${appeal(p)} appeal`;
 const occupancy = (i) => `${residents(i).length}/${capacity(i)}`;
@@ -164,7 +164,7 @@ function showResidents(root) {
   sheet.scrollTop += root.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 6;
 }
 // For swaps and replacements, sort and label the choices using the same forecasts.
-function residentList(root, fish, list, select, changes, replacement = false) {
+function residentList(root, fish, list, select, { changes, replacement = false, display } = {}) {
   const perPage = replacement ? 6 : 8;
   const sorts = changes
     ? {
@@ -221,13 +221,22 @@ function residentList(root, fish, list, select, changes, replacement = false) {
             : change
               ? effect(change)
               : `${appeal(p)} appeal`;
-          return button(
+          const card = button(
             `${picture(p)}<b>${p.fav ? "♥ " : ""}${name(p)}</b><span>${p.cm} cm${replacement ? "<br>" : " · "}${quality(p)}</span><span>${detail}</span>`,
             () => choose(p),
             "resident",
             false,
             replacement ? `data-uid="${p.uid}"` : "",
           );
+          if (!display) return card;
+          const action = button(
+            "Put on display",
+            () => display(p),
+            "buy",
+            false,
+            `aria-label="Put on display · ${name(p)}"`,
+          );
+          return `<div class="held-fish">${card}${action}</div>`;
         })
         .join("") || '<p role="status">No matching fish.</p>',
       actions,
@@ -254,7 +263,7 @@ function residentList(root, fish, list, select, changes, replacement = false) {
   render();
 }
 
-function firstTime(key, saveChanges) {
+export function firstTime(key, saveChanges) {
   const { hints } = S.aquarium;
   if (hints.includes(key)) return false;
   hints.push(key);
@@ -302,6 +311,13 @@ export function catchActions(p) {
     <button class="wide alt" id="chooseHome">${single ? "Replace…" : "Choose another tank"}</button>
     ${quick}</div>`;
 }
+function incomePreview(change) {
+  const fed = Object.values(S.aquarium.tanks).some((tank) => tank.fed > Date.now());
+  return `<small>Museum income${fed ? " before feeding bonuses" : ""}</small>
+    <strong>${fmt(change.before)} → ${fmt(change.after)} coins/h</strong>
+    ${incomeChange(change)}`;
+}
+
 // A card only selects a resident. The release button acts on the visible selection.
 function replacementList(root, fish, changes, place) {
   const preview = root.querySelector(".income-preview"),
@@ -313,11 +329,7 @@ function replacementList(root, fish, changes, place) {
       release.onclick = null;
       return;
     }
-    const change = changes.get(old);
-    const fed = Object.values(S.aquarium.tanks).some((tank) => tank.fed > Date.now());
-    preview.innerHTML = `<small>Museum income${fed ? " before feeding bonuses" : ""}</small>
-      <strong>${fmt(change.before)} → ${fmt(change.after)} coins/h</strong>
-      ${incomeChange(change)}`;
+    preview.innerHTML = incomePreview(changes.get(old));
     release.onclick = () => {
       if (ready()) place(old.tank, old);
     };
@@ -327,8 +339,7 @@ function replacementList(root, fish, changes, place) {
     fish,
     { sort: "gain", query: "", page: 0 },
     select,
-    changes,
-    true,
+    { changes, replacement: true },
   );
 }
 
@@ -415,8 +426,7 @@ export function chooseTank(el, p, finish, back) {
   el.querySelector(".picker-back").focus({ preventScroll: true });
 }
 
-// `openSketch` shows a species in the sketchbook, and `start` is the exhibit to come back to,
-// or "requests" to open that page first.
+// `openSketch` shows a species in the sketchbook. Start at an exhibit, HOLD or "requests".
 export function museum(el, saveChanges, openSketch, start) {
   const a = S.aquarium;
   const lists = new Map(),
@@ -426,7 +436,7 @@ export function museum(el, saveChanges, openSketch, start) {
     btn,
     scene,
     update,
-    at = start, // the exhibit in the middle of the gallery
+    at = start === HOLD ? a.front : start, // the exhibit in the middle of the gallery
     lastSecond = -1;
   const lifeOf = (i) => {
     if (!lives.has(i)) lives.set(i, newLife());
@@ -646,6 +656,7 @@ export function museum(el, saveChanges, openSketch, start) {
       '<div class="current-tank"></div>' +
       '<div class="museum-nav">' +
       btn("Fish", () => fishList(at), "buy alt") +
+      (owned(HOLD) ? btn(`Holding ${occupancy(HOLD)}`, () => fishList(HOLD), "buy alt holding") : "") +
       btn("Decorate", () => decorate(at), "buy alt") +
       "</div>" +
       '<div class="till">' +
@@ -725,6 +736,7 @@ export function museum(el, saveChanges, openSketch, start) {
         { water, count } = setOf(i);
       dots.forEach((d) => d.setAttribute("aria-current", String(+d.dataset.dot === i)));
       const pinLabel = front === i ? "Shown first" : "Show first";
+      const spaces = capacity(i) - residents(i).length;
       const pin =
         list.length > 1
           ? b(
@@ -748,7 +760,14 @@ export function museum(el, saveChanges, openSketch, start) {
             () => earnings(i),
             "tank-rate",
           ) +
-          b(`${WATERS[water].name} · ${count}/8 ›`, () => shelf(i), "progress"),
+          b(`${WATERS[water].name} · ${count}/8 ›`, () => shelf(i), "progress") +
+          (spaces > 0 && residents(HOLD).length
+            ? b(
+                `Add fish from holding <small>${spaces} ${spaces === 1 ? "space" : "spaces"} free</small>`,
+                () => addFromHolding(i),
+                "buy add-held",
+              )
+            : ""),
         acts,
       );
       const tips = [];
@@ -864,6 +883,21 @@ export function museum(el, saveChanges, openSketch, start) {
           .join(""),
     );
   }
+  function buyFacility(key) {
+    const y = el.scrollTop;
+    commit(
+      () => upgrade(key),
+      () => {
+        facilities(y);
+        if (key === "hold" && firstTime("holding", saveChanges))
+          panel("Holding tank ready", (b) =>
+            lead("Keep fish here when your exhibits are full. To start earning tickets, open Holding in the museum and choose Put on display.") +
+            b("View holding tank", () => fishList(HOLD), "wide") +
+            b("Back to upgrades", () => facilities(y), "wide alt"),
+          );
+      },
+    );
+  }
   function facilities(scroll = 0) {
     reset("Upgrades");
     show(
@@ -881,13 +915,7 @@ export function museum(el, saveChanges, openSketch, start) {
               text + (locked ? " · Needs two stars" : ""),
               btn(
                 cost ? fmt(cost) : "Finished",
-                () => {
-                  const y = el.scrollTop;
-                  commit(
-                    () => upgrade(k),
-                    () => facilities(y),
-                  );
-                },
+                () => buyFacility(k),
                 "buy",
                 locked || !cost || cost > S.coins,
               ),
@@ -1122,41 +1150,40 @@ export function museum(el, saveChanges, openSketch, start) {
         ? `Bring in ${name(best.p)}`
         : `Swap ${name(best.q)} for ${name(best.p)}`,
       effect({ gain: best.gain, set: null }) + " · From the holding tanks",
-      btn(best.kind === "move" ? "Move" : "Swap", () =>
-        commit(() => (best.kind === "move" ? move(best.p, i) : swap(best.p, best.q)), again),
-      ),
+      best.kind === "move"
+        ? btn("Move", () => commit(() => move(best.p, i), again))
+        : btn("Swap…", () => confirmSwap(best.p, best.q)),
       picture(best.p),
     );
   }
   function fishList(i, scroll = 0) {
-    reset("Fish");
+    reset(i === HOLD ? "Holding tank" : "Fish");
     const fish = residents(i);
     let html = back();
     if (owned(HOLD))
       html += tabs(
         [
           [tankName(at), () => fishList(at)],
-          ["Holding", () => fishList(HOLD)],
+          [`Holding ${occupancy(HOLD)}`, () => fishList(HOLD)],
         ],
         i === HOLD ? 1 : 0,
       );
-    html += `<h3>${tankName(i)} · ${occupancy(i)}</h3>`;
     if (i === HOLD)
-      html += intro(
-        "holding",
-        "Fish in holding earn no tickets and don’t count toward requests or stars.",
-      );
+      html += lead("Fish here are safe. Only fish on display earn tickets and count toward requests and stars.");
+    else html += `<h3>${tankName(i)} · ${occupancy(i)}</h3>`;
     if (fish.length) html += '<div class="residents"></div>';
     else
       html += lead(
         i === HOLD
-          ? "Nobody in holding."
+          ? "Keep your next catch here or move a fish here from an exhibit."
           : "Keep your next catch here or move a fish from another tank.",
       );
     show(html);
     if (!fish.length) return;
     if (!lists.has(i)) lists.set(i, { sort: "oldest", query: "", page: 0 });
-    residentList(el.querySelector(".residents"), fish, lists.get(i), resident);
+    residentList(el.querySelector(".residents"), fish, lists.get(i), resident, {
+      display: i === HOLD ? (p) => relocate(p, true) : undefined,
+    });
     el.scrollTop = scroll;
   }
 
@@ -1252,12 +1279,27 @@ export function museum(el, saveChanges, openSketch, start) {
       true,
     );
   }
-  function relocate(p) {
-    const others = destinations().filter((d) => d !== p.tank);
+  function addFromHolding(dest) {
+    const dialog = panel(`Add to ${tankName(dest)}`, () =>
+      lead("Tap a fish to move it from holding into this exhibit.") + '<div class="residents"></div>',
+    );
+    const fish = residents(HOLD);
+    residentList(
+      dialog.querySelector(".residents"),
+      fish,
+      { sort: "gain", query: "", page: 0 },
+      (p) => commit(() => move(p, dest), () => visit(dest)),
+      { changes: new Map(fish.map((p) => [p, forecast([[p, dest]])])) },
+    );
+  }
+  function relocate(p, fromHoldingList = false) {
+    const others = destinations()
+      .filter((d) => d !== p.tank)
+      .sort((a, b) => Number(room(b)) - Number(room(a)));
     panel(
       "Move fish",
       (b) =>
-        backToFish(p, b) +
+        (fromHoldingList ? lead(`Choose an exhibit for ${name(p)}.`) : backToFish(p, b)) +
         (others.length
           ? others
               .map((dest) =>
@@ -1271,37 +1313,49 @@ export function museum(el, saveChanges, openSketch, start) {
                           () => visit(dest),
                         ),
                       )
-                    : b("Swap…", () => trade(p, dest), "buy alt"),
+                    : b("Swap…", () => trade(p, dest, () => relocate(p, fromHoldingList)), "buy alt"),
                 ),
               )
               .join("")
           : lead("Add another tank to move this fish.") + b("Upgrades", () => shop(), "buy alt")),
     );
   }
-  function trade(p, dest) {
+  function trade(p, dest, backToMove, list = { sort: "gain", query: "", page: 0 }) {
     const dialog = panel(
       "Swap",
       (b) =>
-        b("‹ Move fish", () => relocate(p), "back") +
+        b("‹ Move fish", backToMove, "back") +
         lead(`Choose a fish from ${tankName(dest)} to trade places with ${name(p)}.`) +
         '<div class="residents"></div>',
     );
     const fish = residents(dest);
-    const change = (q) =>
-      forecast([
-        [p, dest],
-        [q, p.tank],
-      ]);
     residentList(
       dialog.querySelector(".residents"),
       fish,
-      { sort: "gain", query: "", page: 0 },
-      (q) =>
-        commit(
-          () => swap(p, q),
-          () => visit(dest),
-        ),
-      new Map(fish.map((q) => [q, change(q)])),
+      list,
+      (q) => confirmSwap(p, q, () => trade(p, dest, backToMove, list)),
+      { changes: new Map(fish.map((q) => [q, swapForecast(p, q)])) },
+    );
+  }
+  function swapForecast(p, q) {
+    return forecast([
+      [p, q.tank],
+      [q, p.tank],
+    ]);
+  }
+  function confirmSwap(p, q, backToList) {
+    const dest = q.tank;
+    const journey = (fish, to) =>
+      row(`${name(fish)}<br>→ ${tankName(to)}`, `${fish.cm} cm · ${quality(fish)}`, "", picture(fish));
+    panel(
+      "Swap these fish?",
+      (b) =>
+        (backToList ? b("‹ Choose another fish", backToList, "back") : "") +
+        journey(p, dest) + journey(q, p.tank) +
+        `<div class="income-preview">${incomePreview(swapForecast(p, q))}</div>` +
+        b("Swap fish", () => commit(() => swap(p, q), () => visit(dest)), "wide") +
+        b("Cancel", () => el.querySelector("dialog").close(), "wide alt"),
+      true,
     );
   }
   function decorate(i, scroll = 0) {
@@ -1405,6 +1459,7 @@ export function museum(el, saveChanges, openSketch, start) {
     });
   }
   if (start === "requests") visitors();
+  else if (start === HOLD && owned(HOLD)) fishList(HOLD);
   else home();
   let lastPaint = 0;
   return (now) => {

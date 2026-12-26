@@ -1,6 +1,6 @@
 import { shop, canUpgrade } from "./gear.js";
 import { unseen, hiddenIn, hiddenFound, lureFor, hiddenPrize, useLure, owned as lureOwned, paintLure } from "./lures.js";
-import { museum, catchNote, catchActions, chooseTank } from "./museum.js";
+import { museum, catchNote, catchActions, chooseTank, firstTime } from "./museum.js";
 import { HOLD, keep, specimen, unlocked, tankName, newStars, claimable, wanted } from "./aquarium.js";
 import { askShort, askWhere } from "./visitors.js";
 import { MARKS, STUDIES, trophyCm, marksOf, has, progress, prize, finished, reward } from "./mastery.js";
@@ -115,6 +115,14 @@ const UI = {
       if (ferryN() > mail) setTimeout(() => toast("There is a letter waiting for you here."), 2600);
     }
     G.fading = { to: i, p: 0 };
+  },
+  holding(B) {
+    $("sh").textContent = "Safe in the holding tank";
+    B.innerHTML = `<p>Your fish will earn tickets once it’s on display. Open Holding in the museum and choose <b>Put on display</b> when you’re ready.</p>
+      <div class="lfoot"><button class="wide">View holding tank</button><button class="wide alt">Keep fishing</button></div>`;
+    const [view, resume] = B.querySelectorAll("button");
+    view.onclick = () => this.show("museum", HOLD);
+    resume.onclick = () => this.close();
   },
   museum(B, exhibit) {
     this.visit = museum(
@@ -507,6 +515,10 @@ const UI = {
         this.cancelCatch = null;
         save();
         finish();
+        if (i === HOLD && !this.open && firstTime("holding", save)) {
+          this.show("holding");
+          return;
+        }
         toast(`Moved to <b>${tankName(i)}</b>`);
       };
       const choose = () => {

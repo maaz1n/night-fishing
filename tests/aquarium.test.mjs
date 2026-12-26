@@ -61,7 +61,7 @@ const {
 } = await import("../js/aquarium.js");
 
 const { askTitle, askLine, askGoal, askFrom } = await import("../js/visitors.js");
-const { chooseTank } = await import("../js/museum.js");
+const { chooseTank, museum } = await import("../js/museum.js");
 
 let time;
 const close = (n, expected) => assert.ok(Math.abs(n - expected) < 1e-7, `${n} != ${expected}`);
@@ -199,6 +199,60 @@ test("keep, replace, move to storage and release are capacity safe", () => {
   assert.ok(!move(one, 0));
   assert.ok(!keep(one, 0));
   assert.equal(S.aquarium.fish.length, 2);
+});
+
+test("holding lists open exhibits first and previews both sides before a swap", (t) => {
+  sketch(5);
+  expand(1);
+  upgrade("hold");
+  for (const id of ["sprat", "mack", "mack"]) keep(caught(id), 0);
+  const held = caught("flound");
+  held.name = 'Mr "Bubbles" & <Co>';
+  keep(held, HOLD);
+  const original = S.aquarium.fish.map((p) => p.tank);
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+
+  // Only the sheet, dialog and resident grid bind actions on this path.
+  function container() {
+    return {
+      querySelector: (key) => parts[key] || { focus() {} },
+      querySelectorAll(selector) {
+        if (selector !== "[data-act]") return [];
+        this.buttons = [...this.innerHTML.matchAll(/data-act="(\d+)"[^>]*>(.*?)<\/button>/gs)]
+          .map(([, act, label]) => ({ dataset: { act }, label }));
+        return this.buttons;
+      },
+      press(label) {
+        const button = this.buttons.find((b) => b.label.includes(label));
+        assert.ok(button, `Missing ${label}`);
+        button.onclick();
+      },
+    };
+  }
+  const sheet = container(), dialog = container(), grid = container();
+  const parts = {
+    dialog,
+    ".residents": container(),
+    ".resident-grid": grid,
+    ".resident-pages": { querySelectorAll: () => [{}, {}], querySelector: () => ({}) },
+  };
+  globalThis.document = { getElementById: () => ({ focus() {} }) };
+  t.after(() => delete globalThis.document);
+  museum(sheet, () => {}, null, HOLD);
+  assert.match(sheet.innerHTML, /Holding 1\/4/);
+  assert.match(grid.innerHTML, /Mr &quot;Bubbles&quot; &amp; &lt;Co&gt;/);
+  grid.press("Put on display");
+  assert.match(dialog.innerHTML, /Harbour Tank.*Move.*Little Tank.*Swap…/s);
+  dialog.press("Swap…");
+  grid.press("Silver Sprat");
+  assert.match(dialog.innerHTML, /Bubbles.*→ Little Tank.*Silver Sprat.*→ Holding tanks.*coins\/h.*Swap fish/s);
+  dialog.press("Swap fish"); // Guard against tapping twice on the same spot.
+  now = 500;
+  dialog.press("Choose another fish");
+  grid.press("Dusk Mackerel");
+  assert.match(dialog.innerHTML, /Dusk Mackerel.*→ Holding tanks/s);
+  assert.deepEqual(S.aquarium.fish.map((p) => p.tank), original);
 });
 
 test("residents of full tanks trade places at the old rates, and none are lost", () => {
