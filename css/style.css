@@ -75,6 +75,8 @@ button:focus-visible {
   max-width: 620px;
   margin: 0 auto;
   overflow: hidden;
+  /* not even focus may scroll it, or a sheet still sliding in would pull the whole game up */
+  overflow: clip;
   background: linear-gradient(#232a5c, #5a4f86 28%, #c98f93 42%, #2c4a78 42%, #15294f 65%, #0b1632);
 }
 #cv {
