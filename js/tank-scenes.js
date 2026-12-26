@@ -943,6 +943,94 @@ const marsh = {
   },
 };
 
+// A drowned pine, bare but for the weed on it, with its foot at x
+const pine = (c, u, x, base, size, color, rand, weed = 0.75) => {
+  const lean = (rand() - 0.5) * 10 * u,
+    lit = blend(color, LIGHT, 0.12),
+    dim = blend(color, DARK, 0.2);
+  shape(c, dim, [x - size * 0.024, base], [x + lean, base - size], [x + size * 0.024, base]);
+  shape(c, lit, [x - size * 0.022, base], [x + lean, base - size], [x - size * 0.006, base]);
+  for (let k = 0; k < 19; k++) {
+    const up = 0.16 + k * 0.043 + rand() * 0.012,
+      y = base - size * up,
+      at = x + lean * up,
+      full = size * 0.2 * (1.08 - up) * (0.6 + rand() * 0.6);
+    for (const side of [-1, 1]) {
+      // some have snapped off short
+      const long = rand() > 0.2 ? full : full * 0.22,
+        thick = Math.max(0.5, size * 0.0095 * (1.2 - up)),
+        ex = at + side * long,
+        ey = y + long * 0.34;
+      curve(
+        c,
+        side < 0 ? lit : dim,
+        thick,
+        at,
+        y,
+        at + side * long * 0.6,
+        y - long * 0.04,
+        ex,
+        ey,
+      );
+      for (let j = 1; j < 5; j++) {
+        const v = j / 5,
+          tx = at + side * long * (1.2 * v * (1 - v) + v * v),
+          ty = y + long * (0.34 * v * v - 0.08 * v * (1 - v)),
+          hang = long * (0.1 + rand() * 0.2);
+        curve(
+          c,
+          color,
+          thick * 0.5,
+          tx,
+          ty,
+          tx + side * hang * 0.4,
+          ty + hang * 0.3,
+          tx + side * hang * 0.5,
+          ty + hang,
+        );
+      }
+      // and some trail weed
+      if (rand() > 0.72)
+        for (let j = 0; j < 3; j++) {
+          const tx = at + side * long * (0.45 + j * 0.2),
+            drop = size * (0.035 + rand() * 0.05);
+          curve(
+            c,
+            veil(blend("#4f8f96", color, 0.4), weed),
+            thick * 0.7,
+            tx,
+            y + long * 0.1,
+            tx + 2 * u,
+            y + drop * 0.6,
+            tx - u,
+            y + long * 0.1 + drop,
+          );
+        }
+    }
+  }
+};
+// A fence with two gaps in it. `at` gives the place of each post, and `slope` the ground there.
+const fence = (c, u, at, slope, wood, rand) => {
+  let last;
+  for (let k = 0; k < 11; k++) {
+    const x = at(k),
+      y = slope(x) + 5 * u,
+      lean = (rand() - 0.5) * 5 * u,
+      tall = (k === 6 ? 7 : 16 + rand() * 4) * u;
+    if (last && k !== 6 && k !== 7)
+      for (const up of [0.8, 0.45])
+        line(
+          c,
+          blend(wood, DARK, 0.2),
+          1.2 * u,
+          [last[0] + last[2] * up, last[1] - last[3] * up],
+          [x + lean * up, y - tall * up + (k === 9 && up > 0.5 ? 7 * u : 0)],
+        );
+    line(c, wood, 2.1 * u, [x, y], [x + lean, y - tall]);
+    line(c, veil(LIGHT, 0.14), 0.6 * u, [x - 0.6 * u, y], [x + lean - 0.6 * u, y - tall]);
+    last = [x, y, lean, tall];
+  }
+};
 // Glass Lake: a flooded valley, drowned pines and pale boulders in clear water
 const lake = {
   clear: true,
@@ -952,74 +1040,8 @@ const lake = {
       rand = rng(64),
       far = blend(water.water[0], water.water[1], 0.62),
       near = blend(water.silD, water.water[1], 0.55);
-    const pine = (c, q, tall, color) => {
-      const x = w * q,
-        base = h * 0.9,
-        size = Math.min(h * 0.72, 230 * u) * tall,
-        lean = (rand() - 0.5) * 10 * u,
-        lit = blend(color, LIGHT, 0.12),
-        dim = blend(color, DARK, 0.2);
-      shape(c, dim, [x - size * 0.024, base], [x + lean, base - size], [x + size * 0.024, base]);
-      shape(c, lit, [x - size * 0.022, base], [x + lean, base - size], [x - size * 0.006, base]);
-      for (let k = 0; k < 19; k++) {
-        const up = 0.16 + k * 0.043 + rand() * 0.012,
-          y = base - size * up,
-          at = x + lean * up,
-          full = size * 0.2 * (1.08 - up) * (0.6 + rand() * 0.6);
-        for (const side of [-1, 1]) {
-          // some have snapped off short
-          const long = rand() > 0.2 ? full : full * 0.22,
-            thick = Math.max(0.5, size * 0.0095 * (1.2 - up)),
-            ex = at + side * long,
-            ey = y + long * 0.34;
-          curve(
-            c,
-            side < 0 ? lit : dim,
-            thick,
-            at,
-            y,
-            at + side * long * 0.6,
-            y - long * 0.04,
-            ex,
-            ey,
-          );
-          for (let j = 1; j < 5; j++) {
-            const v = j / 5,
-              tx = at + side * long * (1.2 * v * (1 - v) + v * v),
-              ty = y + long * (0.34 * v * v - 0.08 * v * (1 - v)),
-              hang = long * (0.1 + rand() * 0.2);
-            curve(
-              c,
-              color,
-              thick * 0.5,
-              tx,
-              ty,
-              tx + side * hang * 0.4,
-              ty + hang * 0.3,
-              tx + side * hang * 0.5,
-              ty + hang,
-            );
-          }
-          // and some trail weed
-          if (rand() > 0.72)
-            for (let j = 0; j < 3; j++) {
-              const tx = at + side * long * (0.45 + j * 0.2),
-                drop = size * (0.035 + rand() * 0.05);
-              curve(
-                c,
-                veil(blend("#4f8f96", color, 0.4), 0.75),
-                thick * 0.7,
-                tx,
-                y + long * 0.1,
-                tx + 2 * u,
-                y + drop * 0.6,
-                tx - u,
-                y + long * 0.1 + drop,
-              );
-            }
-        }
-      }
-    };
+    const tree = (q, tall, color) =>
+      pine(c, u, w * q, h * 0.9, Math.min(h * 0.72, 230 * u) * tall, color, rand);
     // what is left of the village, a long way down the valley
     distant(c, s, 1.1, (c) => {
       const ridge = bankTop(s, 0.68, 26, 4),
@@ -1068,34 +1090,16 @@ const lake = {
       [0.69, 0.6],
       [0.755, 0.44],
     ])
-      pine(c, q, tall, far);
+      tree(q, tall, far);
     haze(c, s, 0.3, 0.45);
     bank(c, s, blend(water.silD, water.water[1], 0.32), 0.86, 11, 1);
     // a fence that used to keep the sheep in
     const slope = bankTop(s, 0.86, 11, 1),
       wood = blend(water.silD, "#8fa6bd", 0.24);
-    let last;
-    for (let k = 0; k < 11; k++) {
-      const x = w * (0.33 + k * 0.034),
-        y = slope(x) + 5 * u,
-        lean = (rand() - 0.5) * 5 * u,
-        tall = (k === 6 ? 7 : 16 + rand() * 4) * u;
-      if (last && k !== 6 && k !== 7)
-        for (const up of [0.8, 0.45])
-          line(
-            c,
-            blend(wood, DARK, 0.2),
-            1.2 * u,
-            [last[0] + last[2] * up, last[1] - last[3] * up],
-            [x + lean * up, y - tall * up + (k === 9 && up > 0.5 ? 7 * u : 0)],
-          );
-      line(c, wood, 2.1 * u, [x, y], [x + lean, y - tall]);
-      line(c, veil(LIGHT, 0.14), 0.6 * u, [x - 0.6 * u, y], [x + lean - 0.6 * u, y - tall]);
-      last = [x, y, lean, tall];
-    }
-    pine(c, 0.11, 1.04, near);
-    pine(c, 0.86, 0.92, near);
-    pine(c, 0.97, 0.66, near);
+    fence(c, u, (k) => w * (0.33 + k * 0.034), slope, wood, rand);
+    tree(0.11, 1.04, near);
+    tree(0.86, 0.92, near);
+    tree(0.97, 0.66, near);
   },
   live(c, s) {
     clump(c, s, ["#3f7f92", "#34688a"], 0.2, 5, 36, 4.6);
@@ -3450,9 +3454,11 @@ export {
   barrel,
   bones,
   brain,
+  fence,
   frosted,
   fumes,
   iceLump,
+  pine,
   plume,
   seaPen,
   stack,
