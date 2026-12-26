@@ -1857,6 +1857,11 @@ Object.entries({
   sun: "sun",
   twin: "twin",
 }).forEach(([k, v]) => v.split(" ").forEach((i) => (STYLE[i] = k)));
+// These leap near the boat, on top of their usual moves, and legends do it twice
+const LEAPERS = new Set(
+  "mack bass gran trout salmon queen parrot thunder hatch twin petal koi dust dace glass ferry".split(" "),
+);
+const leapsOf = (f) => (f.relic || !LEAPERS.has(f.id) ? 0 : f.r > 2 ? 2 : 1);
 // a moonlit fish is the same fish seen by a paler light
 const LIT = {},
   litOf = (f) =>
@@ -1968,6 +1973,7 @@ const GEAR = {
 // slips: how many misread moves throw the hook, from common fish to legends, which fight for longest.
 // late: seconds a move can be misread before it counts.
 // wild: rare fish and legends mix up their moves and find a second wind.
+// early: how much of the sign before a move is left once the player knows the move.
 // On Easy a fish hooks itself when the bite time is up, and the line slips instead of snapping.
 const LEVELS = {
   easy: {
@@ -2002,6 +2008,7 @@ const LEVELS = {
     least: 0.65,
     slips: [2, 3, 3, 3],
     late: 0.38,
+    early: 0.35,
     wild: true,
   },
 };
@@ -2207,6 +2214,7 @@ export {
   BY,
   litOf,
   styleOf,
+  leapsOf,
   GEAR,
   grip,
   sense,

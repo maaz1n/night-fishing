@@ -67,6 +67,7 @@ function land(f, q) {
   Object.assign(G, { hook: 0.4, hookedAt: 5, ten: 0.6, sta: 0, reelT: 1, ph: null, tugT: 9, strain: 0, slack: 0 });
   tick();
   assert.equal(G.mode, "card");
+  while (G.landing?.show) tick(); // until it has been swung in
 }
 
 test("each mark is earned on its own terms", () => {

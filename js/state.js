@@ -158,6 +158,29 @@ const G = {
   cool: 0,
   plan: null,
   dim: 0,
+  // the rod and the angler: how far the rod bends and how fast that changes, how far they lean
+  // (back is negative), how much they are at work on a fish, and the turn of the reel
+  bend: 0,
+  bendV: 0,
+  lean: 0,
+  work: 0,
+  crank: 0,
+  reeled: 0, // where the hook was a moment ago
+  miss: 0, // how long the fish's move has just been misread
+  seq: [], // the moves of the fish on the line, and which comes next
+  q: 0,
+  next: null, // a move that comes before the rest of them
+  leapt: 0, // how many times it has leapt
+  leap: null, // the leap it is in
+  air: 0, // how far out of the water that has taken it, in metres
+  landing: null, // the fish being swung in, until its card is up
+  heft: 0, // how far the rod is lifted to swing it in
+  // after a fish is lost, how far the end of the line still is from where it hangs, and its recoil
+  flingX: 0,
+  flingY: 0,
+  recoil: 0,
+  snapT: 0,
+  told: false, // whether the fish has shown that a move is coming
 };
 
 export { KEY, S, fresh, adopt, G, resetSave };

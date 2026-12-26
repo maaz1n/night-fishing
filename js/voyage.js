@@ -345,6 +345,7 @@ function dropRelic(o) {
   const d = G.hook + 2 <= reach() ? G.hook + 2 : Math.min(G.hook - 2, reach());
   putRelic(o.f.id, d, 70);
 }
+// Pays for a find at once, and gives back what shows it
 function landRelic(f) {
   const isNew = !S.art[f.id] && f.id !== "r_coins",
     pay = Math.round(WATERS[S.loc].mult * (isNew ? 70 : 45));
@@ -358,9 +359,11 @@ function landRelic(f) {
   }
   G.relicT = R(80, 130);
   save();
-  A.win(isNew ? 2 : 0);
-  buzz([60, 60, 110]);
-  UI.find({ f, pay, isNew, gift, n: Object.keys(S.art).length });
+  return () => {
+    A.win(isNew ? 2 : 0);
+    buzz([60, 60, 110]);
+    UI.find({ f, pay, isNew, gift, n: Object.keys(S.art).length });
+  };
 }
 
 /* ----- the hanging lantern ----- */

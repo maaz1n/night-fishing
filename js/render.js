@@ -1,7 +1,7 @@
 import { PPM, WATERS, CH2, styleOf } from "./data.js";
 import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix, calm } from "./util.js";
-import { drawFish } from "./fish.js";
+import { drawFish, mouth, hangs } from "./fish.js";
 import { drawRelic } from "./relics.js";
 import { drawLure } from "./lures.js";
 import { lanternGlow, lanternPole, lemonTree, flag, stringLights, starRope } from "./boat-art.js";
@@ -20,7 +20,7 @@ import {
   adrift,
   floorAt,
 } from "./scene.js";
-import { LOCK, stroke, bump, BANDS, stands, lampR, snapAt, slackAt, nextMove, slipsAt } from "./game.js";
+import { LOCK, stroke, bump, BANDS, stands, lampR, snapAt, slackAt, sign, slipsAt } from "./game.js";
 import { HANG, POOL, beam } from "./voyage.js";
 import { northern, LOW, rainClouds } from "./skies.js";
 import { passFar, passUnder, passSurface } from "./passing-art.js";
@@ -235,7 +235,7 @@ function render() {
     c.translate(o.x, y);
     if (o.rot) c.rotate(o.rot);
     if (o.dir < 0) c.scale(-1, 1);
-    const T = o.p * (o.st === "flee" || (G.tug > 0 && o.st === "hooked") ? 2.4 : 1);
+    const T = o.beat ?? o.p;
     if (o.st === "hooked") {
       const z = 1 + G.swell * 0.38;
       c.scale(
@@ -267,7 +267,7 @@ function render() {
       dk = S.loc === 4 && !sp ? clamp(li * 2.4, 0, 1) : 1;
     c.globalAlpha = o.a * dm * dk * lerp(1, 0.3, hid);
     if (c.globalAlpha > 0.02)
-      drawFish(c, shape, L, T, "flat", mix(w.sil, w.silD, clamp(o.d / 14, 0, 1)));
+      drawFish(c, shape, L, T, "flat", mix(w.sil, w.silD, clamp(o.d / 14, 0, 1)), o.pose);
     const ca =
       o.lit && o.st !== "hooked"
         ? o.a * dm * 0.92
@@ -283,7 +283,7 @@ function render() {
     const cb = hid ? ca * lerp(1, 0.12, hid) : dk < 1 ? Math.max(ca * dk, o.f.o.glow ? 0.2 * o.a * dm : 0) : ca;
     if (cb > 0.02) {
       c.globalAlpha = cb;
-      drawFish(c, shape, L, T, "color");
+      drawFish(c, shape, L, T, "color", null, o.pose);
     }
     if (o.f.hid && o.st !== "hooked") shimmer(c, o, L, t);
     if (dk < 0.45 && Math.sin(t * 0.7 + o.p * 0.3) > -0.82) {
@@ -317,48 +317,65 @@ function render() {
   // line & hook
   passSurface(c, sy, t);
   const b = boat(c, sy - heave(), t);
+  if (G.landing) swingIn(c, G.landing, b, sy, t);
   if (G.hook > 0) {
     const tn = G.mode === "reel" ? G.ten : 0.4;
     c.strokeStyle = tn > 0.86 ? "#ff9d8e" : "rgba(240,246,255,.75)";
     c.lineWidth = tn > 0.86 ? 1.8 : 1.2;
     c.beginPath();
     c.moveTo(b[0], b[1]);
-    const ex = G.hk + (G.mode === "reel" ? G.jx || 0 : 0);
+    // where the line ends: at the fish, or springing back from where the fish had it
+    const ex = G.hk + (G.mode === "reel" ? G.jx || 0 : G.flingX),
+      ey = hy - (G.mode === "reel" ? G.air * PPM : G.flingY + Math.sin(G.recoil * Math.PI) * 34);
     if (G.mode === "reel") {
       const sl = clamp((0.42 - tn) / 0.42, 0, 1),
-        dy = hy - b[1];
+        dy = ey - b[1],
+        // a tight line shivers with the fish's tail, even when the rod is out of sight
+        hum = calm || !G.cur ? 0 : Math.sin(G.cur.beat * 12) * 5 * G.cur.pow * clamp((tn - 0.3) * 2, 0, 1);
       c.bezierCurveTo(
-        lerp(b[0], ex, 0.33) + sl * 46 * Math.sin(t * 1.6),
+        lerp(b[0], ex, 0.33) + sl * 46 * Math.sin(t * 1.6) + hum,
         b[1] + dy * (0.33 + sl * 0.2),
-        lerp(b[0], ex, 0.7) - sl * 54,
+        lerp(b[0], ex, 0.7) - sl * 54 - hum,
         b[1] + dy * (0.7 + sl * 0.25),
         ex + (tn > 0.86 ? Math.sin(t * 60) * 1.2 : 0),
-        hy,
+        ey,
       );
-    } else if (G.snapped)
-      c.lineTo(lerp(b[0], ex, 0.6) + Math.sin(t * 9) * 8, b[1] + (hy - b[1]) * 0.6);
-    else c.quadraticCurveTo(lerp(b[0], ex, 0.7), lerp(b[1], hy, 0.35), ex, hy - 9);
+    } else if (G.snapped) {
+      // what is left of the line flies back towards the rod
+      const u = calm ? 1 : Math.min(1, G.snapT / 0.4),
+        k = lerp(0.9, 0.45, u * (2 - u)),
+        whip = Math.sin(G.snapT * 34) * 22 * (1 - u) + Math.sin(t * 9) * 8,
+        y = b[1] + (ey - b[1]) * k;
+      c.bezierCurveTo(
+        lerp(b[0], ex, 0.2) - whip * 1.2,
+        lerp(b[1], y, 0.35),
+        lerp(b[0], ex, k * 0.7) + whip * 1.6,
+        lerp(b[1], y, 0.7),
+        lerp(b[0], ex, k) + whip,
+        y,
+      );
+    } else c.quadraticCurveTo(lerp(b[0], ex, 0.7), lerp(b[1], ey, 0.35), ex, ey - 9);
     c.stroke();
     if (G.mode !== "reel" && !G.snapped) {
       if (S.wear.bait) {
         // the lure sits just above the hook, and swings a little as the line moves
         c.save();
-        c.translate(ex, hy - 23);
+        c.translate(ex, ey - 23);
         c.rotate(clamp((G.hk - G.hx) * 0.002 + (G.mode === "lower" ? Math.sin(t * 5) * 0.08 : 0), -0.3, 0.3));
         drawLure(c, S.wear.bait, 20, t);
         c.restore();
       } else {
         c.fillStyle = "#ffe9ad";
         c.beginPath();
-        c.arc(ex, hy - 6, 4.2, 0, TAU);
+        c.arc(ex, ey - 6, 4.2, 0, TAU);
         c.fill();
       }
       c.strokeStyle = "#dfe7f7";
       c.lineWidth = 1.9;
       c.beginPath();
-      c.moveTo(ex, hy - 2);
-      c.lineTo(ex, hy + 5);
-      c.arc(ex - 3.5, hy + 5, 3.5, 0, Math.PI * 0.95);
+      c.moveTo(ex, ey - 2);
+      c.lineTo(ex, ey + 5);
+      c.arc(ex - 3.5, ey + 5, 3.5, 0, Math.PI * 0.95);
       c.stroke();
     }
     if (G.ring > 0 && G.mode === "wait") {
@@ -479,6 +496,37 @@ function render() {
     c.globalAlpha = 1;
   }
 }
+// The fish comes up out of the water on the end of the line, and swings in towards the boat
+function swingIn(c, q, b, sy, t) {
+  const u = Math.min(1, q.t / q.long),
+    L = q.f.px,
+    up = Math.min(1, u / 0.6),
+    // over a little too far, and back
+    lift = 1 + 1.9 * Math.pow(up - 1, 3) + 0.9 * Math.pow(up - 1, 2),
+    over = u * u * (3 - 2 * u),
+    sway = Math.sin(q.t * 7) * (1 - u * 0.6),
+    x = lerp(q.from, b[0] - 3, over) + sway * 5,
+    y = sy + lerp(14, -clamp(18 + L * 0.42, 32, 68), lift),
+    [mx, my] = mouth(q.f),
+    hang = hangs(q.f) ? 0 : -1.4 * q.dir,
+    // it thrashes, less and less
+    rot = lerp(q.rot, hang, Math.min(1, u * 3)) + sway * 0.16 + Math.sin(q.t * 23) * 0.13 * (1 - u);
+  q.x = x;
+  c.save();
+  c.globalAlpha = q.a;
+  c.strokeStyle = "rgba(240,246,255,.75)";
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.moveTo(b[0], b[1]);
+  c.lineTo(x, y);
+  c.stroke();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.scale(q.dir, 1);
+  c.translate(-mx * L, -my * L);
+  drawFish(c, q.f, L, q.beat, "color", null, { power: 1.1 - 0.6 * u, turn: 0, gulp: 0.5, blink: 0 });
+  c.restore();
+}
 // A few points of light about a hidden kind, so there is something to notice before it has a name
 function shimmer(c, o, L, t) {
   c.fillStyle = "#fff6d0";
@@ -566,13 +614,14 @@ function gauge(c, x, y) {
     c.strokeStyle = i < slips - G.slips ? "#141c3d" : "#8f9ac4";
     c.stroke();
   }
-  const nx = G.cur ? G.ph || (G.tugT < 0.45 && G.sta > 0.06 ? nextMove() : null) : null;
-  if (nx) {
-    const sy = y - r - 27,
+  const { k: nx, a: plain } = sign() || {};
+  if (plain > 0.01) {
+    // a fish that leaps goes up past the gauge, so its sign is underneath
+    const sy = nx === "leap" ? y + r + 27 : y - r - 27,
       on = !!G.ph,
       pull = nx === "rush" || nx === "dig" || nx === "ink";
     c.save();
-    c.globalAlpha = on ? 1 : 0.5;
+    c.globalAlpha = plain;
     c.fillStyle = "#141c3d";
     c.beginPath();
     c.arc(x, sy, 17, 0, TAU);
@@ -592,6 +641,12 @@ function gauge(c, x, y) {
       c.moveTo(x - 6, sy + 2 * d);
       c.lineTo(x, sy + 8 * d);
       c.lineTo(x + 6, sy + 2 * d);
+    } else if (nx === "leap") {
+      c.moveTo(x - 9, sy + 6);
+      c.quadraticCurveTo(x - 1, sy - 17, x + 7, sy + 5);
+      c.moveTo(x + 1, sy + 2);
+      c.lineTo(x + 7, sy + 6);
+      c.lineTo(x + 10, sy - 1);
     } else if (nx === "dig") {
       c.moveTo(x, sy - 8);
       c.lineTo(x, sy + 7);
@@ -804,9 +859,11 @@ function oar(c, st, col) {
 }
 function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
   const by = sy + Math.sin(t * 1.1) * 1.8,
-    ro = Math.sin(t * 0.8) * 0.018 - G.vx * 0.35 + (G.mode === "reel" ? 0.03 + G.ten * 0.045 : 0);
-  const dip = G.mode === "reel" ? G.ten * 0.5 : G.mode === "bite" ? 0.3 : 0;
-  const tip = [lerp(88, 85, G.oar), lerp(-52 + dip * 22, -70, G.oar)],
+    ro = Math.sin(t * 0.8) * 0.018 - G.vx * 0.35 + G.work * 0.03 + G.bend * 0.045;
+  // the further the rod bends, the higher the angler lifts it
+  const load = G.bend,
+    up = G.heft,
+    tip = [lerp(88 - load * 5 - up * 12, 85, G.oar), lerp(-52 + load * 30 - up * 42, -70, G.oar)],
     co = Math.cos(ro),
     si = Math.sin(ro),
     out = [bx + (tip[0] * co - tip[1] * si) * s, by + (tip[0] * si + tip[1] * co) * s];
@@ -833,7 +890,7 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
       c.translate(-13, 0);
     },
     st = stroke(),
-    lean = calm ? 0 : -st.x * 0.17 * G.oar;
+    lean = calm ? 0 : -st.x * 0.17 * G.oar + G.lean * (1 - G.oar);
   if (G.oar > 0.03) {
     c.save();
     seat();
@@ -873,10 +930,34 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
   c.quadraticCurveTo(14, -59, 22, -46);
   c.fill();
   c.restore();
+  const arm = (sx, sy, hx, hy, bend, sleeve) => {
+      c.strokeStyle = sleeve;
+      c.lineWidth = 6;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(sx, sy);
+      c.quadraticCurveTo((sx + hx) / 2, (sy + hy) / 2 + bend, hx, hy);
+      c.stroke();
+      c.fillStyle = "#e3b08f";
+      c.beginPath();
+      c.arc(hx + 1, hy - 1, 3.3, 0, TAU);
+      c.fill();
+    },
+    // the shoulder goes with the lean
+    sh = 17 + Math.sin(lean) * 19;
+  // the far hand comes up to hold the rod while a fish pulls
+  const both = G.work * (1 - G.oar);
+  if (both > 0.03) {
+    c.save();
+    seat();
+    c.globalAlpha = Math.min(1, both * 1.5);
+    arm(sh + 2, -29, lerp(30, 39, both), lerp(-22, -28 - load * 3 - up * 5, both), 3, "#26345d");
+    c.restore();
+  }
   // the rod, in hand or stood in its holder at the bow
   const put = (a, b) => [lerp(a[0], b[0], G.oar), lerp(a[1], b[1], G.oar)],
     butt = put([20, -17], [59, -12]),
-    grip = put([44, -29], [65, -34]);
+    grip = put([44 - load * 2 - up * 3, -29 - load * 5 - up * 6], [65, -34]);
   c.strokeStyle = wear.rod === "gold" ? "#e3b04b" : "#6b4836";
   c.lineWidth = 2.6;
   c.beginPath();
@@ -886,7 +967,15 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
   c.lineWidth = 1.6;
   c.beginPath();
   c.moveTo(...grip);
-  c.quadraticCurveTo(...put([70, -46 + dip * 2], [71, -52]), tip[0], tip[1]);
+  c.quadraticCurveTo(...put([70 - load * 2 - up * 11, -46 - load * 14 - up * 27], [71, -52]), tip[0], tip[1]);
+  c.stroke();
+  // its reel
+  c.fillStyle = "#c9b27c";
+  c.strokeStyle = "#4a3428";
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.arc(...put([33, -19], [62.5, -18]), 3.2, 0, TAU);
+  c.fill();
   c.stroke();
   // friend
   if (wear.friend === "cat") {
@@ -1014,28 +1103,17 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
   c.save();
   seat();
   oar(c, st, "#c79a68");
-  const at = [LOCK[0] + st.hand[0], LOCK[1] + st.hand[1]],
-    arm = (sx, sy, hx, hy, bend, sleeve) => {
-      c.strokeStyle = sleeve;
-      c.lineWidth = 6;
-      c.lineCap = "round";
-      c.beginPath();
-      c.moveTo(sx, sy);
-      c.quadraticCurveTo((sx + hx) / 2, (sy + hy) / 2 + bend, hx, hy);
-      c.stroke();
-      c.fillStyle = "#e3b08f";
-      c.beginPath();
-      c.arc(hx + 1, hy - 1, 3.3, 0, TAU);
-      c.fill();
-    },
-    // the shoulder goes with the lean
-    sh = 17 + Math.sin(lean) * 19;
+  const at = [LOCK[0] + st.hand[0], LOCK[1] + st.hand[1]];
   if (G.oar > 0.03) {
     c.globalAlpha = G.oar;
     arm(sh + 1, -29, at[0] - 4, at[1] - 4, 5 + st.x * 2, "#26345d");
     c.globalAlpha = 1;
   }
-  const hand = put([30, -21], at);
+  // with a fish on, this hand winds the reel
+  const hand = put(
+    [30 + G.work * (2 + Math.cos(G.crank) * 2.8), -21 + G.work * (2 + Math.sin(G.crank) * 2.8)],
+    at,
+  );
   arm(sh, -27, hand[0], hand[1], (4 + st.x * 3) * G.oar, "#2f3f6e");
   c.restore();
   if (wear.trim === "bell") {

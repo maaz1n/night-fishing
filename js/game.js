@@ -1,5 +1,5 @@
 import { settle } from "./aquarium.js";
-import { PPM, WATERS, CH2, FISH, RV, styleOf, POT, LEVELS, grip, sense, lightRadius } from "./data.js";
+import { PPM, WATERS, CH2, FISH, RV, styleOf, leapsOf, POT, LEVELS, grip, sense, lightRadius } from "./data.js";
 import { S, G } from "./state.js";
 import { save, applyPending } from "./save.js";
 import { R, clamp, lerp, pick, fmt, calm } from "./util.js";
@@ -35,6 +35,8 @@ import { encounter, lureReach, peek } from "./lures.js";
 const level = () => LEVELS[S.level];
 function press() {
   if (G.hold || UI.open || G.cool > 0 || G.fading || G.mode === "watch") return;
+  // a tap does not wait for the fish to be swung in
+  if (G.mode === "card") return showCatch();
   G.hold = true;
   G.holdT = 0;
   if (G.mode === "idle") {
@@ -342,7 +344,12 @@ function setHook() {
   G.phT = 0;
   G.seq = moves();
   G.q = 0;
-  G.slips = G.wrong = 0;
+  G.slips = G.wrong = G.miss = 0;
+  G.told = false;
+  G.next = G.leap = null;
+  G.leapt = G.air = 0;
+  G.flingX = G.flingY = G.recoil = 0;
+  o.pow = 0.9;
   G.wind = false;
   G.pry = 0;
   G.free = 0;
@@ -511,6 +518,7 @@ function step(dt) {
   for (let i = G.fish.length - 1; i >= 0; i--) {
     const o = G.fish[i];
     o.p += dt;
+    liven(o, dt);
     o.a = Math.min(1, o.a + dt * 0.8);
     if (o.shy > 0) o.shy -= dt;
     if (o.lit && o.st === "swim" && (o.life -= dt) <= 0) o.leave = true;
@@ -556,8 +564,20 @@ function step(dt) {
         }
       }
     } else if (o.st === "flee") {
-      o.x += o.dir * 95 * dt;
-      o.rot *= 1 - Math.min(1, dt * 4);
+      // one that has just got away bolts, down and out of the light
+      const bolt = o.bolt || 0;
+      o.bolt = Math.max(0, bolt - dt * 1.8);
+      o.x += o.dir * (95 + 190 * bolt) * dt;
+      o.rot += (o.dir * 0.5 * bolt - o.rot) * Math.min(1, dt * (bolt ? 7 : 4));
+      if (o.d < 0.6) {
+        // it was in the air, and falls back in
+        o.fall = (o.fall || 0) + dt * GRAVITY;
+        if (o.d < 0 && o.d + o.fall * dt >= 0) wet(o.x, o.f.px);
+        o.d += o.fall * dt;
+      } else {
+        o.fall = 0;
+        o.d += bolt * 2.4 * dt;
+      }
       if (o.shy < 7.5) o.st = "swim";
       if (floorAt(o.x + o.dir * 14) < o.d + 0.6) o.dir = 1;
     } else if (o.st === "come") {
@@ -586,34 +606,16 @@ function step(dt) {
     } else if (o.st === "hooked") {
       const [a, b] = mouth(o.f),
         L = o.f.px,
-        vert = hangs(o.f);
-      const run = G.tug > 0,
         k = G.ph,
-        want =
-          k === "twist"
-            ? Math.sin(G.t * 9.5) * 1.25
-            : k === "shell"
-              ? Math.sin(G.t * 1.6) * 0.12
-              : k === "dig"
-                ? (vert ? 0 : o.dir * 0.5) + Math.sin(G.t * 21) * 0.05
-                : k === "puff"
-                  ? Math.sin(G.t * 2.4) * 0.15
-                  : k === "rush" && !vert
-                    ? -1.25 * o.dir + Math.sin(G.t * 15) * 0.14
-                    : vert
-                      ? run
-                        ? Math.sin(G.t * 14) * 0.3
-                        : Math.sin(G.t * 3) * 0.1
-                      : run
-                        ? o.dir * 0.75 + Math.sin(G.t * 17) * 0.2
-                        : -0.9 * o.dir + Math.sin(G.t * 4) * (0.06 + 0.16 * G.sta);
-      o.rot += (want - o.rot) * Math.min(1, dt * (k === "twist" ? 12 : 6));
+        // before a move it starts to turn the way the move will take it
+        want = lerp(bearing(o, k), k ? 0 : bearing(o, nextMove()), brewing() * 0.45);
+      o.rot += (want - o.rot) * Math.min(1, dt * (k === "leap" ? 16 : k === "twist" ? 12 : 6));
       const ca = Math.cos(o.rot),
         sa = Math.sin(o.rot),
         mx = a * L * o.dir,
         my = b * L;
       o.x = G.hk + (G.jx || 0) - (mx * ca - my * sa);
-      o.d = G.hook - (mx * sa + my * ca) / PPM;
+      o.d = G.hook - G.air - (mx * sa + my * ca) / PPM;
     }
     // it comes out of the reeds little by little, even when it turns to the hook while in them
     const cover = inReeds(o);
@@ -625,6 +627,8 @@ function step(dt) {
     )
       o.d = Math.min(o.d, floorAt(o.x) - 0.5);
   }
+  landingStep(dt);
+  rodStep(dt);
   if (m !== "cross") stock(false);
   if (G.fish.length > popN() + 3 && Math.random() < dt) {
     const i = G.fish.findIndex(
@@ -833,7 +837,160 @@ function moves() {
   if (out.every((k) => k === out[0]) && Math.random() < 0.4) out.push(out[0]);
   return out;
 }
-const nextMove = () => G.seq[G.q];
+const nextMove = () => G.next || G.seq[G.q];
+// Seconds before a move in which the fish shows that it is coming
+const TELL = 0.5;
+// How far into that it is, from 0 to 1
+const brewing = () => (G.ph || !G.cur || G.sta <= 0.06 ? 0 : clamp(1 - G.tugT / TELL, 0, 1));
+// The sign above the gauge: the move, and how plainly to show it. It fades as a player gets to know
+// the move, so they watch the fish, and comes back when they misread it. Easy always shows it, and
+// Hard keeps a little of the warning before a move, as a late answer costs more there.
+function sign() {
+  if (!G.cur) return null;
+  const k = G.ph || (G.tugT < 0.45 && G.sta > 0.06 ? nextMove() : null);
+  if (!k) return null;
+  const known = level().auto ? 0 : clamp(((S.moves[k] || 0) - 3) / 5, 0, 1),
+    lost = G.ph ? clamp((G.miss - 0.2) / 0.15, 0, 1) : 0;
+  return { k, a: (G.ph ? 1 : 0.5) * lerp(1, G.ph ? 0.3 : level().early || 0, known * (1 - lost)) };
+}
+// How hard the fish on the line swims in a move, or between moves, a little over 1 at most
+function effort(k) {
+  const fresh = 0.5 + 0.5 * G.sta;
+  if (k === "beat")
+    return 0.25 + 0.9 * fresh * Math.sin(clamp(G.phT / styleOf(G.cur.f).len, 0, 1) * Math.PI);
+  const hard = { leap: 1.2, run: 1.15, rush: 1.05, twist: 1.1, dig: 0.8, ink: 0.6, puff: 0.1, shell: 0 }[k];
+  return hard === undefined ? (G.hold ? 0.55 : 0.3) * (0.3 + 0.7 * G.sta) : hard * fresh;
+}
+// The tail, mouth and eyes. The beat of the tail speeds up and slows down but never skips.
+function liven(o, dt) {
+  const on = o.st === "hooked",
+    k = on ? G.ph : null,
+    soon = on ? brewing() : 0,
+    to = (key, v, rate) => (o[key] = (o[key] ?? v) + (v - (o[key] ?? v)) * Math.min(1, dt * rate));
+  if (o.pow !== undefined) {
+    // only fish that have been on the line have a pose
+    const tired = on && !o.f.relic ? 1 - G.sta : 0,
+      tight = on ? clamp((G.ten - 0.4) / 0.45, 0, 1) : 0,
+      shut = k === "puff" || k === "shell";
+    to("pow", on ? lerp(effort(k), k ? 0 : effort(nextMove()), soon * 0.5) : o.st === "flee" ? 1.1 : 0.9, 8);
+    to("gasp", !on || shut ? 0 : 0.2 + 0.6 * tight + tired * 0.35 * Math.sin(G.t * 5), 9);
+    to("lids", k === "puff" || (on && G.strain > 0) ? 0.6 : k ? 0 : tired * 0.42, 9);
+    o.pose = { power: o.pow, turn: 0, gulp: clamp(o.gasp, 0, 1), blink: o.lids };
+  }
+  to("rate", on ? 0.55 + 1.6 * o.pow : o.st === "flee" ? 2.4 : 1, 6);
+  o.beat = (o.beat ?? o.p) + dt * o.rate;
+}
+// Which way a fish on the line points in a move, or between moves
+function bearing(o, k) {
+  const t = G.t,
+    vert = hangs(o.f);
+  if (k === "leap") {
+    // nose up out of the water, over the top, and in head first
+    const u = G.leap ? clamp((LEAP - G.phT - RISE) / AIR, 0, 1) : 0;
+    return o.dir * (lerp(-1.4, 1.15, u) - (G.phT < SINK && G.leap ? 0.7 * (1 - G.phT / SINK) : 0));
+  }
+  if (k === "twist") return Math.sin(t * 9.5) * 1.25;
+  if (k === "shell") return Math.sin(t * 1.6) * 0.12;
+  if (k === "dig") return o.dir * (vert ? 0.32 : 0.5) + Math.sin(t * 21) * 0.05;
+  if (k === "puff") return Math.sin(t * 2.4) * 0.15;
+  if (k === "rush" && !vert) return -1.25 * o.dir + Math.sin(t * 15) * 0.14;
+  if (k === "run") return vert ? Math.sin(t * 14) * 0.3 : o.dir * 0.75 + Math.sin(t * 17) * 0.2;
+  // a tired fish hangs from the line
+  const limp = o.f.relic ? 0 : 0.35 * (1 - G.sta);
+  if (vert) return -limp * o.dir + Math.sin(t * 3) * 0.1;
+  return -(0.9 + limp) * o.dir + Math.sin(t * 4) * (0.06 + 0.16 * G.sta);
+}
+// A leap, in seconds: up to the surface, through the air, and back down
+const RISE = 0.3,
+  AIR = 0.85,
+  SINK = 0.5,
+  LEAP = RISE + AIR + SINK,
+  // metres a second, every second
+  GRAVITY = 26;
+// something this long going through the surface
+function wet(x, long) {
+  splash(x, 2 + long / 22);
+  for (let i = 0; i < 2; i++)
+    G.parts.push({ x: x + R(-6, 6), y: 2, vx: 0, vy: 0, l: 1.4 - i * 0.35, r: 0, k: "o" });
+  A.note(190, { to: 70, d: 0.22, g: 0.12, type: "triangle" });
+}
+// Where a leap has got to. The hook waits just under the surface while the fish is over it.
+function leapStep() {
+  const q = G.leap,
+    t = LEAP - G.phT,
+    under = 0.7;
+  if (t < RISE) G.hook = lerp(q.from, under, Math.pow(t / RISE, 1.4));
+  else if (t < RISE + AIR) {
+    const u = (t - RISE) / AIR;
+    G.hook = under;
+    G.air = 4 * u * (1 - u) * q.high;
+  } else {
+    const u = clamp((t - RISE - AIR) / SINK, 0, 1);
+    G.air = 0;
+    G.hook = lerp(under, q.to, 1 - (1 - u) * (1 - u));
+  }
+  const out = G.air > under;
+  if (out !== q.out) {
+    q.out = out;
+    wet(G.hk + G.jx, G.cur.f.px);
+    buzz(out ? 40 : 60);
+  }
+}
+// The fish is swung in on the rod. What it earned is already counted and saved.
+function landingStep(dt) {
+  const q = G.landing;
+  if (!q) return;
+  q.t += dt;
+  q.beat += dt * lerp(2.2, 0.8, clamp(q.t / q.long, 0, 1));
+  if (q.show && q.t < q.long && Math.random() < dt * 26)
+    G.parts.push({
+      x: q.x + R(-7, 7), y: R(-22, -4), vx: R(-8, 8), vy: R(-6, 10), g: 210, l: 0.4, r: R(0.8, 1.7), k: "s",
+    });
+  if (q.show && q.t >= q.long) showCatch();
+  if (!q.show && (q.a -= dt * 3.5) <= 0) G.landing = null;
+}
+function showCatch() {
+  const q = G.landing,
+    show = q && q.show;
+  if (!show) return;
+  q.show = null;
+  show();
+}
+// The rod is a spring: it bends with the line, and whips back when the line goes.
+function rodStep(dt) {
+  const on = G.mode === "reel",
+    o = G.cur,
+    to = (key, v, rate) => (G[key] += (v - G[key]) * Math.min(1, dt * rate)),
+    swung = !!(G.landing && G.landing.show),
+    // the fish's tail can be felt in it
+    throb = on && o && !calm ? Math.sin(o.beat * 6) * 0.07 * o.pow * G.ten : 0,
+    pull = on
+      ? 0.1 + G.ten * 0.8 + (G.ph === "run" ? 0.12 : 0) + throb
+      : G.mode === "bite"
+        ? 0.24
+        : swung
+          ? 0.42
+          : G.nib * 0.14;
+  if (calm) {
+    to("bend", pull, 8);
+    G.bendV = 0;
+  } else {
+    G.bendV += ((pull - G.bend) * 170 - G.bendV * 13) * dt;
+    G.bend = clamp(G.bend + G.bendV * dt, -0.35, 1.15);
+  }
+  to("work", on || swung ? 1 : 0, 8);
+  to("heft", swung ? 1 : 0, swung ? 9 : 4);
+  to("lean", swung ? -0.16 : !on || calm ? 0 : G.hold ? -0.05 - G.ten * 0.15 : G.ph === "run" ? 0.07 : -0.02, 5);
+  // the handle turns as line comes in, and backwards as it goes out
+  if (!calm && G.hook > 0 && G.mode !== "cross")
+    G.crank += clamp((G.reeled - G.hook) * 5, -15 * dt, 15 * dt);
+  G.reeled = G.hook;
+  // the end of the line, after a fish has gone
+  to("flingX", 0, 5);
+  to("flingY", 0, 9);
+  G.recoil = Math.max(0, G.recoil - dt * 1.9);
+  G.snapT += dt;
+}
 // How many times the hook can slip before this fish is off it, or 0 if it never slips
 const slipsAt = () => {
   const { slips } = level(),
@@ -850,32 +1007,52 @@ const ANSWER = {
   ink: "Tap gently until the ink clears.",
   run: "Let go when it runs.",
   rush: "Reel when it swims at you.",
+  leap: "Let go when it leaps.",
 };
 function startMove(o, P) {
   const F = styleOf(o.f),
     n = G.seq.length,
     i = G.q,
-    k = G.seq[i];
+    leap = G.next === "leap",
+    k = nextMove();
   G.ph = k;
-  G.wrong = 0;
-  if (++G.q === n) {
+  G.wrong = G.miss = 0;
+  G.told = false;
+  if (leap) {
+    G.next = null;
+    G.leapt++;
+    // the hook ends up deeper if there is another leap to come
+    const down = G.leapt < leapsOf(o.f) ? 6.5 : 3.6;
+    G.leap = {
+      from: G.hook,
+      to: Math.min(G.hookedAt, floorAt(G.hx) - 1, down),
+      high: ((60 + o.f.px * 0.35) / PPM) * (calm ? 0.6 : 1),
+      out: false,
+      held: 0,
+    };
+    // it goes over away from the boat, and turns while it is nose up, where it hardly shows
+    if (o.dir < 0) o.rot = -o.rot;
+    o.dir = 1;
+  } else if (++G.q === n) {
     G.seq = moves();
     G.q = 0;
   }
-  G.side = -G.side;
+  G.side = leap ? 1 : -G.side;
   G.pry = 0;
-  G.phT =
-    k === "dig" || k === "shell"
+  G.phT = leap
+    ? LEAP
+    : k === "dig" || k === "shell"
       ? 8
       : F.len * (k === "beat" ? 1 : R(0.85, 1.25) * (0.6 + 0.5 * G.sta)) * (1 + (F.grow || 0) * i) +
         (k === "run" ? o.f.r * 0.08 : 0);
-  G.tugT = i < n - 1 ? (F.in ?? 0.7) : R(...F.gap) + (F.seq[0] === "beat" ? 0 : (1 - G.sta) * 1.7);
+  G.tugT = leap ? R(1.1, 1.6) : i < n - 1 ? (F.in ?? 0.7) : R(...F.gap) + (F.seq[0] === "beat" ? 0 : (1 - G.sta) * 1.7);
   if (!G.saw[k]) {
     G.saw[k] = 1;
     S.moves[k] = (S.moves[k] || 0) + 1;
   }
   buzz(k === "beat" ? 30 : 50);
   ({
+    leap: () => A.note(240, { to: 720, d: 0.3, g: 0.12, type: "triangle" }),
     run: () => A.note(190, { to: 120, d: 0.25, g: 0.1, type: "triangle" }),
     rush: () => A.note(260, { to: 560, d: 0.32, g: 0.09, type: "triangle" }),
     dig: () => A.note(110, { to: 82, d: 0.3, g: 0.16, type: "triangle" }),
@@ -917,9 +1094,34 @@ function reel(dt) {
   if (G.free > 0) G.free -= dt;
   if (G.ph) {
     G.phT -= dt;
-    if (G.phT <= 0) G.ph = null;
+    if (G.phT <= 0) {
+      if (G.leap) {
+        // a leap with a loose line takes a lot out of it
+        if (G.leap.held < 0.4) {
+          G.free = 1.2;
+          G.sta = Math.max(0, G.sta - 0.2);
+        }
+        G.hook = G.leap.to;
+        G.leap = null;
+        G.air = 0;
+      }
+      G.ph = null;
+    }
   } else {
     G.tugT -= dt;
+    if (!G.told && brewing()) {
+      G.told = true;
+      for (let i = 0; i < 4; i++)
+        G.parts.push({
+          x: G.hk + (G.jx || 0) + R(-7, 7),
+          y: G.hook * PPM + R(-6, 6),
+          vx: R(-12, 12),
+          vy: R(-52, -30),
+          l: R(0.7, 1.1),
+          r: R(1.6, 3.2),
+          k: "b",
+        });
+    }
     if (G.tugT <= 0 && G.sta > 0.06) startMove(o, P);
   }
   if (!G.wind && wild() && G.hook < G.hookedAt * 0.45) {
@@ -930,6 +1132,14 @@ function reel(dt) {
     UI.sayT = 2.2;
     buzz([60, 40, 60]);
     A.note(150, { to: 300, d: 0.4, g: 0.12, type: "triangle" });
+  }
+  // near the boat a leaper has one more thing to try, however tired it is
+  const leaps = G.hookedAt > 5.5 && G.leapt < leapsOf(o.f);
+  if (leaps && !G.ph && !G.next && G.hook < 4.2) {
+    G.next = "leap";
+    G.sta = Math.max(G.sta, 0.35);
+    G.tugT = TELL + 0.1;
+    G.told = false;
   }
   const k = G.ph;
   G.tug = k === "run" ? G.phT : 0;
@@ -955,6 +1165,10 @@ function reel(dt) {
       rise = 0;
       pace = 1.25;
       ease(0.66, 3.4);
+    } else if (k === "leap") {
+      rise = 2.7 + hard;
+      pace = 0;
+      G.leap.held += dt;
     } else if (k === "dig") {
       rise = 0.85;
       pace = 0;
@@ -976,6 +1190,8 @@ function reel(dt) {
       rise = 0.55;
       pace *= 1.6;
     }
+    // it will not be brought in while it gets ready to leap
+    if (G.next) pace *= 0.3;
     G.ten += dt * up * rise;
     G.hook -= dt * sp * pace * tired;
     G.tick -= dt;
@@ -991,6 +1207,7 @@ function reel(dt) {
     G.slack += dt * (G.ten < 0.1 ? 0.5 : 0);
   } else if (k === "dig") G.ten -= dt * 0.55;
   else if (k === "puff") ease(0.52, 2.2);
+  else if (k === "leap") ease(0.34, 3);
   else if (k === "shell") ease(0.24, 1.9);
   else if (k === "beat") {
     ease(0.55, 3);
@@ -1028,6 +1245,8 @@ function reel(dt) {
   }
   G.ten = clamp(G.ten, 0, 1);
   G.hook = Math.min(G.hook, floorAt(G.hx) - 0.8, G.hookedAt + 7);
+  if (k === "leap") leapStep();
+  else if (leaps) G.hook = Math.max(G.hook, 1.6);
   const well =
     k === "rush"
       ? hold
@@ -1042,6 +1261,7 @@ function reel(dt) {
     G.phT = Math.min(G.phT + dt * 1.35, 2.6);
   if (k) {
     G.rdT += dt;
+    G.miss = Math.max(0, G.miss + (well ? -2 : 1) * dt);
     if (well) G.rd += dt;
     else if (slipsAt() && (G.wrong += dt) >= level().late) {
       // it has been misread for too long, and the hook works looser
@@ -1059,13 +1279,17 @@ function reel(dt) {
       (dt * (k ? (well ? 1.7 : 0.12) : well ? 1 : 0.35) * g * (F.tire || 1)) /
         ((4.2 + o.f.r * 3.4 + o.q * 2.6 + tough() * 0.8) * level().stamina),
   );
-  G.swell += ((k === "puff" ? 1 : 0) - G.swell) * Math.min(1, dt * 6);
+  // it takes a breath before it puffs up or pulls in time
+  const swell = G.ph === "puff" ? 1 : ["puff", "beat"].includes(nextMove()) ? brewing() * 0.3 : 0;
+  G.swell += (swell - G.swell) * Math.min(1, dt * 6);
   G.spin += ((k === "twist" ? 1 : 0) - G.spin) * Math.min(1, dt * 7);
   G.ink = (G.ink || 0) + ((k === "ink" ? 1 : 0) - (G.ink || 0)) * Math.min(1, dt * (k ? 5 : 2.5));
   G.shut = (G.shut || 0) + ((k === "shell" ? 1 : 0) - (G.shut || 0)) * Math.min(1, dt * 7);
   // it swims about on the end of the line
   const jx =
-    k === "run"
+    k === "leap"
+      ? Math.min(68, W - 56 - G.hk)
+      : k === "run"
       ? G.side * (34 + P * 16) * F.sway + Math.sin(G.t * 11) * 6
       : k === "dig"
         ? Math.sin(G.t * 19) * 2.5
@@ -1083,10 +1307,10 @@ function reel(dt) {
     (jx - (G.jx || 0)) *
       Math.min(
         1,
-        dt * (k === "twist" || k === "dig" ? 7 : k === "run" ? 3.6 * Math.max(1, F.sway) : 2.4),
+        dt * (k === "leap" ? 2.6 : k === "twist" || k === "dig" ? 7 : k === "run" ? 3.6 * Math.max(1, F.sway) : 2.4),
       );
   G.jx = clear(G.hk, G.jx);
-  if (G.reelT > 0.7) {
+  if (G.reelT > 0.7 && k !== "leap") {
     G.zoneT += dt;
     if (inz) G.zone += dt;
   }
@@ -1133,6 +1357,26 @@ function lose(why) {
   G.ph = null;
   G.free = G.swell = G.spin = G.ink = G.shut = 0;
   o.st = "flee";
+  o.bolt = 1;
+  o.fall = 0;
+  G.next = G.leap = null;
+  // the end of the line starts from where the fish had it
+  G.flingX = G.jx || 0;
+  G.flingY = G.air * PPM;
+  G.recoil = calm ? 0 : 1;
+  G.snapT = 0;
+  if (!calm) G.lean = why === "snap" ? -0.34 : -0.24;
+  for (let i = 0; i < 14; i++)
+    G.parts.push({
+      x: G.hk + G.flingX + R(-14, 14),
+      y: Math.max(4, G.hook * PPM + R(-10, 16)),
+      vx: -(G.side || 1) * R(0, 34),
+      vy: R(-60, -20),
+      l: R(0.7, 1.3),
+      r: R(1.4, 3.6),
+      k: "b",
+    });
+  G.air = 0;
   o.shy = 9.5;
   o.dir = G.side || 1;
   G.cur = null;
@@ -1179,8 +1423,25 @@ function splash(x, n) {
 }
 function land() {
   const o = G.cur,
-    f = o.f;
+    f = o.f,
+    x = G.hk + (G.jx || 0);
   G.fish.splice(G.fish.indexOf(o), 1);
+  // It is paid for and saved here, before it is swung in, so closing the page cannot lose it.
+  const swing = (show) => {
+    if (calm) return show();
+    G.landing = {
+      f,
+      show,
+      x,
+      from: x,
+      dir: o.dir,
+      rot: o.rot,
+      beat: o.beat ?? 0,
+      t: 0,
+      long: 0.62 + f.px / 400,
+      a: 1,
+    };
+  };
   G.cur = null;
   G.jx = 0;
   G.ph = null;
@@ -1189,8 +1450,8 @@ function land() {
   G.hold = false;
   G.cool = 0.45;
   G.ink = G.shut = 0;
-  splash(G.hk, 5);
-  if (f.relic) return landRelic(f);
+  wet(x, 30 + f.px);
+  if (f.relic) return swing(landRelic(f));
   const cm = Math.round(lerp(f.c0, f.c1, o.q)),
     steady = G.zoneT > 0 ? G.zone / G.zoneT : 0,
     good = steady >= 0.55;
@@ -1242,9 +1503,12 @@ function land() {
     S.mus++;
   } else if (ferryN() > mail) G.note = "F" + mail;
   save();
-  A.win(f.r);
-  buzz(f.r > 1 ? [60, 60, 60, 60, 140] : 70);
-  UI.card({ f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew, trophy });
+  const card = { f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew, trophy };
+  swing(() => {
+    A.win(f.r);
+    buzz(f.r > 1 ? [60, 60, 60, 60, 140] : 70);
+    UI.card(card);
+  });
 }
 const val = (w, k) => Math.round((RV[0] * WATERS[w].mult * k) / 5) * 5;
 function takeBottle() {
@@ -1315,7 +1579,8 @@ export {
   slackAt,
   bringUp,
   step,
-  nextMove,
+  brewing,
+  sign,
   slipsAt,
   takeBottle,
   awayPay,
