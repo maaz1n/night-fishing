@@ -576,7 +576,8 @@ function eats(s, life, now, size, w, h) {
     s.target = null;
     for (const crumb of life.food) {
       const rivals = others.get(crumb) || 0;
-      if (rivals > 1 || !within(s, crumb, h)) continue;
+      // One bitten a moment ago is still in the list.
+      if (crumb.gone || rivals > 1 || !within(s, crumb, h)) continue;
       const far =
         Math.hypot(crumb.x * w - s.x, s.bottom ? 0 : crumb.y * h - s.y) +
         rivals * s.nature.shares * size;
