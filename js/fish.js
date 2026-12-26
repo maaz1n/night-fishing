@@ -1,4 +1,4 @@
-import { clamp, TAU, rng, R, calm } from "./util.js";
+import { clamp, lerp, TAU, rng, R, calm } from "./util.js";
 import { drawRelic } from "./relics.js";
 import { drawEel, drawJelly, drawTurtle } from "./creatures.js";
 import {
@@ -947,4 +947,11 @@ function swimInto(cv, f, here) {
   frame();
 }
 
-export { coil, drawFish, halo, mouth, hangs, fitFish, paintInto, swimInto };
+// How long a fish in the water is drawn: the smallest of a kind 15% under its usual length, the
+// biggest 15% over. What the ferry left behind comes in one size.
+const sizeOf = ({ f, q }) => f.px * (f.relic ? 1 : lerp(0.85, 1.15, q));
+// The same, once it has been about for a moment. A current can bring a bigger one to the hook after
+// it has been seen, so its length catches up little by little.
+const longOf = (o) => o.long ?? sizeOf(o);
+
+export { coil, drawFish, halo, mouth, hangs, fitFish, paintInto, swimInto, sizeOf, longOf };

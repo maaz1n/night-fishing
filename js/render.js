@@ -1,7 +1,7 @@
 import { PPM, WATERS, CH2, styleOf } from "./data.js";
 import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix, calm } from "./util.js";
-import { drawFish, mouth, hangs } from "./fish.js";
+import { drawFish, mouth, hangs, longOf } from "./fish.js";
 import { drawRelic } from "./relics.js";
 import { drawLure } from "./lures.js";
 import { lanternGlow, lanternPole, lemonTree, flag, stringLights, starRope } from "./boat-art.js";
@@ -227,7 +227,7 @@ function render() {
   const ds = clamp(1 - 0, 0, 1);
   for (const o of G.fish) {
     const y = sy + o.d * PPM,
-      L = o.f.px;
+      L = longOf(o);
     if (y < -L || y > H + L || o.x < -L || o.x > W + L) continue;
     const li = o.st === "hooked" ? 1 : light(o.d, o.x),
       kn = o.f.relic || !!S.sp[o.f.id],
@@ -500,7 +500,7 @@ function render() {
 // The fish comes up out of the water on the end of the line, and swings in towards the boat
 function swingIn(c, q, b, sy, t) {
   const u = Math.min(1, q.t / q.long),
-    L = q.f.px,
+    L = q.size,
     up = Math.min(1, u / 0.6),
     // over a little too far, and back
     lift = 1 + 1.9 * Math.pow(up - 1, 3) + 0.9 * Math.pow(up - 1, 2),

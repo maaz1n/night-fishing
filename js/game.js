@@ -5,7 +5,7 @@ import { save, applyPending } from "./save.js";
 import { R, clamp, lerp, pick, fmt, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { has } from "./mastery.js";
-import { mouth, hangs } from "./fish.js";
+import { mouth, hangs, sizeOf, longOf } from "./fish.js";
 import { ITEM, NOTE_AT, nextLetter, ferryN } from "./letters.js";
 import {
   W,
@@ -98,7 +98,7 @@ const learnt = () => (S.play[S.loc] = (S.play[S.loc] || 0) + 1);
 function inReeds(o) {
   if (S.loc !== 1 || o.lit || o.legend || (o.st !== "swim" && o.st !== "flee")) return 0;
   const near = Math.min(...stands().map(({ x }) => Math.abs(o.x - x))),
-    half = clamp(o.f.px / 2, 16, 40),
+    half = clamp(longOf(o) / 2, 16, 40),
     k = clamp((44 + half - near) / (half * 2), 0, 1);
   return k * k * (3 - 2 * k);
 }
@@ -539,6 +539,7 @@ function step(dt) {
     const o = G.fish[i];
     o.p += dt;
     liven(o, dt);
+    o.long = lerp(longOf(o), sizeOf(o), Math.min(1, dt * 2));
     o.a = Math.min(1, o.a + dt * 0.8);
     if (o.shy > 0) o.shy -= dt;
     if (o.lit && o.st === "swim" && (o.life -= dt) <= 0) o.leave = true;
@@ -561,7 +562,7 @@ function step(dt) {
       if (walks) o.home = floorAt(o.x) - 0.55;
       o.d += (o.home + (walks ? 0 : Math.sin(o.p * 0.5) * 0.35) - o.d) * Math.min(1, dt);
       o.rot *= 1 - Math.min(1, dt * 3);
-      const e = o.f.px * 0.7 + 10,
+      const e = longOf(o) * 0.7 + 10,
         out = Math.max(-o.x, o.x - W) - e;
       if (out > 0 && (o.leave || (out > W * 0.35 && !o.legend && !o.lit))) {
         G.fish.splice(i, 1);
@@ -592,7 +593,7 @@ function step(dt) {
       if (o.d < 0.6) {
         // it was in the air, and falls back in
         o.fall = (o.fall || 0) + dt * GRAVITY;
-        if (o.d < 0 && o.d + o.fall * dt >= 0) wet(o.x, o.f.px);
+        if (o.d < 0 && o.d + o.fall * dt >= 0) wet(o.x, longOf(o));
         o.d += o.fall * dt;
       } else {
         o.fall = 0;
@@ -602,11 +603,11 @@ function step(dt) {
       if (floorAt(o.x + o.dir * 14) < o.d + 0.6) o.dir = 1;
     } else if (o.st === "come") {
       // beside the reef there is only room for it on the open side of the hook
-      const wall = floorAt(G.hk - o.f.px) < G.hook + 0.8;
+      const wall = floorAt(G.hk - longOf(o)) < G.hook + 0.8;
       if (wall) o.dir = -1;
       const [mx] = mouth(o.f),
-        tx = G.hk - o.dir * mx * o.f.px,
-        ty = G.hook - (mouth(o.f)[1] * o.f.px) / PPM + 0.2;
+        tx = G.hk - o.dir * mx * longOf(o),
+        ty = G.hook - (mouth(o.f)[1] * longOf(o)) / PPM + 0.2;
       const dx = tx - o.x,
         dy = (ty - o.d) * PPM,
         D = Math.hypot(dx, dy);
@@ -625,7 +626,7 @@ function step(dt) {
       }
     } else if (o.st === "hooked") {
       const [a, b] = mouth(o.f),
-        L = o.f.px,
+        L = longOf(o),
         k = G.ph,
         // before a move it starts to turn the way the move will take it
         want = lerp(bearing(o, k), k ? 0 : bearing(o, nextMove()), brewing() * 0.45);
@@ -643,7 +644,7 @@ function step(dt) {
     // out of the rock, except to reach a hook that is right beside it
     if (
       o.st !== "hooked" &&
-      !(o.st === "come" && Math.abs(o.x - G.hk) < o.f.px)
+      !(o.st === "come" && Math.abs(o.x - G.hk) < longOf(o))
     )
       o.d = Math.min(o.d, floorAt(o.x) - 0.5);
   }
@@ -953,7 +954,7 @@ function leapStep() {
   const out = G.air > under;
   if (out !== q.out) {
     q.out = out;
-    wet(G.hk + G.jx, G.cur.f.px);
+    wet(G.hk + G.jx, longOf(G.cur));
     buzz(out ? 40 : 60);
   }
 }
@@ -1047,7 +1048,7 @@ function startMove(o, P) {
     G.leap = {
       from: G.hook,
       to: Math.min(G.hookedAt, floorAt(G.hx) - 1, down),
-      high: ((60 + o.f.px * 0.35) / PPM) * (calm ? 0.6 : 1),
+      high: ((60 + longOf(o) * 0.35) / PPM) * (calm ? 0.6 : 1),
       out: false,
       held: 0,
     };
@@ -1449,6 +1450,7 @@ function splash(x, n) {
 function land() {
   const o = G.cur,
     f = o.f,
+    size = longOf(o),
     x = G.hk + (G.jx || 0);
   G.fish.splice(G.fish.indexOf(o), 1);
   // It is paid for and saved here, before it is swung in, so closing the page cannot lose it.
@@ -1456,6 +1458,7 @@ function land() {
     if (calm) return show();
     G.landing = {
       f,
+      size,
       show,
       x,
       from: x,
@@ -1463,7 +1466,7 @@ function land() {
       rot: o.rot,
       beat: o.beat ?? 0,
       t: 0,
-      long: 0.62 + f.px / 400,
+      long: 0.62 + size / 400,
       a: 1,
     };
   };
@@ -1475,7 +1478,7 @@ function land() {
   G.hold = false;
   G.cool = 0.45;
   G.ink = G.shut = 0;
-  wet(x, 30 + f.px);
+  wet(x, 30 + size);
   react("catch");
   if (f.relic) return swing(landRelic(f));
   const cm = Math.round(lerp(f.c0, f.c1, o.q)),

@@ -32,6 +32,7 @@ const game = await import("../js/game.js");
 const scene = await import("../js/scene.js");
 const { BY, FISH, LEVELS, leapsOf } = await import("../js/data.js");
 const { rng } = await import("../js/util.js");
+const { mouth, sizeOf, longOf } = await import("../js/fish.js");
 const initial = structuredClone(G);
 UI.card = noop;
 
@@ -228,6 +229,41 @@ test("a catch is paid for at once, and its card waits until it is swung in or fo
     assert.equal(G.landing, null);
     UI.card = noop;
   }
+});
+
+test("a big one is drawn bigger, in the water, on the hook and on its way to the boat", () => {
+  const small = sizeOf({ f: BY.perch, q: 0 }),
+    big = sizeOf({ f: BY.perch, q: 1 });
+  assert.ok(small < BY.perch.px && big > BY.perch.px && big / small > 1.3 && big / small < 1.4);
+  assert.equal(sizeOf({ f: { px: 40, relic: true }, q: 0.3 }), 40);
+  for (const q of [0, 1]) {
+    const o = hook("perch");
+    Object.assign(o, { q, rot: 0, long: undefined });
+    tick(rest);
+    assert.equal(longOf(o), sizeOf(o));
+    // the hook stays in its mouth, whatever its size
+    const [a, b] = mouth(o.f).map((k) => k * longOf(o)),
+      x = o.x + a * o.dir * Math.cos(o.rot) - b * Math.sin(o.rot);
+    assert.ok(Math.abs(x - (G.hk + (G.jx || 0))) < 1e-6);
+    tick({ ...rest, hook: 0.1, ten: 0.6, hold: true });
+    for (let i = 0; i < 600 && !G.landing; i++) tick({ hook: Math.min(G.hook, 0.1), tugT: 99, ten: 0.6, hold: true });
+    assert.equal(G.landing.size, sizeOf(o));
+  }
+});
+
+test("a fish that turns out bigger at the hook grows into it, and does not jump", () => {
+  const o = hook("perch");
+  o.q = 0;
+  o.long = undefined;
+  tick(rest);
+  o.q = 1;
+  let last = longOf(o);
+  for (let i = 0; i < 180; i++) {
+    tick(rest);
+    assert.ok(longOf(o) >= last && longOf(o) - last < 0.6);
+    last = longOf(o);
+  }
+  assert.ok(sizeOf(o) - last < 0.1);
 });
 
 test("waiting for a shell to open is not held against a steady hand", () => {

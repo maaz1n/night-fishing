@@ -13,6 +13,7 @@ Legends never come up moonlit, so they have two marks and each water has 23.
 - The marks are worked out from `n`, `best` and `m` in the save, so older saves already have the ones they earned.
 - `best` is a whole number of centimetres. The trophy mark goes by the shortest length a trophy can round to, so for a small fish it can come slightly before the museum's Trophy quality. It never comes after it.
 - After the second study of a kind, one in five of them is trophy size until its mark is earned. Without this a trophy is about 1 fish in 30, and finishing a page could take over 50 catches. With it, half of all pages take 10 catches and nine in ten take 12, not counting moonlight.
+- A fish in the water is drawn from 15% under to 15% over its kind's usual length, by where it is in its size range, so a trophy can be picked out before it bites. The size is `sizeOf` in `js/fish.js`. Sketches do not change size.
 
 ## The Moonlit Sketchbook
 
