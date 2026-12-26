@@ -40,11 +40,11 @@ import { RELICS } from "./relics.js";
 import { S, G, resetSave } from "./state.js";
 import { cloudReady, saveFailed, save, restore, pushCloud, applyPending } from "./save.js";
 import { saveCopy, unpack } from "./backup.js";
-import { $, fmt, seen, seenIn, complete, reunited, tapGuard } from "./util.js";
+import { $, calm, fmt, seen, seenIn, complete, reunited, tapGuard } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { paintInto, swimInto } from "./fish.js";
 import { ITEM, NOTE_AT, FERRY, ferryN, found, unread, canSend } from "./letters.js";
-import { doodle } from "./sketches.js";
+import { doodle, firstSketch } from "./sketches.js";
 import { enterWater, floorAt } from "./scene.js";
 import { TOP, current } from "./game.js";
 import { SIGHT, fare, charted, canPass, wayTip, canCross } from "./voyage.js";
@@ -52,6 +52,7 @@ import { PASSING, written, journalOpen, unreadPages, canSignal } from "./passing
 import { paintPage, paintBlank } from "./passing-art.js";
 import { CARD_ICON, showPostcard } from "./postcard.js";
 import { catchPostcard } from "./postcard-art.js";
+import { tell } from "./intro.js";
 import { chart, paintRelic } from "./voyage-art.js";
 import { paintPlace } from "./skies.js";
 
@@ -516,10 +517,12 @@ const UI = {
     this.at = performance.now();
     const f = e.f,
       C = $("card"),
+      first = S.caught === 1,
+      total = fmt(e.pay + e.bonus),
       tags = [];
     const p = specimen(f, e.cm, e.q, e.weather);
     if (e.isNew && f.hid) tags.push("Hidden discovery");
-    else if (e.isNew) tags.push("New in your sketchbook");
+    else if (e.isNew) tags.push(first ? "Your first sketch" : "New in your sketchbook");
     else if (e.litNew) tags.push("First moonlit sketch of its kind");
     if (e.trophy) tags.push("First trophy of its kind");
     else if (e.rec && !tags.length) tags.push("Your largest yet");
@@ -527,16 +530,39 @@ const UI = {
     // What the pay includes, on one quiet line
     const extra = [
       e.clean ? "clean catch: steady hand, good read" : e.good ? "steady hand" : e.wise && "good read",
-      e.bonus && `${e.bt.toLowerCase()} +${fmt(e.bonus)}`,
+      e.bonus && (first ? `Includes ${fmt(e.bonus)} bonus coins` : `${e.bt.toLowerCase()} +${fmt(e.bonus)}`),
     ]
       .filter(Boolean)
-      .join(", ");
-    C.innerHTML = `<canvas></canvas>${tags.length ? `<p class="new">${tags.join("<br>")}</p>` : ""}<h2>${f.name}</h2>${e.isNew ? `<p class="note">${f.note}</p>` : ""}<dl><div><dt>Length</dt><dd>${e.cm} cm</dd></div><div><dt>Kind</dt><dd class="kind${f.hid ? "h" : f.r}">${kindOf(f)}</dd></div><div><dt>You earned</dt><dd class="earned">+${fmt(e.pay + e.bonus)}</dd></div></dl>${extra ? `<p class="extra">${extra[0].toUpperCase() + extra.slice(1)}</p>` : ""}${S.caught === 1 ? '<p class="lead">The Night Museum buys your sketches, so the fish can swim home.</p>' : ""}${catchNote(p, save)}${catchActions(p)}<button class="to-postcard" aria-label="Make a postcard">${CARD_ICON}Postcard</button>`;
+      .join(first ? " · " : ", ");
+    C.innerHTML = `
+      ${first ? '<div class="first-sketch"><canvas></canvas><canvas class="ink"></canvas></div>' : "<canvas></canvas>"}
+      ${tags.length ? `<p class="new">${tags.join("<br>")}</p>` : ""}
+      <h2>${f.name}</h2>
+      ${e.isNew ? `<p class="note">${f.note}</p>` : ""}
+      <dl>
+        <div><dt>Length</dt><dd>${e.cm} cm</dd></div>
+        <div><dt>Kind</dt><dd class="kind${f.hid ? "h" : f.r}">${kindOf(f)}</dd></div>
+        ${first ? "" : `<div><dt>You earned</dt><dd class="earned">+${total}</dd></div>`}
+      </dl>
+      ${first ? `<p class="lead">The Night Museum paid you <b class="earned">${total} coins</b>.</p>` : ""}
+      ${extra ? `<p class="extra">${extra[0].toUpperCase() + extra.slice(1)}</p>` : ""}
+      ${catchNote(p, save)}${catchActions(p)}
+      <button class="to-postcard" aria-label="Make a postcard">${CARD_ICON}Postcard</button>`;
     C.scrollTop = 0;
     C.classList.add("on");
     $("veil").classList.add("on");
-    const at = this.at;
-    swimInto(C.querySelector("canvas"), f, () => this.open === "card" && this.at === at);
+    const at = this.at,
+      fish = C.querySelector("canvas");
+    if (first) {
+      const ink = C.querySelector(".ink");
+      firstSketch(ink, f);
+      if (!calm) {
+        paintInto(fish, f, true);
+        ink.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0)" }], {
+          delay: 500, duration: 950, easing: "ease-in-out", fill: "backwards",
+        });
+      }
+    } else swimInto(fish, f, () => this.open === "card" && this.at === at);
     let ready = tapGuard(350);
     const finish = () => {
       const full = !S.full && complete(),
@@ -998,6 +1024,7 @@ const UI = {
     else caption = id === "E0" ? "From Ansel to you" : "From Bea and Ansel to you";
     B.innerHTML = `<p class="lead">${caption}</p>
       <div class="ltr${mus ? " mus" : ""}"><canvas></canvas><p></p></div>
+      ${id === "L0" && !S.lr.includes(id) ? '<p class="glance">You glance at the wet seat beside you.</p>' : ""}
       ${g ? `<p class="tip"><b>Tucked inside: ${g.name}</b>${g.slot === "bait" ? `${g.note} It is with your tackle, under Gear.` : "It is with your boat things, under Gear."}</p>` : ""}
       ${tf ? `<p class="tip"><b>Worth remembering</b>${tf.name} rises with ${WXN[WATERS[tf.w].legend]}, at ${tf.d0} to ${tf.d1} m in ${WATERS[tf.w].name}.</p>` : ""}
       ${L.go ? `<p class="tip"><b>${L.go === CH2 ? "Tucked inside: a ferry ticket" : "The next stop"}</b>${L.go === CH2 && S.ticket === "refund" ? `You already know the way to ${WATERS[CH2].name}, so your fare of ${fmt(WATERS[CH2].cost)} coins has been paid back.` : `${WATERS[L.go].name}. ${go ? "The passage is paid. You can also find it under Waters." : "It is under Waters."}`}</p>` : ""}
@@ -1173,6 +1200,7 @@ const UI = {
       (cloudReady
         ? `<p class="lead" style="margin:16px 0">Your progress is saved to your account.</p>`
         : `<div class="backup"><h3>Backup</h3><p class="lead">${saveFailed ? "This browser is not saving your progress. Save a copy before you leave." : "Your progress is saved in this browser only. Save a copy to keep it safe or move it to another device."}</p><div id="bk"><button class="wide alt" id="bkS">Save a copy</button><button class="wide alt" id="bkR">Restore a copy</button><input type="file" id="bkF" accept=".json,application/json" hidden></div><p id="bkT" role="status"></p></div>`) +
+      `<div class="row"><div><h3>The opening</h3><p>How you came by the boat</p></div><button class="buy alt" id="story">Watch</button></div>` +
       `<p style="margin-bottom:16px"><claude-share></claude-share></p><div id="rs"><button class="wide alt">Start over</button></div>`;
     B.querySelectorAll("[data-s]").forEach(
       (b) =>
@@ -1203,6 +1231,10 @@ const UI = {
     };
     $("vol").onchange = () => save();
     if (!cloudReady) this.backup();
+    $("story").onclick = () => {
+      this.close();
+      tell();
+    };
     $("rs").firstChild.onclick = () => {
       $("rs").innerHTML =
         `<p style="margin-bottom:10px;font-weight:700">This clears your sketchbook, aquarium, coins and gear. It cannot be undone.</p><button class="wide" id="rY" style="background:#a33d3a">Clear everything</button><button class="wide alt" id="rN" style="margin-top:10px">Keep my progress</button>`;

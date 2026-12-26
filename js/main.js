@@ -20,6 +20,7 @@ import { press, raiseOn, raiseOff, release, bringUp, step, takeBottle, awayPay }
 import { render } from "./render.js";
 import { UI } from "./ui.js";
 import { signal } from "./passing.js";
+import { tellOnce, finish, newcomer, hands } from "./intro.js";
 import { clearWay, hangLamp, startCross, endCross } from "./voyage.js";
 
 /* ---------- Input and loop ---------- */
@@ -67,7 +68,8 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (e.key === "Escape") {
-    if (UI.open === "card") {
+    if (UI.open === "intro") finish();
+    else if (UI.open === "card") {
       if (UI.cancelCatch) UI.cancelCatch();
       else $("card").querySelector("button").click();
     } else UI.open ? UI.close() : G.mode === "cross" ? endCross() : bringUp();
@@ -101,7 +103,7 @@ addEventListener("keydown", (e) => {
   )
     e.preventDefault();
   if (e.key === "Tab" && UI.open) {
-    const s = $(UI.open === "card" ? "card" : "sheet"),
+    const s = $({ card: "card", intro: "intro" }[UI.open] || "sheet"),
       q = [
         ...s.querySelectorAll("button:not(:disabled), input:not(:disabled), select, summary"),
       ].filter((node) => node.getClientRects().length);
@@ -211,8 +213,15 @@ document.querySelectorAll("[data-open]").forEach(
     }),
 );
 $("bGo").onclick = () => {
-  if (G.mode !== "title") return;
+  if (G.mode !== "title" || UI.open) return;
   A.start();
+  if (!newcomer()) return begin();
+  tellOnce(() => {
+    $("title").hidden = true;
+    begin();
+  });
+};
+function begin() {
   G.mode = "idle";
   G.cool = 0.3;
   $("title").classList.add("gone");
@@ -227,7 +236,7 @@ $("bGo").onclick = () => {
   setTimeout(() => {
     if (!UI.open) UI.invite();
   }, 1100);
-};
+}
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
@@ -305,6 +314,7 @@ function start(d) {
   UI.shown = -1;
   UI.tab = S.loc;
   UI.refresh();
+  if (newcomer()) hands();
   if (d && d.playing) {
     $("bGo").click();
   }

@@ -69,6 +69,7 @@
     <link rel="modulepreload" href="js/sketches.js" />
     <link rel="modulepreload" href="js/game.js" />
     <link rel="modulepreload" href="js/gear.js" />
+    <link rel="modulepreload" href="js/intro.js" />
     <link rel="modulepreload" href="js/looks.js" />
     <link rel="modulepreload" href="js/lures.js" />
     <link rel="modulepreload" href="js/render.js" />
@@ -191,10 +192,18 @@
       <div id="title">
         <div>
           <h1>Night <br />Fishing</h1>
-          <p>Catch fish, sell your sketches, fill your aquarium.</p>
+          <p>A little boat. A sketchbook. A whole sea to discover.</p>
         </div>
         <div><button class="go" id="bGo">Start fishing</button><small id="prog"></small></div>
       </div>
+
+      <section id="intro" role="dialog" aria-modal="true" aria-label="How you came by the boat" hidden>
+        <div id="page"><div id="strip" aria-hidden="true"></div></div>
+        <div id="turn">
+          <button id="skip">Skip</button><button id="onward">Next</button>
+        </div>
+        <p id="tale" aria-live="polite"></p>
+      </section>
     </div>
 
     <script type="module" src="js/main.js"></script>

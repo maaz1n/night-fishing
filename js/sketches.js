@@ -1,7 +1,7 @@
 import { BY } from "./data.js";
 import { S } from "./state.js";
 import { TAU, rng } from "./util.js";
-import { drawFish } from "./fish.js";
+import { drawFish, fitFish } from "./fish.js";
 
 /* ---------- The drawings at the top of the letters ---------- */
 // Pen and ink with a little watercolour, about 300 wide and 128 tall round 0, 0. Bea's hand
@@ -2669,4 +2669,30 @@ function doodle(cv, k) {
     document.fonts.load(hand).then(() => cv.isConnected && draw(cv, k));
 }
 
-export { doodle };
+// The first entry in your book. Use the catch's own silhouette and markings, in the
+// same pose and at the same scale as paintInto so the ink meets the fish as it appears.
+function firstSketch(cv, f) {
+  const r = Math.min(devicePixelRatio || 1, 3),
+    w = cv.clientWidth,
+    h = cv.clientHeight,
+    { L, x, y } = fitFish(f, w, h),
+    c = cv.getContext("2d");
+  cv.width = w * r;
+  cv.height = h * r;
+  c.scale(r, r);
+  c.translate(w / 2 + x, h / 2 + y);
+  // A slightly uneven pen line around the edges, then a wash and fine pencil shading.
+  for (const [dx, dy] of [[-1.8, 0], [1.5, 0], [0, -1.6], [0, 2]]) {
+    c.save();
+    c.translate(dx, dy);
+    drawFish(c, f, L, 0.3, "flat", INK);
+    c.restore();
+  }
+  drawFish(c, f, L, 0.3, "flat", "#fff9e8");
+  c.globalAlpha = 0.68;
+  drawFish(c, f, L, 0.3, "paper");
+  c.globalCompositeOperation = "source-atop";
+  kit(c, 1).hatch(-L, -h / 2, L * 2, h, Math.ceil(L / 2), 0.36);
+}
+
+export { doodle, kit, person, rowboat, firstSketch };
