@@ -394,6 +394,16 @@ test("every pose of every kind can be drawn and leaves the canvas as it was", ()
       }
 });
 
+test("no two kinds in one water share their tail, fins and shape", () => {
+  const met = new Map();
+  for (const f of Object.values(BY).filter((f) => f.form === "fish" && !f.o.fine)) {
+    const { o } = f,
+      look = [f.w, o.tail, o.dors, o.back, o.barb, o.spine, o.lure, o.bill, o.kype].join();
+    assert.ok(!met.has(look), f.id + " and " + met.get(look));
+    met.set(look, f.id);
+  }
+});
+
 test("no two spotted fish wear the same spots, and none has one on its face", () => {
   const worn = new Map();
   for (const f of everyKind.filter((f) => f.o.pat === "spots")) {

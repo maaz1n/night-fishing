@@ -1,5 +1,6 @@
 import { clamp } from "./util.js";
-import { coil, drawFish, flank, halo } from "./fish.js";
+import { coil, drawFish, halo } from "./fish.js";
+import { flank } from "./fins.js";
 import { POT } from "./finery.js";
 import { ORB } from "./legends.js";
 

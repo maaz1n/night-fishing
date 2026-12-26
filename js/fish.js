@@ -1,7 +1,8 @@
 import { clamp, TAU, rng, R, calm } from "./util.js";
 import { drawRelic } from "./relics.js";
 import { drawEel, drawJelly, drawTurtle } from "./creatures.js";
-import { FINERY, drawLace, thread } from "./finery.js";
+import { backAt, drawFins, drawTail, fin, flank, noseOf, onCurve, outline } from "./fins.js";
+import { FINERY, drawLace } from "./finery.js";
 import { LEGENDS, drawFerry } from "./legends.js";
 
 /* ---------- Drawing fish ---------- */
@@ -36,51 +37,6 @@ const coil = (o, t, stroke) => ({
 /* ----- the body most fish share ----- */
 const INK = "#1a1d38",
   DRESSED = { ...FINERY, ...LEGENDS };
-// The two curves of its outline, from the nose to the tail: over the back at -1, under the belly at 1
-const flank = (o, side) => {
-  const cheek = o.cheek || (o.bill ? 0.36 : 0.42);
-  return side < 0
-    ? [
-        [noseOf(o), 0.005],
-        [cheek, -o.h * 1.12],
-        [-0.04, -o.h * 1.22],
-        [-0.32, -0.045],
-      ]
-    : [
-        [noseOf(o), 0.005],
-        [cheek, o.h * 1.04],
-        [-0.04, o.h * 1.14],
-        [-0.32, 0.045],
-      ];
-};
-const noseOf = (o) => 0.5 + (o.bill || 0) * 0.06;
-// over and under: how much of its height to keep above and below, for a slimmer one inside it
-const outline = (c, o, over = 1, under = 1) => {
-  const [nose, a, b, tail] = flank(o, -1),
-    [, d, e, low] = flank(o, 1);
-  c.moveTo(...nose);
-  c.bezierCurveTo(a[0], a[1] * over, b[0], b[1] * over, ...tail);
-  c.lineTo(...low);
-  c.bezierCurveTo(e[0], e[1] * under, d[0], d[1] * under, ...nose);
-  c.closePath();
-};
-const onCurve = ([a, b, d, e], t) => {
-  const u = 1 - t;
-  return [0, 1].map(
-    (k) => u ** 3 * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * d[k] + t ** 3 * e[k],
-  );
-};
-// How high its back is at x
-const backAt = (o, x) => {
-  const curve = flank(o, -1);
-  let a = 0,
-    b = 1;
-  for (let i = 0; i < 12; i++) {
-    const t = (a + b) / 2;
-    onCurve(curve, t)[0] > x ? (a = t) : (b = t);
-  }
-  return onCurve(curve, a)[1];
-};
 // What has to be worked out once for each kind
 const once = (make) => {
   const kept = new Map();
@@ -118,33 +74,13 @@ const pricklesOf = once(({ o }) =>
         [bx, by] = points[i + 1],
         long = Math.hypot(bx - ax, by - ay);
       return [...points[i], (side * (by - ay)) / long, (-side * (bx - ax)) / long];
-    }).filter(([x]) => (side > 0 ? x > -0.04 || x < -0.18 : x > 0.09 || x < -0.11));
+    }).filter(([x]) =>
+      side > 0
+        ? x > -0.04 || x < -0.18
+        : x > (o.dors ? 0.18 : 0.09) || x < (o.dors ? -0.18 : -0.11),
+    );
   }),
 );
-// Lines on a fin have to show on a dark one too.
-const rayColor = (color) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
-  return r * 0.3 + g * 0.59 + b * 0.11 < 95 ? "#dfe6ff" : INK;
-};
-// Fill a fin and draw the rays that hold it up, fanned from one line to another. A small fish has
-// no room for them.
-const fin = (c, k, path, [ax, ay, bx, by], [dx, dy, ex, ey], n) => {
-  c.fillStyle = k.C("f");
-  c.beginPath();
-  path();
-  c.fill();
-  if (k.flat || !k.rays) return;
-  c.save();
-  c.clip();
-  c.beginPath();
-  for (let i = 0; i < n; i++) {
-    const u = i / (n - 1);
-    c.moveTo(ax + (bx - ax) * u, ay + (by - ay) * u);
-    c.lineTo(dx + (ex - dx) * u, dy + (ey - dy) * u);
-  }
-  thread(c, rayColor(k.o.f), 0.0055, 0.19);
-  c.restore();
-};
 // Facing right, centred on 0,0. mode: color | flat. A living fish also has a pose, each part from
 // 0 to 1: power (how hard it swims, a little over 1 in a dart), turn (how fast it is turning
 // round), blink and gulp (how far the eyes are shut and the mouth is open).
@@ -234,6 +170,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
       c.fillStyle = C("c");
       c.beginPath();
       if (o.flat) c.ellipse(0.04, 0, 0.35, ht * 0.8, 0, 0, TAU);
+      else if (o.vein) leafEdge(c, ht + fl, ht + fl * 0.5);
       else {
         c.moveTo(0.42, 0);
         c.bezierCurveTo(0.34, -0.1, 0.22, -0.12, 0.06, -ht - fl);
@@ -623,43 +560,6 @@ function drawFish(c, f, L, t, mode, col, pose) {
     const reach = pose ? 1 - 0.26 * power * beat * beat : 1;
     c.transform(reach, wag, 0, 1, 0, 0);
     const th = Math.max(0.13, h * 0.72);
-    const tail = () => {
-      if (o.tail === "fork") {
-        c.moveTo(0.03, -0.03);
-        c.quadraticCurveTo(-0.08, -0.04, -0.2, -th);
-        c.quadraticCurveTo(-0.13, 0, -0.2, th);
-        c.quadraticCurveTo(-0.08, 0.04, 0.03, 0.03);
-      } else if (o.tail === "lyre") {
-        c.moveTo(0.03, -0.04);
-        c.bezierCurveTo(-0.05, -0.05, -0.1, -th, -0.27, -th * 1.15);
-        c.quadraticCurveTo(-0.1, -th * 0.3, -0.12, 0);
-        c.quadraticCurveTo(-0.1, th * 0.3, -0.27, th * 1.15);
-        c.bezierCurveTo(-0.1, th, -0.05, 0.05, 0.03, 0.04);
-      } else if (o.tail === "shark") {
-        c.moveTo(0.03, -0.03);
-        c.lineTo(-0.22, -0.2);
-        c.quadraticCurveTo(-0.1, -0.02, -0.14, 0.09);
-        c.quadraticCurveTo(-0.05, 0.03, 0.03, 0.03);
-      } else if (o.tail === "round") {
-        c.moveTo(0.04, -0.04);
-        c.bezierCurveTo(-0.05, -0.12, -0.19, -0.13, -0.19, 0);
-        c.bezierCurveTo(-0.19, 0.13, -0.05, 0.12, 0.04, 0.04);
-      } else if (o.tail === "veil") {
-        // a fan far bigger than the fish, frilled at the edge
-        c.moveTo(0.03, -0.04);
-        c.quadraticCurveTo(-0.1, -th * 0.9, -0.38, -th * 2);
-        for (let i = 1; i <= 4; i++) {
-          const y = -th * 2 + i * th;
-          c.quadraticCurveTo(-0.58, y - th * 0.5, -0.42 - (i % 2) * 0.05, y);
-        }
-        c.quadraticCurveTo(-0.1, th * 0.9, 0.03, 0.04);
-      } else {
-        c.moveTo(0.03, -0.04);
-        c.quadraticCurveTo(-0.08, -0.06, -0.17, -th * 0.8);
-        c.quadraticCurveTo(-0.22, 0, -0.17, th * 0.8);
-        c.quadraticCurveTo(-0.08, 0.06, 0.03, 0.04);
-      }
-    };
     const fan = o.tail === "round" ? 0.17 : th * 1.35;
     c.fillStyle = C("f");
     if (fine.tail) fine.tail(c, k);
@@ -667,7 +567,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
       fin(
         c,
         k,
-        tail,
+        () => drawTail(c, o, th),
         [0.02, -0.025, 0.02, 0.025],
         [-0.26, -fan, -0.26, fan],
         o.tail === "veil" ? 0 : 9,
@@ -685,6 +585,17 @@ function drawFish(c, f, L, t, mode, col, pose) {
     c.restore();
     // fins behind body
     c.fillStyle = C("f");
+    if (o.kype) {
+      // the hooked jaw of an old salmon
+      c.fillStyle = C("b");
+      c.beginPath();
+      c.moveTo(0.36, 0.03);
+      c.lineTo(0.38, 0.105);
+      c.quadraticCurveTo(0.49, 0.095, 0.535, -0.018);
+      c.quadraticCurveTo(0.505, 0.022, 0.46, 0.0);
+      c.fill();
+      c.fillStyle = C("f");
+    }
     if (fine.fins) fine.fins(c, k);
     else drawFins(c, k);
     if (see) c.restore();
@@ -1043,133 +954,38 @@ function drawFish(c, f, L, t, mode, col, pose) {
   c.restore();
 }
 const DIAL = [-0.065, 0];
-// The fins on its back and under its belly
-function drawFins(c, k) {
-  const { o, h, w } = k;
-  if (o.dors === "spike") {
-    fin(
-      c,
-      k,
-      () => {
-        c.moveTo(0.22, -h * 0.62);
-        for (let i = 0; i < 5; i++) {
-          const x = 0.16 - i * 0.085;
-          c.lineTo(x, -h - 0.09 + i * 0.012 + w * 0.01);
-          c.lineTo(x - 0.035, -h * 0.8 + i * 0.012);
-        }
-        c.lineTo(-0.24, -h * 0.25);
-      },
-      [0.15, -h * 0.6, -0.19, -h * 0.6],
-      [0.16, -h - 0.09, -0.18, -h - 0.042],
-      5,
-    );
-    under(c, k);
-  } else if (o.dors === "sail") {
-    fin(
-      c,
-      k,
-      () => {
-        c.moveTo(0.2, -h * 0.6);
-        c.bezierCurveTo(0.14, -h - 0.22, -0.12, -h - 0.2, -0.2, -h * 0.8 - 0.06 + w * 0.02);
-        c.lineTo(-0.16, -h * 0.4);
-      },
-      [0.13, -h * 0.6, -0.13, -h * 0.5],
-      [0.12, -h - 0.22, -0.24, -h - 0.12],
-      8,
-    );
-    under(c, k);
-  } else if (o.dors === "long") {
-    fin(
-      c,
-      k,
-      () => {
-        c.moveTo(0.2, -h * 0.62);
-        c.quadraticCurveTo(0.08, -h - 0.1, -0.1, -h * 0.86 - 0.06);
-        c.lineTo(-0.26, -h * 0.45 - 0.06 + w * 0.015);
-        c.lineTo(-0.24, -h * 0.1);
-      },
-      [0.13, -h * 0.6, -0.2, -h * 0.2],
-      [0.1, -h - 0.1, -0.31, -h * 0.5 - 0.09],
-      10,
-    );
-    fin(
-      c,
-      k,
-      () => {
-        c.moveTo(0, h * 0.6);
-        c.lineTo(-0.22, h * 0.5 + 0.09 - w * 0.015);
-        c.lineTo(-0.24, h * 0.1);
-      },
-      [-0.03, h * 0.5, -0.2, h * 0.2],
-      [-0.12, h * 0.6 + 0.09, -0.25, h * 0.5 + 0.09],
-      5,
-    );
-  } else if (o.back) {
-    for (const m of [-1, 1])
-      fin(
-        c,
-        k,
-        () => {
-          c.moveTo(-0.1, m * h * 0.6);
-          c.lineTo(-0.22, m * (h + 0.07));
-          c.lineTo(-0.26, m * h * 0.2);
-        },
-        [-0.1, m * h * 0.5, -0.22, m * h * 0.3],
-        [-0.19, m * (h + 0.09), -0.26, m * (h + 0.05)],
-        5,
-      );
-  } else if (o.dors === "low") {
-    // a low fin with a soft edge, and a small one near the tail
-    fin(
-      c,
-      k,
-      () => {
-        c.moveTo(0.16, -h * 0.68);
-        c.quadraticCurveTo(0.08, -h - 0.075, -0.02, -h * 0.94 - 0.045);
-        c.quadraticCurveTo(-0.08, -h * 0.84 - 0.045, -0.125, -h * 0.7 - 0.05 + w * 0.01);
-        c.quadraticCurveTo(-0.105, -h * 0.62, -0.12, -h * 0.4);
-      },
-      [0.12, -h * 0.6, -0.1, -h * 0.5],
-      [0.07, -h - 0.075, -0.15, -h * 0.76 - 0.05],
-      7,
-    );
-    c.beginPath();
-    c.moveTo(-0.185, -h * 0.25);
-    c.quadraticCurveTo(-0.215, -h * 0.42 - 0.07, -0.275, -h * 0.28 - 0.065 + w * 0.008);
-    c.quadraticCurveTo(-0.25, -h * 0.2 - 0.02, -0.255, -h * 0.1);
-    c.fill();
-    under(c, k);
-  } else {
-    fin(
-      c,
-      k,
-      () => {
-        c.moveTo(0.09, -h * 0.7);
-        c.quadraticCurveTo(0.03, -h * 0.95 - 0.045, -0.06, -h - 0.08 + w * 0.01);
-        c.quadraticCurveTo(-0.055, -h * 0.86, -0.1, -h * 0.55);
-      },
-      [0.06, -h * 0.6, -0.08, -h * 0.5],
-      [-0.02, -h - 0.09, -0.09, -h - 0.06],
-      5,
-    );
-    under(c, k);
+// The edge of a leaf, with small teeth that point to its stem
+function leafEdge(c, high, low) {
+  const side = (m, wide) =>
+    Array.from({ length: 13 }, (_, i) => {
+      const u = i / 12,
+        n = 1 - u;
+      return [
+        n ** 3 * 0.44 + 3 * n * n * u * 0.3 - 3 * n * u * u * 0.1 - u ** 3 * 0.29,
+        m * (3 * n * n * u * wide * 0.92 + 3 * n * u * u * wide * 1.32),
+      ];
+    });
+  c.moveTo(0.44, 0);
+  for (const [m, wide, back] of [
+    [-1, high, 0],
+    [1, low, 1],
+  ]) {
+    const points = side(m, wide);
+    if (back) points.reverse();
+    for (let i = 1; i < 13; i++) {
+      const [ax, ay] = points[i - 1],
+        [bx, by] = points[i];
+      // the tooth is at whichever end is nearer the stem
+      if (back) {
+        c.lineTo(ax - 0.012, ay + m * 0.012);
+        c.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + m * 0.008, bx, by);
+      } else {
+        c.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + m * 0.008, bx - 0.012, by + m * 0.012);
+        c.lineTo(bx, by);
+      }
+    }
   }
-}
-// The one under its belly, on those without a long one
-function under(c, k) {
-  const { h } = k;
-  fin(
-    c,
-    k,
-    () => {
-      c.moveTo(-0.05, h * 0.6);
-      c.quadraticCurveTo(-0.1, h * 0.7 + 0.03, -0.18, h * 0.62 + 0.07);
-      c.quadraticCurveTo(-0.155, h * 0.5, -0.175, h * 0.25);
-    },
-    [-0.07, h * 0.5, -0.16, h * 0.4],
-    [-0.13, h * 0.62 + 0.08, -0.19, h * 0.62 + 0.06],
-    4,
-  );
+  c.closePath();
 }
 // Painted tiles on its side, a flower where four of them meet. The face is left plain.
 function drawTiles(c, o) {
@@ -1360,4 +1176,4 @@ function swimInto(cv, f, here) {
   frame();
 }
 
-export { coil, flank, drawFish, halo, mouth, hangs, fitFish, paintInto, swimInto };
+export { coil, drawFish, halo, mouth, hangs, fitFish, paintInto, swimInto };
