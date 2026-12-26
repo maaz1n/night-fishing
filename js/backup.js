@@ -26,7 +26,7 @@ const plain = (v, k) =>
 function sound(o) {
   const f = fresh();
   if (!alike(o, f) || o.v !== 1 || !plain(o)) return false;
-  const { sp = {}, up = {}, open = 1, loc = 0, aquarium = {} } = o,
+  const { sp = {}, up = {}, open = 1, loc = 0, aquarium = {}, journal = {} } = o,
     { tanks = {}, fish = [], levels = {} } = aquarium;
   return (
     alike(up, f.up) &&
@@ -36,6 +36,9 @@ function sound(o) {
     whole(open, 1, WATERS.length) &&
     whole(loc, 0, open - 1) &&
     Object.entries(sp).every(([id, e]) => Object.hasOwn(BY, id) && isObj(e) && e.n > 0) &&
+    Object.values(journal).every(
+      (e) => isObj(e) && e.n > 0 && whole(e.loc, 0, WATERS.length - 1) && Number.isFinite(e.at),
+    ) &&
     alike(aquarium, f.aquarium) &&
     Object.entries(tanks).every(([i, t]) => whole(+i, 0, WATERS.length - 1) && isObj(t)) &&
     Object.values(levels).every((n) => whole(n, 0, 3)) &&

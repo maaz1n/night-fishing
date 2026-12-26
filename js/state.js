@@ -63,6 +63,9 @@ const fresh = () => ({
   finished: [], // the waters whose pages are finished and rewarded
   lseen: [], // lures looked at in Gear, so the rest are marked new
   hunt: {}, // for each hidden kind not yet sketched, how many fish have come to its lure instead
+  // the Night Journal: for each thing that has passed by, how many times (n), the water (loc) and the
+  // time (at) it was first seen, whether joining in added a line (more), and whether it has been read
+  journal: {},
   peek: 0, // 1 once the feather has gone on, 2 once the glimpse it earns has been seen
 });
 let S = fresh();
@@ -147,6 +150,10 @@ const G = {
   legendDone: false,
   moonT: 50,
   meteor: [],
+  pass: null, // what is passing by, and how long until the next
+  passNext: null,
+  passT: 100,
+  wink: 0, // how far the lantern is covered, to signal with
   fade: 0,
   cool: 0,
   plan: null,

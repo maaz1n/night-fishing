@@ -22,6 +22,8 @@ import {
 } from "./scene.js";
 import { LOCK, stroke, bump, BANDS, stands, lampR, inReeds, snapAt, slackAt, nextMove } from "./game.js";
 import { HANG, POOL, beam } from "./voyage.js";
+import { passFar, passUnder, passSurface } from "./passing-art.js";
+import { heave } from "./passing.js";
 import {
   wayBack,
   sighting,
@@ -162,6 +164,7 @@ function render() {
       c.stroke();
     }
     c.globalAlpha = 1;
+    passFar(c, sy, t);
   }
   // depth shafts of moonlight
   if (sy > -520) {
@@ -201,6 +204,7 @@ function render() {
     c.fill();
   }
   c.globalAlpha = 1;
+  passUnder(c, sy, t);
   bed(c, w, sy, t, off);
   hanging(c, sy, t);
   // hook light
@@ -312,7 +316,8 @@ function render() {
     shoal(c, sy, t);
   }
   // line & hook
-  const b = boat(c, sy, t);
+  passSurface(c, sy, t);
+  const b = boat(c, sy - heave(), t);
   if (G.hook > 0) {
     const tn = G.mode === "reel" ? G.ten : 0.4;
     c.strokeStyle = tn > 0.86 ? "#ff9d8e" : "rgba(240,246,255,.75)";
@@ -883,7 +888,8 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
     si = Math.sin(ro),
     out = [bx + (tip[0] * co - tip[1] * si) * s, by + (tip[0] * si + tip[1] * co) * s];
   if (by < -130 || by > H + 60) return out;
-  const lc = LAMP[wear.lamp || "amber"],
+  const dark = Math.max(G.dim, G.wink || 0),
+    lc = LAMP[wear.lamp || "amber"],
     pt = {
       midnight: ["#f4d586", "#365085"],
       red: ["#a8433f", "#7d2f35"],
@@ -896,10 +902,10 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
   c.rotate(ro);
   c.scale(s, s);
   // glow
-  const f = (0.92 + Math.sin(t * 7) * 0.03 + Math.sin(t * 3.1) * 0.04) * (1 - G.dim),
+  const f = (0.92 + Math.sin(t * 7) * 0.03 + Math.sin(t * 3.1) * 0.04) * (1 - dark),
     lg = c.createRadialGradient(-44, -46, 3, -44, -46, 120);
   lg.addColorStop(0, `rgba(${lc},${0.5 * f})`);
-  lg.addColorStop(0.35, `rgba(${lc},${0.16 * (1 - G.dim)})`);
+  lg.addColorStop(0.35, `rgba(${lc},${0.16 * (1 - dark)})`);
   lg.addColorStop(1, `rgba(${lc},0)`);
   c.fillStyle = lg;
   c.fillRect(-170, -170, 250, 250);
@@ -944,7 +950,7 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
   c.fillRect(-49, -58, 10, 3);
   c.fillRect(-48, -39, 8, 3);
   c.fillStyle = `rgb(${lc})`;
-  c.globalAlpha = 1 - G.dim * 0.8;
+  c.globalAlpha = 1 - dark * 0.8;
   c.beginPath();
   c.roundRect(-49, -55, 10, 16, wear.lamp === "pane" ? 1 : 3);
   c.fill();
@@ -1414,4 +1420,4 @@ function previewBoat(canvas, wear, t) {
   }
 }
 
-export { render, previewBoat, LAMP };
+export { render, boat, previewBoat, LAMP };

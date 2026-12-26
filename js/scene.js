@@ -5,6 +5,7 @@ import { A } from "./audio.js";
 import { toast, UI } from "./ui.js";
 import { tool, clearWay } from "./voyage.js";
 import { bigOne } from "./mastery.js";
+import { clearPassing } from "./passing.js";
 import { horizon } from "./voyage-art.js";
 import { lureWeight, hiddenIn } from "./lures.js";
 
@@ -383,6 +384,7 @@ function enterWater(i, quiet) {
   G.dim = 0;
   moor();
   clearWay();
+  clearPassing();
   buildWater();
   stock(true);
   G.still = G.flare = 0;

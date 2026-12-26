@@ -30,6 +30,8 @@ import { ITEM, NOTE_AT, FERRY, ferryN, found, unread, canSend, doodle } from "./
 import { enterWater, floorAt } from "./scene.js";
 import { TOP, current } from "./game.js";
 import { SIGHT, fare, charted, canPass, wayTip, canCross } from "./voyage.js";
+import { PASSING, written, journalOpen, unreadPages, canSignal } from "./passing.js";
+import { paintPage, paintBlank } from "./passing-art.js";
 import { chart, paintRelic } from "./voyage-art.js";
 
 /* ---------- Interface ---------- */
@@ -182,7 +184,7 @@ const UI = {
       m = G.mode;
     let h = "";
     if (this.sayT > 0) h = this.say;
-    else if (m === "idle" && !this.open)
+    else if (m === "idle" && !this.open && !canSignal())
       h =
         n < 3
           ? "Hold anywhere to lower your line"
@@ -293,6 +295,7 @@ const UI = {
     );
     dim.classList.toggle("skip", cr);
     if (dim.textContent !== dl) dim.textContent = dl;
+    $("signal").classList.toggle("away", !(canSignal() && !this.open && !G.fading && this.sayT <= 0));
     $("raise").classList.toggle("on", !!G.up);
     $("raise").classList.toggle("top", G.hook <= TOP + 0.05);
     if (this.shown !== S.coins) {
@@ -402,7 +405,7 @@ const UI = {
     document.querySelector("[data-open=map]").classList.toggle("dot", canPass(S.open));
     document.querySelector("[data-open=book]").classList.toggle(
       "dot",
-      Object.values(S.sp).some((e) => !e.w),
+      Object.values(S.sp).some((e) => !e.w) || unreadPages() > 0,
     );
     $("prog").textContent = S.caught ? `${seen()} of ${FISH.length} fish in your book` : "";
   },
@@ -553,7 +556,7 @@ const UI = {
     if (ferry) tabs.push([99, "Finds"]);
     if (!tabs.some((t) => t[0] === this.tab)) this.tab = S.loc;
     const hn = hiddenFound();
-    let h = `<p class="lead">${seen()} of ${FISH.length} fish sketched${hn ? `, and ${hn} of ${HIDDEN.length} hidden kinds` : ""}. ${S.caught} caught. ${S.aquarium.fish.length} at the museum.${S.moonlit ? ` ${FISH.filter((f) => S.sp[f.id] && S.sp[f.id].m).length} seen moonlit.` : ""}</p><div class="tabs">${tabs.map((t) => `<button data-t="${t[0]}" aria-pressed="${t[0] === this.tab}">${t[1]}</button>`).join("")}</div>`;
+    let h = `<p class="lead">${seen()} of ${FISH.length} fish sketched${hn ? `, and ${hn} of ${HIDDEN.length} hidden kinds` : ""}. ${S.caught} caught. ${S.aquarium.fish.length} at the museum.${S.moonlit ? ` ${FISH.filter((f) => S.sp[f.id] && S.sp[f.id].m).length} seen moonlit.` : ""}</p>${journalOpen() ? `<button class="lrow" id="toJournal">Night Journal<span class="${unreadPages() ? "n" : ""}">${unreadPages() ? "New" : `${written().length} of ${PASSING.length}`}</span></button>` : ""}<div class="tabs">${tabs.map((t) => `<button data-t="${t[0]}" aria-pressed="${t[0] === this.tab}">${t[1]}</button>`).join("")}</div>`;
     if (this.tab === 99) {
       const n = Object.keys(S.art).length;
       h += `<p class="lead">${n ? `${n} of ${RELICS.length} things from the old ferry. They go to the museum; you keep the drawings.` : "Things from the old ferry turn up in the weed out here. Look for a glint, stop beside it and wait."}</p><div class="grid">${RELICS.map((r) => `<div class="fishb" data-r="${r.id}"><canvas></canvas><b>${S.art[r.id] ? r.name : "Not yet found"}</b><span>${S.art[r.id] ? r.note : r.w < S.open ? `${WATERS[r.w].name}, ${r.d0} to ${r.d1}&nbsp;m` : "Further along"}</span></div>`).join("")}</div>`;
@@ -614,10 +617,54 @@ const UI = {
           this.re();
         }),
     );
+    if ($("toJournal"))
+      $("toJournal").onclick = () => {
+        A.tap();
+        this.open = "journal";
+        B.innerHTML = "";
+        B.scrollTop = 0;
+        this.journal(B);
+      };
     // keep the open page's tab in view
     const T = B.querySelector(".tabs"),
       p = T.querySelector("[aria-pressed=true]");
     if (p) T.scrollLeft = p.offsetLeft - T.offsetLeft - (T.clientWidth - p.offsetWidth) / 2;
+  },
+  // What has passed the boat. The newest page comes first
+  journal(B) {
+    $("sh").textContent = "Night Journal";
+    const got = written().sort((a, b) => S.journal[b.id].at - S.journal[a.id].at),
+      left = PASSING.filter((k) => !S.journal[k.id]),
+      day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    B.innerHTML = `<p class="lead">${
+      !got.length
+        ? "Not everything out here is a fish. Now and then something goes by, and all there is to do is look up."
+        : left.length
+          ? "For things that are not fish. The museum has not asked to buy it, and it is not for sale."
+          : "Every page is full. They still go by, whether anyone writes it down or not."
+    }</p>${got
+      .map((k) => {
+        const e = S.journal[k.id],
+          extra = k.more ? (e.more ? `<p>${k.more}</p>` : `<p class="nudge">${k.nudge}</p>`) : "";
+        return `<article class="page"><canvas data-page="${k.id}" aria-hidden="true"></canvas><h3>${k.name}</h3><time>${WATERS[e.loc].name}, ${day(e.at)}${e.n > 1 ? `. Seen ${e.n} times` : ""}</time><p>${k.text}</p>${extra}</article>`;
+      })
+      .join("")}${
+      left.length
+        ? `${got.length ? `<h2 class="sec">Empty pages</h2>` : ""}<div class="grid">${left.map((k) => `<div class="fishb blank"><canvas data-blank="${k.id}" aria-hidden="true"></canvas><b>Not yet seen</b><span>${k.hint}</span></div>`).join("")}</div>`
+        : ""
+    }<button class="wide alt" style="margin-top:18px">Back to sketchbook</button>`;
+    B.querySelectorAll("[data-page]").forEach((cv) => paintPage(cv, cv.dataset.page, S.journal[cv.dataset.page].loc));
+    B.querySelectorAll("[data-blank]").forEach((cv) => paintBlank(cv, cv.dataset.blank));
+    B.querySelector(".wide").onclick = () => {
+      A.tap();
+      this.open = "book";
+      this.re();
+    };
+    if (unreadPages()) {
+      for (const k of got) S.journal[k.id].read = 1;
+      save();
+      this.refresh();
+    }
   },
   one(B) {
     const f = BY[this.fid],

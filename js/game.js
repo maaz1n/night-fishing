@@ -28,6 +28,7 @@ import {
 } from "./scene.js";
 import { toast, UI } from "./ui.js";
 import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep, giveTicket } from "./voyage.js";
+import { passStep, rowPast } from "./passing.js";
 import { encounter, lureReach, peek } from "./lures.js";
 
 /* ---------- Rules ---------- */
@@ -118,6 +119,7 @@ function rowStep(dt) {
     G.bloom.px -= dx;
   }
   if (G.relic) G.relic.x -= dx;
+  rowPast(dx);
   if (G.parade) G.parade.x -= dx;
   if (G.bottle) {
     G.bottle.x -= dx;
@@ -416,7 +418,7 @@ function step(dt) {
   if (S.peek === 1 && !UI.open && !G.fading) peek();
   // bottle
   if (G.mode !== "title" && G.mode !== "cross") {
-    if (!G.bottle) {
+    if (!G.bottle && G.pass?.id !== "fisher") {
       if (!S.letters && S.caught >= 2 && G.bottleT > 9) G.bottleT = 9;
       G.bottleT -= dt;
       if (G.bottleT <= 0) {
@@ -424,9 +426,10 @@ function step(dt) {
         A.note(1320, { d: 0.5, g: 0.07 });
         A.note(1760, { t: 0.12, d: 0.7, g: 0.06 });
       }
-    } else G.bottle.x += (G.bottle.to - G.bottle.x) * Math.min(1, dt * 0.22);
+    } else if (G.bottle) G.bottle.x += (G.bottle.to - G.bottle.x) * Math.min(1, dt * 0.22);
   }
   waterStep(dt);
+  passStep(dt);
   // line
   if (G.hold) G.holdT += dt;
   const m = G.mode,
@@ -1239,6 +1242,7 @@ export {
   learnt,
   setHook,
   press,
+  splash,
   TOP,
   LOCK,
   stroke,

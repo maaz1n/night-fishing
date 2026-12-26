@@ -19,6 +19,7 @@ import { cv, resize, enterWater, moor, stock } from "./scene.js";
 import { press, raiseOn, raiseOff, release, bringUp, step, takeBottle, awayPay } from "./game.js";
 import { render } from "./render.js";
 import { UI } from "./ui.js";
+import { signal } from "./passing.js";
 import { clearWay, hangLamp, startCross, endCross } from "./voyage.js";
 
 /* ---------- Input and loop ---------- */
@@ -129,6 +130,11 @@ $("dim").onclick = () => {
   if (G.mode === "cross") endCross();
   else startCross();
   $("dim").blur();
+};
+$("signal").onclick = () => {
+  A.start();
+  signal();
+  $("signal").blur();
 };
 $("bX").onclick = () => UI.close();
 $("lureBtn").onclick = () => {

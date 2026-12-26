@@ -6,6 +6,7 @@ import { R, clamp, lerp, pick, seen, reunited, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { W, reach, offset, floorAt, beside, addFish, choose, stock } from "./scene.js";
 import { better, lureIn, learnt, setHook } from "./game.js";
+import { clearPassing } from "./passing.js";
 import { ferryN, routeReady } from "./letters.js";
 import { toast, UI } from "./ui.js";
 
@@ -393,6 +394,7 @@ function startCross() {
   G.fish = [];
   G.bottle = null;
   G.relic = G.hang = null;
+  clearPassing();
   UI.sayT = 0;
   document.getElementById("toasts").replaceChildren();
   [392, 330, 262].forEach((f, i) => A.note(f, { t: i * 0.4, a: 0.05, d: 1.6, g: 0.06 }));
