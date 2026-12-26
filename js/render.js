@@ -25,6 +25,7 @@ import { HANG, POOL, beam } from "./voyage.js";
 import { passFar, passUnder, passSurface } from "./passing-art.js";
 import { heave } from "./passing.js";
 import { auroraFar, auroraWall } from "./aurora.js";
+import { coveBed, coveFar } from "./cove.js";
 import { deepFar, deepWall } from "./deep.js";
 import { lakeFar, lakeBed } from "./lake.js";
 import { reefFar, reefWall } from "./reef.js";
@@ -192,6 +193,7 @@ function render() {
     }
     c.restore();
   }
+  if (S.loc === 0) coveFar(c, sy, t, off);
   if (S.loc === 2) lakeFar(c, off);
   if (S.loc === 3) {
     reefFar(c, off);
@@ -215,7 +217,8 @@ function render() {
   }
   c.globalAlpha = 1;
   passUnder(c, sy, t);
-  if (S.loc === 2) lakeBed(c, sy, t, off);
+  if (S.loc === 0) coveBed(c, sy, t, off);
+  else if (S.loc === 2) lakeBed(c, sy, t, off);
   else if (S.loc === 3) reefWall(c, sy, t, off);
   else if (S.loc === 4) deepWall(c, sy, t, off);
   else if (S.loc === 7) auroraWall(c, sy, t, off);

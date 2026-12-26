@@ -194,6 +194,122 @@ const hull = (c, x, size, color, u) => {
   shape(c, blend(color, DARK, 0.35), [27, 0], [33, -2], [35, 13], [28, 12]);
   c.restore();
 };
+// A chain. `along` gives the place this share of the way up it, where it is lost in the water.
+const chain = (c, u, along, links, iron, around) => {
+  for (let k = 0; k <= links; k++) {
+    const [x, y] = along(k / links),
+      [nx, ny] = along(k / links + 0.01),
+      turn = Math.atan2(ny - y, nx - x),
+      dim = blend(iron, around, (k / links) * 0.6);
+    if (k % 2) ring(c, x, y, 3.5 * u, 2 * u, dim, 1.2 * u, turn);
+    else oval(c, x, y, 3.3 * u, 0.85 * u, blend(dim, LIGHT, 0.1), turn);
+  }
+};
+// An anchor, with the bottom of its arms at 0, 7 and its ring at 0, -49
+const anchor = (c, iron, rand) => {
+  const metal = fade(
+    c,
+    -20,
+    -40,
+    20,
+    6,
+    [0, blend(iron, LIGHT, 0.22)],
+    [0.55, iron],
+    [1, blend(iron, DARK, 0.4)],
+  );
+  ring(c, 0, -49, 5, 5, blend(iron, DARK, 0.2), 2.6);
+  ring(c, -0.4, -49.4, 5, 5, veil(LIGHT, 0.16), 0.7);
+  shape(c, metal, [-2, -44], [2, -44], [3.6, 2], [-3.6, 2]);
+  // stock
+  shape(c, blend("#5b4a4c", iron, 0.4), [-16, -38], [16, -38], [14, -33.6], [-14, -33.6]);
+  line(c, veil(LIGHT, 0.18), 0.7, [-15, -37.4], [15, -37.4]);
+  // arms and flukes
+  form(c, metal, () => {
+    c.moveTo(-23, -17);
+    c.quadraticCurveTo(-17, 6, 0, 7);
+    c.quadraticCurveTo(17, 6, 23, -17);
+    c.quadraticCurveTo(14, -1, 0, -1.6);
+    c.quadraticCurveTo(-14, -1, -23, -17);
+  });
+  for (const side of [-1, 1])
+    shape(
+      c,
+      blend(iron, LIGHT, side < 0 ? 0.2 : 0.1),
+      [side * 24, -21],
+      [side * 27.6, -8.6],
+      [side * 13, -9],
+    );
+  for (let k = 0; k < 24; k++)
+    oval(
+      c,
+      (rand() - 0.5) * 5,
+      -42 + rand() * 44,
+      0.4 + rand() * 0.9,
+      0.4 + rand() * 0.7,
+      veil(k % 3 ? "#a5654a" : "#cfe0ea", 0.38),
+    );
+};
+// A lantern hanging from 0, 0
+const hung = (c) => {
+  line(c, "#0d1a3c", 1, [0, 0], [0, 4]);
+  ring(c, 0, 5.4, 2, 1.8, "#0d1a3c", 0.8);
+  shape(c, "#13214a", [-1.6, 6.4], [1.6, 6.4], [5, 10], [-5, 10]);
+  oval(c, 0, 14.6, 4, 5, "#e8a95e");
+  oval(c, 0, 14.8, 2.9, 3.9, "#f7cf88");
+  oval(c, 0, 15.6, 1.3, 2.3, "#fff0cc");
+  c.strokeStyle = "#0d1a3cc0";
+  c.lineWidth = 0.6;
+  c.beginPath();
+  c.ellipse(0, 14.6, 4.2, 5, 0, 0, TAU);
+  c.moveTo(0, 9.6);
+  c.lineTo(0, 19.6);
+  c.moveTo(-4.1, 14.6);
+  c.lineTo(4.1, 14.6);
+  c.stroke();
+  shape(c, "#13214a", [-3.6, 18.8], [3.6, 18.8], [4.4, 21], [-4.4, 21]);
+};
+// A crab pot standing at 0, 0, and the rope it was let down on
+const crabPot = (c, bed) => {
+  const slat = blend(bed, "#a08a72", 0.5),
+    deep = blend(slat, DARK, 0.45);
+  oval(c, 1, 0.6, 19, 3.4, veil(DARK, 0.34));
+  form(
+    c,
+    veil(DARK, 0.42),
+    () => {
+      c.moveTo(-16, 0);
+      c.lineTo(-16, -7);
+      c.bezierCurveTo(-15, -21, 15, -21, 16, -7);
+      c.lineTo(16, 0);
+    },
+    () => {
+      c.strokeStyle = veil("#c4cfe0", 0.2);
+      c.lineWidth = 0.45;
+      c.beginPath();
+      for (let k = -12; k < 13; k++) {
+        c.moveTo(k * 3 - 12, 0);
+        c.lineTo(k * 3 + 10, -22);
+        c.moveTo(k * 3 + 12, 0);
+        c.lineTo(k * 3 - 10, -22);
+      }
+      c.stroke();
+    },
+  );
+  for (const x of [-16, 0, 16]) line(c, x ? slat : deep, 1.9, [x, 0], [x, x ? -7 : -17]);
+  c.strokeStyle = slat;
+  c.lineWidth = 1.9;
+  c.beginPath();
+  c.moveTo(-16, -7);
+  c.bezierCurveTo(-15, -21, 15, -21, 16, -7);
+  c.stroke();
+  ring(c, 0, -7.4, 4, 4, blend(slat, LIGHT, 0.1), 1.1);
+  for (const y of [0, -7.4]) line(c, slat, 2, [-17, y], [y ? -5 : 17, y]);
+  line(c, slat, 2, [5, -7.4], [17, -7.4]);
+  line(c, veil(LIGHT, 0.2), 0.5, [-16, -0.7], [16, -0.7]);
+  rope(c, "#94876f", 1.3, 15, -9, 24, -14, 25, 0);
+  for (let k = 0; k < 3; k++)
+    ring(c, 27, 0.6 - k * 0.9, 6 - k, 2 - k * 0.3, blend("#94876f", bed, 0.25), 1.2);
+};
 const cove = {
   ripples: 0.55,
   back(c, s) {
@@ -357,60 +473,12 @@ const cove = {
         [0, 1].map(
           (i) => (1 - k) ** 2 * ends[0][i] + 2 * k * (1 - k) * ends[1][i] + k * k * ends[2][i],
         );
-    const links = Math.round(h / (5.2 * u));
-    for (let k = 0; k <= links; k++) {
-      const [x, y] = along(k / links),
-        [nx, ny] = along(k / links + 0.01),
-        turn = Math.atan2(ny - y, nx - x),
-        dim = blend(iron, water.water[0], (k / links) * 0.6);
-      if (k % 2) ring(c, x, y, 3.5 * u, 2 * u, dim, 1.2 * u, turn);
-      else oval(c, x, y, 3.3 * u, 0.85 * u, blend(dim, LIGHT, 0.1), turn);
-    }
+    chain(c, u, along, Math.round(h / (5.2 * u)), iron, water.water[0]);
     c.save();
     c.translate(ax, ay);
     c.rotate(0.2);
     c.scale(u, u);
-    const metal = fade(
-      c,
-      -20,
-      -40,
-      20,
-      6,
-      [0, blend(iron, LIGHT, 0.22)],
-      [0.55, iron],
-      [1, blend(iron, DARK, 0.4)],
-    );
-    ring(c, 0, -49, 5, 5, blend(iron, DARK, 0.2), 2.6);
-    ring(c, -0.4, -49.4, 5, 5, veil(LIGHT, 0.16), 0.7);
-    shape(c, metal, [-2, -44], [2, -44], [3.6, 2], [-3.6, 2]);
-    // stock
-    shape(c, blend("#5b4a4c", iron, 0.4), [-16, -38], [16, -38], [14, -33.6], [-14, -33.6]);
-    line(c, veil(LIGHT, 0.18), 0.7, [-15, -37.4], [15, -37.4]);
-    // arms and flukes
-    form(c, metal, () => {
-      c.moveTo(-23, -17);
-      c.quadraticCurveTo(-17, 6, 0, 7);
-      c.quadraticCurveTo(17, 6, 23, -17);
-      c.quadraticCurveTo(14, -1, 0, -1.6);
-      c.quadraticCurveTo(-14, -1, -23, -17);
-    });
-    for (const side of [-1, 1])
-      shape(
-        c,
-        blend(iron, LIGHT, side < 0 ? 0.2 : 0.1),
-        [side * 24, -21],
-        [side * 27.6, -8.6],
-        [side * 13, -9],
-      );
-    for (let k = 0; k < 24; k++)
-      oval(
-        c,
-        (rand() - 0.5) * 5,
-        -42 + rand() * 44,
-        0.4 + rand() * 0.9,
-        0.4 + rand() * 0.7,
-        veil(k % 3 ? "#a5654a" : "#cfe0ea", 0.38),
-      );
+    anchor(c, iron, rand);
     c.restore();
   },
   live(c, s) {
@@ -423,22 +491,7 @@ const cove = {
       c.rotate(swing);
       glow(c, 0, 13 * u, (58 + 3 * Math.sin(t * 1.7 + k * 2)) * u, "#ffc878", 0.52);
       c.scale(u, u);
-      line(c, "#0d1a3c", 1, [0, 0], [0, 4]);
-      ring(c, 0, 5.4, 2, 1.8, "#0d1a3c", 0.8);
-      shape(c, "#13214a", [-1.6, 6.4], [1.6, 6.4], [5, 10], [-5, 10]);
-      oval(c, 0, 14.6, 4, 5, "#e8a95e");
-      oval(c, 0, 14.8, 2.9, 3.9, "#f7cf88");
-      oval(c, 0, 15.6, 1.3, 2.3, "#fff0cc");
-      c.strokeStyle = "#0d1a3cc0";
-      c.lineWidth = 0.6;
-      c.beginPath();
-      c.ellipse(0, 14.6, 4.2, 5, 0, 0, TAU);
-      c.moveTo(0, 9.6);
-      c.lineTo(0, 19.6);
-      c.moveTo(-4.1, 14.6);
-      c.lineTo(4.1, 14.6);
-      c.stroke();
-      shape(c, "#13214a", [-3.6, 18.8], [3.6, 18.8], [4.4, 21], [-4.4, 21]);
+      hung(c);
       c.restore();
     });
     kelp(c, s, 0.012, 128, "#33707e", 3);
@@ -478,47 +531,7 @@ const cove = {
     );
     stones(c, s, 24, "#b9c6dc");
     // a crab pot, and the rope it was let down on
-    stand(c, s, 0.635, 6, -0.04, () => {
-      const slat = blend(water.bed, "#a08a72", 0.5),
-        deep = blend(slat, DARK, 0.45);
-      oval(c, 1, 0.6, 19, 3.4, veil(DARK, 0.34));
-      form(
-        c,
-        veil(DARK, 0.42),
-        () => {
-          c.moveTo(-16, 0);
-          c.lineTo(-16, -7);
-          c.bezierCurveTo(-15, -21, 15, -21, 16, -7);
-          c.lineTo(16, 0);
-        },
-        () => {
-          c.strokeStyle = veil("#c4cfe0", 0.2);
-          c.lineWidth = 0.45;
-          c.beginPath();
-          for (let k = -12; k < 13; k++) {
-            c.moveTo(k * 3 - 12, 0);
-            c.lineTo(k * 3 + 10, -22);
-            c.moveTo(k * 3 + 12, 0);
-            c.lineTo(k * 3 - 10, -22);
-          }
-          c.stroke();
-        },
-      );
-      for (const x of [-16, 0, 16]) line(c, x ? slat : deep, 1.9, [x, 0], [x, x ? -7 : -17]);
-      c.strokeStyle = slat;
-      c.lineWidth = 1.9;
-      c.beginPath();
-      c.moveTo(-16, -7);
-      c.bezierCurveTo(-15, -21, 15, -21, 16, -7);
-      c.stroke();
-      ring(c, 0, -7.4, 4, 4, blend(slat, LIGHT, 0.1), 1.1);
-      for (const y of [0, -7.4]) line(c, slat, 2, [-17, y], [y ? -5 : 17, y]);
-      line(c, slat, 2, [5, -7.4], [17, -7.4]);
-      line(c, veil(LIGHT, 0.2), 0.5, [-16, -0.7], [16, -0.7]);
-      rope(c, "#94876f", 1.3, 15, -9, 24, -14, 25, 0);
-      for (let k = 0; k < 3; k++)
-        ring(c, 27, 0.6 - k * 0.9, 6 - k, 2 - k * 0.3, blend("#94876f", water.bed, 0.25), 1.2);
-    });
+    stand(c, s, 0.635, 6, -0.04, () => crabPot(c, water.bed));
     scallop(c, s, 0.15, 9, 0.9, "#a98fa6", -0.3);
     scallop(c, s, 0.335, 13, 1.1, "#8f9cc0", 0.35);
     starfish(c, s, 0.215, 13, 1.05, "#b06a72", 0.4);
@@ -3451,21 +3464,28 @@ const sound = {
 const SCENES = { cove, marsh, lake, reef, deep, bay, city, sound };
 // The sea beds in the fishing scene have the same things on them
 export {
+  anchor,
   barrel,
   bones,
   brain,
+  chain,
+  crabPot,
   fence,
   frosted,
   fumes,
+  hung,
   iceLump,
   pine,
   plume,
+  scallop,
   seaPen,
   stack,
+  starfish,
   table,
   tubes,
   tubeWorm,
   vent,
+  whelk,
 };
 
 /* ----- putting them together ----- */

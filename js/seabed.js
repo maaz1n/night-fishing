@@ -46,6 +46,38 @@ const spark = (color) => {
   return sparks.get(color);
 };
 
+// A tuft of grass, thin and slow. `sway` draws one, with the start of the bed at x0, y0.
+const tuft = (rim, rand, x, spread, long, count = 15, colors) => {
+  const blades = Array.from({ length: count }, (_, k) => {
+    const q = x + (rand() + rand() - 1) * spread;
+    return {
+      x: q,
+      y: rim(q) + 4,
+      tall: long * (0.45 + rand() * 0.6),
+      lean: (rand() - 0.5) * 0.5,
+      shade: k % 2,
+    };
+  });
+  return { kind: "grass", x, y: rim(x), blades, colors };
+};
+const sway = (c, { x, y, blades, colors }, t, x0, y0) => {
+  if (x + x0 < -60 || x + x0 > W + 60 || y + y0 < -60 || y + y0 > H + 80) return;
+  c.lineCap = "round";
+  colors.forEach((color, shade) => {
+    c.strokeStyle = color;
+    c.lineWidth = 2.1 - shade * 0.4;
+    c.beginPath();
+    for (const b of blades) {
+      if (b.shade !== shade) continue;
+      const bx = b.x + x0,
+        by = b.y + y0,
+        lean = (b.lean + Math.sin(t * 0.7 + b.x / 40) * 0.13) * b.tall;
+      c.moveTo(bx, by);
+      c.quadraticCurveTo(bx + lean * 0.15, by - b.tall * 0.6, bx + lean, by - b.tall);
+    }
+    c.stroke();
+  });
+};
 // Whole screen pixels, so that tiles meet without a seam
 const cell = () => Math.round(128 * DPR) / DPR,
   snap = (n) => Math.round(n * DPR) / DPR;
@@ -175,4 +207,4 @@ function seabed({ rim, rimBack, rockAt, backAt, plan, depth, into, tall, edges, 
   return bed;
 }
 
-export { bedAt, clearBeds, reachOf, seabed, slopeOf, spark, waterAt };
+export { bedAt, clearBeds, reachOf, seabed, slopeOf, spark, sway, tuft, waterAt };

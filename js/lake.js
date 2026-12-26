@@ -2,7 +2,7 @@ import { WATERS } from "./data.js";
 import { calm, clamp, rng } from "./util.js";
 import { DPR, H, SURF, W, span } from "./scene.js";
 import { G } from "./state.js";
-import { bedAt, reachOf, seabed, slopeOf, waterAt as waterOf } from "./seabed.js";
+import { bedAt, reachOf, seabed, slopeOf, sway, tuft, waterAt as waterOf } from "./seabed.js";
 import { blend, curve, fade, form, line, oval, painting, rock, shape, veil } from "./tank-brush.js";
 import { fence, pine } from "./tank-scenes.js";
 
@@ -133,15 +133,8 @@ function plan() {
       }),
     );
   };
-  // grass, thin and slow
-  const grass = (x, spread, long, count = 15) => {
-    const blades = Array.from({ length: count }, (_, k) => {
-      const q = x + (rand() + rand() - 1) * spread;
-      return { x: q, y: rim(q) + 4, tall: long * (0.45 + rand() * 0.6), lean: (rand() - 0.5) * 0.5, shade: k % 2 };
-    });
-    const y = rim(x);
-    live.push({ x, y, blades, colors: [tone("#3f7690", y), tone("#5a9fae", y)] });
-  };
+  const grass = (x, spread, long, count) =>
+    live.push(tuft(rim, rand, x, spread, long, count, [tone("#3f7690", rim(x)), tone("#5a9fae", rim(x))]));
 
   // pale stones in drifts on the hillside, fewer further in
   for (let x = from; x < to; x = onward(x, 34 + rand() * 70)) {
@@ -258,24 +251,7 @@ const lake = seabed({
 function lakeBed(c, sy, t, off) {
   if (calm) t = 0;
   const { live, x0, y0 } = lake.draw(c, sy, off);
-  c.lineCap = "round";
-  for (const o of live) {
-    if (o.x + x0 < -60 || o.x + x0 > W + 60 || o.y + y0 < -60 || o.y + y0 > H + 80) continue;
-    o.colors.forEach((color, shade) => {
-      c.strokeStyle = color;
-      c.lineWidth = 2.1 - shade * 0.4;
-      c.beginPath();
-      for (const b of o.blades) {
-        if (b.shade !== shade) continue;
-        const x = b.x + x0,
-          y = b.y + y0,
-          lean = (b.lean + Math.sin(t * 0.7 + b.x / 40) * 0.13) * b.tall;
-        c.moveTo(x, y);
-        c.quadraticCurveTo(x + lean * 0.15, y - b.tall * 0.6, x + lean, y - b.tall);
-      }
-      c.stroke();
-    });
-  }
+  for (const o of live) sway(c, o, t, x0, y0);
 }
 
 export { lakeBed, lakeFar };
