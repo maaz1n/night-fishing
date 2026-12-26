@@ -89,12 +89,27 @@ function paintMinis(el) {
   });
 }
 // What a change does to the whole museum's income
+const setNote = (set) => (set === null ? "" : ` · Completes ${WATERS[set].name}`);
 function effect({ gain, set }) {
   const coins = Math.round(gain);
   const text = coins
     ? `<b class="${coins > 0 ? "gain" : "loss"}">${coins > 0 ? "+" : "−"}${fmt(Math.abs(coins))} coins/h</b>`
     : "Same income";
-  return text + (set === null ? "" : ` · Completes ${WATERS[set].name}`);
+  return text + setNote(set);
+}
+
+// Subtract the two numbers players see, so the picker and confirmation always agree.
+const hourlyChange = ({ before, after }) => Math.round(after) - Math.round(before);
+function incomeChange(change, compact = false) {
+  const coins = hourlyChange(change);
+  const amount = Math.abs(coins);
+  const unit = compact ? "" : amount === 1 ? " coin/h" : " coins/h";
+  const label = coins
+    ? `<b class="${coins > 0 ? "gain" : "loss"}">${coins > 0 ? "↑" : "↓"} ${fmt(amount)} ${coins > 0 ? "more" : "fewer"}${unit}</b>`
+    : compact
+      ? "No change"
+      : "No income change";
+  return compact ? label : label + setNote(change.set);
 }
 
 // Buttons bind only to the current page, even when a nested choice redraws it.
@@ -148,11 +163,10 @@ function showResidents(root) {
   const sheet = root.closest("dialog, #card, #body");
   sheet.scrollTop += root.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 6;
 }
-// `change` gives the forecast for choosing a fish, when choosing one changes the income.
-function residentList(root, fish, list, select, change) {
-  const perPage = 8,
-    changes = new Map(change ? fish.map((p) => [p, change(p)]) : []);
-  const sorts = change
+// For swaps and replacements, sort and label the choices using the same forecasts.
+function residentList(root, fish, list, select, changes, replacement = false) {
+  const perPage = replacement ? 6 : 8;
+  const sorts = changes
     ? {
         gain: ["Best change", (a, b) => changes.get(b).gain - changes.get(a).gain || a.uid - b.uid],
         ...orders,
@@ -173,7 +187,16 @@ function residentList(root, fish, list, select, change) {
   if (fish.length <= 4) {
     root.querySelector(".resident-tools").hidden = true;
     list.query = "";
-    list.sort = change ? "gain" : "oldest";
+    list.sort = changes ? "gain" : "oldest";
+  }
+  let selected;
+  function choose(p) {
+    if (!replacement) return select(p);
+    selected = p;
+    grid.querySelectorAll(".resident").forEach((card) => {
+      card.setAttribute("aria-pressed", String(+card.dataset.uid === p?.uid));
+    });
+    select(p);
   }
   input.value = list.query;
   sort.value = list.sort;
@@ -185,22 +208,31 @@ function residentList(root, fish, list, select, change) {
     const count = Math.ceil(matches.length / perPage);
     list.page = Math.max(0, Math.min(list.page, count - 1));
     const start = list.page * perPage;
+    const visible = matches.slice(start, start + perPage);
     const actions = [],
       button = controls(actions);
     page(
       grid,
-      matches
-        .slice(start, start + perPage)
-        .map((p) =>
-          button(
-            `${picture(p)}<b>${p.fav ? "♥ " : ""}${name(p)}</b><span>${p.cm} cm · ${quality(p)}</span><span>${changes.has(p) ? effect(changes.get(p)) : `${appeal(p)} appeal`}</span>`,
-            () => select(p),
+      visible
+        .map((p) => {
+          const change = changes?.get(p);
+          const detail = replacement
+            ? incomeChange(change, true)
+            : change
+              ? effect(change)
+              : `${appeal(p)} appeal`;
+          return button(
+            `${picture(p)}<b>${p.fav ? "♥ " : ""}${name(p)}</b><span>${p.cm} cm${replacement ? "<br>" : " · "}${quality(p)}</span><span>${detail}</span>`,
+            () => choose(p),
             "resident",
-          ),
-        )
+            false,
+            replacement ? `data-uid="${p.uid}"` : "",
+          );
+        })
         .join("") || '<p role="status">No matching fish.</p>',
       actions,
     );
+    if (replacement) choose(visible.includes(selected) ? selected : visible[0]);
     pages.hidden = count <= 1;
     prev.disabled = !list.page;
     next.disabled = list.page + 1 >= count;
@@ -262,7 +294,7 @@ export function catchActions(p) {
   const release = '<button class="wide alt">Release fish</button>';
   if (!best)
     return `<div class="foot">${release}<button class="wide" id="chooseHome">Keep in aquarium<small>${appeal(p)} appeal</small></button></div>`;
-  const quick = `<button class="wide" data-keep="${best.i}">Keep in ${tankName(best.i)}<small>${appeal(p)} appeal · ${effect(best.change)}</small></button>`;
+  const quick = `<button class="wide" data-keep="${best.i}">Keep in ${tankName(best.i)}<small>${appeal(p)} appeal · ${incomeChange(best.change)}</small></button>`;
   const single = destinations().length === 1;
   if (single && !residents(best.i).some((q) => q.id === p.id))
     return `<div class="foot">${release}${quick}</div>`;
@@ -270,85 +302,117 @@ export function catchActions(p) {
     <button class="wide alt" id="chooseHome">${single ? "Replace…" : "Choose another tank"}</button>
     ${quick}</div>`;
 }
-export function chooseTank(el, p, finish, back, replace) {
+// A card only selects a resident. The release button acts on the visible selection.
+function replacementList(root, fish, changes, place) {
+  const preview = root.querySelector(".income-preview"),
+    release = root.querySelector(".danger"),
+    ready = tapGuard();
+  const select = (old) => {
+    release.hidden = preview.hidden = !old;
+    if (!old) {
+      release.onclick = null;
+      return;
+    }
+    const change = changes.get(old);
+    const fed = Object.values(S.aquarium.tanks).some((tank) => tank.fed > Date.now());
+    preview.innerHTML = `<small>Museum income${fed ? " before feeding bonuses" : ""}</small>
+      <strong>${fmt(change.before)} → ${fmt(change.after)} coins/h</strong>
+      ${incomeChange(change)}`;
+    release.onclick = () => {
+      if (ready()) place(old.tank, old);
+    };
+  };
+  residentList(
+    root.querySelector(".residents"),
+    fish,
+    { sort: "gain", query: "", page: 0 },
+    select,
+    changes,
+    true,
+  );
+}
+
+export function chooseTank(el, p, finish, back) {
   const actions = [],
     btn = controls(actions),
-    groups = [];
-  let html = `${picture(p)}<h2>${displayName(p)}</h2>${lead(info(p))}`;
+    groups = [],
+    changes = new Map();
   const place = (i, old) => {
     if (keep(p, i, old?.uid)) finish(i);
   };
-  const trading = (old) =>
-    forecast([
-      [p, old.tank],
-      [old, null],
-    ]);
-  if (replace) {
-    html +=
-      lead(
-        `Release ${name(replace)} from ${tankName(replace.tank)}? You won’t be paid again, and this cannot be undone.`,
-      ) +
-      lead(info(replace) + "<br>" + effect(trading(replace))) +
-      btn("Release and replace", () => place(replace.tank, replace), "wide danger") +
-      btn("Keep my resident", () => chooseTank(el, p, finish, back), "wide alt");
-  } else {
-    html += lead("Choose a home.");
-    // Put every available home before the list of possible replacements.
-    const available = availableHomes(p);
-    for (const { i, change } of available)
+  const available = availableHomes(p);
+  const choices = available.map(({ i, change }) => ({ i, change, gain: change.gain }));
+  for (const i of destinations()) {
+    const full = !room(i);
+    const fish = residents(i).filter((q) => full || q.id === p.id);
+    if (!fish.length) continue;
+    for (const old of fish) {
+      changes.set(
+        old,
+        forecast([
+          [p, i],
+          [old, null],
+        ]),
+      );
+    }
+    const gain = Math.max(...fish.map((old) => changes.get(old).gain));
+    choices.push({ i, full, fish, gain });
+  }
+  // Rank each tank by its best replacement. On a tie, keep the open space first.
+  choices.sort((a, b) => b.gain - a.gain);
+  const single = choices.length === 1 && choices[0].full;
+  let html = `<div class="catch-picker">
+    <div class="picker-head">
+      ${btn("‹ Catch", back, "picker-back", false, 'aria-label="Back to catch"')}
+      <h3>${single ? tankName(choices[0].i) + " · Full" : "Choose a home"}</h3>
+    </div>
+    <div class="new-catch">${picture(p)}
+      <div><h2>${displayName(p)}</h2>${lead(info(p))}</div>
+    </div>`;
+  for (const choice of choices) {
+    const { i, full, fish, change } = choice;
+    if (!fish) {
       html += row(
         tankName(i),
-        `${occupancy(i)} · ${i === HOLD ? "Off display" : effect(change)}`,
+        `${occupancy(i)} · ${i === HOLD ? "Off display · " : ""}${incomeChange(change)}`,
         btn("Keep here", () => place(i)),
       );
-    const price = storagePrice();
-    if (!available.length && price != null) {
-      html += row(
-        "Add 4 holding spaces",
-        `Keep this fish off display. You have ${fmt(S.coins)} coins.`,
+      continue;
+    }
+    groups.push(fish);
+    const cards = `<div class="replacement">
+      <div class="replace-title"><h3>Replace which fish?</h3><small>Change in coins/h</small></div>
+      <div class="residents"></div>
+      <div class="income-preview" aria-live="polite"></div>
+      <button class="wide danger" hidden>Release and replace</button>
+    </div>`;
+    html += single
+      ? cards
+      : `<details class="replace-list"${choice === choices[0] ? " open" : ""}>
+          <summary>Replace in ${tankName(i)} · ${full ? "Full" : occupancy(i)}</summary>${cards}</details>`;
+  }
+  const price = storagePrice();
+  if (!available.length && price != null) {
+    html += `<details class="holding-offer">
+      <summary>Add 4 holding spaces <b>${fmt(price)} coins</b></summary>` +
+      row(
+        "Keep off display",
+        `No income change. You have ${fmt(S.coins)} coins.`,
         btn(
-          `Buy & keep<br>${fmt(price)} coins`,
+          "Buy & keep",
           () => {
             if (buyStorageAndKeep(p, price)) finish(HOLD);
           },
           "buy",
           S.coins < price,
         ),
-      );
-    }
-    html += btn("Back to catch", back, "wide alt");
-    for (const i of destinations()) {
-      const can = room(i);
-      const candidates = residents(i).filter((q) => !can || q.id === p.id);
-      if (!candidates.length) continue;
-      if (candidates.length > 4) {
-        groups.push(candidates);
-        html += `<details class="replace-list"><summary>Replace in ${tankName(i)} · ${occupancy(i)}</summary><div class="residents"></div></details>`;
-        continue;
-      }
-      html += `<h3 class="replace-title">${tankName(i)}${can ? "" : " · Full"}</h3>`;
-      const changes = candidates.map((old) => [old, trading(old)]);
-      changes.sort((x, y) => y[1].gain - x[1].gain);
-      for (const [old, change] of changes)
-        html += row(
-          name(old),
-          `${old.cm} cm · ${quality(old)}<br>${i === HOLD ? "Off display" : effect(change)}`,
-          btn("Replace…", () => chooseTank(el, p, finish, back, old), "buy alt"),
-          picture(old),
-        );
-    }
+      ) + "</details>";
   }
-  page(el, html, actions, true);
-  el.querySelectorAll(".residents").forEach((root, index) => {
-    residentList(
-      root,
-      groups[index],
-      { sort: "gain", query: "", page: 0 },
-      (old) => chooseTank(el, p, finish, back, old),
-      trading,
-    );
+  page(el, html + "</div>", actions, true);
+  el.querySelectorAll(".replacement").forEach((root, index) => {
+    replacementList(root, groups[index], changes, place);
   });
-  el.querySelector(replace ? ".alt" : "button:not(:disabled)").focus({ preventScroll: true });
+  el.querySelector(".picker-back").focus({ preventScroll: true });
 }
 
 // `openSketch` shows a species in the sketchbook, and `start` is the exhibit to come back to,
@@ -1222,20 +1286,22 @@ export function museum(el, saveChanges, openSketch, start) {
         lead(`Choose a fish from ${tankName(dest)} to trade places with ${name(p)}.`) +
         '<div class="residents"></div>',
     );
+    const fish = residents(dest);
+    const change = (q) =>
+      forecast([
+        [p, dest],
+        [q, p.tank],
+      ]);
     residentList(
       dialog.querySelector(".residents"),
-      residents(dest),
+      fish,
       { sort: "gain", query: "", page: 0 },
       (q) =>
         commit(
           () => swap(p, q),
           () => visit(dest),
         ),
-      (q) =>
-        forecast([
-          [p, dest],
-          [q, p.tank],
-        ]),
+      new Map(fish.map((q) => [q, change(q)])),
     );
   }
   function decorate(i, scroll = 0) {

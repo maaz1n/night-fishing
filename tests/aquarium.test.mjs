@@ -61,6 +61,7 @@ const {
 } = await import("../js/aquarium.js");
 
 const { askTitle, askLine, askGoal, askFrom } = await import("../js/visitors.js");
+const { chooseTank } = await import("../js/museum.js");
 
 let time;
 const close = (n, expected) => assert.ok(Math.abs(n - expected) < 1e-7, `${n} != ${expected}`);
@@ -481,16 +482,110 @@ test("quick keep never replaces a resident or sends a catch to holding", () => {
   assert.equal(fish.uid, undefined);
 });
 
+// The picker fills its grids and previews after mounting the tank sections.
+function picker(p) {
+  const preview = {}, release = {}, input = {};
+  const pages = { querySelectorAll: () => [{}, {}], querySelector: () => ({}) };
+  const grid = {
+    querySelectorAll(selector) {
+      if (selector === "[data-act]") {
+        this.buttons = [...this.innerHTML.matchAll(/data-act="(\d+)" data-uid="(\d+)"/g)].map(
+          ([, act, uid]) => ({
+            dataset: { act, uid },
+            setAttribute(key, value) { this[key] = value; },
+          }),
+        );
+        return this.buttons;
+      }
+      return selector === ".resident" ? this.buttons : [];
+    },
+  };
+  const parts = {
+    ".income-preview": preview,
+    ".danger": release,
+    ".resident-grid": grid,
+    ".resident-pages": pages,
+    input,
+  };
+  const card = {
+    querySelectorAll: (selector) => selector === ".replacement" ? [card] : [],
+    querySelector: (selector) => parts[selector] || { focus() {} },
+  };
+  // The inner resident list uses its own container.
+  parts[".residents"] = { querySelector: card.querySelector };
+  chooseTank(card, p, () => {}, () => {});
+  return { html: card.innerHTML, grid, preview, release, input };
+}
+
+test("a card previews the selection and one press replaces exactly that resident", (t) => {
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  for (const id of ["mack", "sprat", "mack"]) keep(caught(id), 0);
+  const fish = caught("flound");
+  const { html, grid, preview, release } = picker(fish);
+  assert.match(html, /Back to catch.*Replace which fish.*Change in coins\/h/s);
+  assert.match(html, />Release and replace<\/button>.*Add 4 holding spaces/s);
+  assert.match(grid.innerHTML, /Silver Sprat.*↑ 30 more.*Dusk Mackerel.*↑ 29 more/s);
+  assert.doesNotMatch(grid.innerHTML, /Best for income/);
+  assert.match(preview.innerHTML, /28 → 58 coins\/h.*↑ 30 more coins\/h/s);
+  assert.equal(grid.buttons[0]["aria-pressed"], "true");
+  release.onclick();
+  now = 500;
+  grid.buttons[2].onclick();
+  assert.equal(grid.buttons[0]["aria-pressed"], "false");
+  assert.equal(grid.buttons[2]["aria-pressed"], "true");
+  assert.match(preview.innerHTML, /28 → 57 coins\/h.*↑ 29 more coins\/h/s);
+  assert.equal(fish.uid, undefined);
+  const [first, sprat] = residents(0);
+  release.onclick();
+  assert.deepEqual(residents(0), [first, sprat, fish]);
+});
+
+test("the best choice comes first across open spaces and replacement groups", () => {
+  for (const id of ["sprat", "mack", "mack"]) keep(caught(id), 0);
+  upgrade("hold");
+  assert.match(picker(caught("flound")).html, /Little Tank.*Holding tanks/s);
+  assert.match(picker(caught("sprat")).html, /Holding tanks.*Keep here.*Little Tank/s);
+  sketch(5);
+  expand(1);
+  assert.match(picker(caught("flound")).html, /Little Tank.*Harbour Tank.*Holding tanks/s);
+  for (const id of ["sprat", "sprat", "sprat", "sprat", "sprat"]) keep(caught(id), 1);
+  const { html, input, release, grid } = picker(caught("flound"));
+  assert.match(html, /<details class="replace-list" open>.*Harbour Tank.*Little Tank/s);
+  assert.equal(grid.buttons.length, 5);
+  input.value = "no match";
+  input.oninput();
+  assert.ok(release.hidden);
+  assert.equal(release.onclick, null);
+});
+
+test("losses and unchanged income match the displayed totals even while fed", () => {
+  for (const id of ["sprat", "mack", "mack"]) keep(caught(id), 0);
+  feed(0);
+  const fish = caught("sprat");
+  const { grid, preview } = picker(fish);
+  assert.match(grid.innerHTML, /Silver Sprat.*No change.*Dusk Mackerel.*↓ 2 fewer/s);
+  assert.match(preview.innerHTML, /28 → 28 coins\/h.*No income change/s);
+  // 27.75 to 26.4 rounds to 28 to 26, even though the exact loss is only 1.35.
+  grid.buttons[1].onclick();
+  assert.match(preview.innerHTML, /28 → 26 coins\/h.*↓ 2 fewer coins\/h/s);
+  assert.match(preview.innerHTML, /before feeding bonuses/);
+  upgrade("hold");
+  assert.match(picker(fish).html, /Choose a home.*Off display · No income change/s);
+});
+
 test("forecasts match what then happens, and announce a finished set", () => {
   museumOf([["perch"], [], waterOf(1).slice(1)]);
   scenery(2, 1);
   const last = caught("minnow");
-  const { gain, set } = forecast([[last, 2]]);
-  assert.equal(set, 1);
-  assert.deepEqual(bestHome(last), { i: 2, change: { gain, set } });
+  const change = forecast([[last, 2]]);
+  assert.equal(change.set, 1);
+  assert.deepEqual(bestHome(last), { i: 2, change });
   const before = rate();
+  close(change.before, before);
   keep(last, 2);
-  close(rate() - before, gain);
+  close(change.after, rate());
+  close(rate() - before, change.gain);
   const [perch] = residents(0),
     [carp] = residents(2),
     trade = forecast([

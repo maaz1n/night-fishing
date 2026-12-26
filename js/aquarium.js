@@ -286,9 +286,13 @@ export function forecast(changes) {
   for (const [p, tank] of changes) if (tank !== null) next.push({ ...p, tank });
   const [p, tank] = changes[0],
     w = BY[p.id].w,
-    done = tank !== null && tank !== HOLD && kindsFrom(next, tank, w) === 8;
+    done = tank !== null && tank !== HOLD && kindsFrom(next, tank, w) === 8,
+    before = rate(now, undefined, Infinity),
+    after = rate(next, undefined, Infinity);
   return {
-    gain: rate(next, undefined, Infinity) - rate(now, undefined, Infinity),
+    before,
+    after,
+    gain: after - before,
     set: done && kindsFrom(now, tank, w) < 8 ? w : null,
   };
 }
@@ -306,7 +310,7 @@ export function bestHome(p) {
   if (
     second &&
     second.i !== HOLD &&
-    Math.round(first.change.gain) === Math.round(second.change.gain)
+    Math.round(first.change.after) === Math.round(second.change.after)
   )
     return;
   return first;
