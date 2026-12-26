@@ -17,7 +17,7 @@ import {
 } from "./fins.js";
 import { FINERY, drawLace, thread } from "./finery.js";
 import { LEGENDS, drawFerry } from "./legends.js";
-import { drawCrab, drawNaut, drawOcto, drawPony, drawSquid } from "./oddities.js";
+import { drawCrab, drawFlounder, drawNaut, drawOcto, drawPony, drawSquid } from "./oddities.js";
 
 /* ---------- Drawing fish ---------- */
 // The light around a fish that glows
@@ -111,6 +111,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
       o,
       C,
       flat,
+      lit: f.lit,
       t,
       w,
       gulp,
@@ -157,9 +158,11 @@ function drawFish(c, f, L, t, mode, col, pose) {
   };
   if (f.form === "eel") {
     drawEel(c, k, coil(o, t, stroke));
+  } else if (f.form === "ray" && o.flat) {
+    drawFlounder(c, k);
   } else if (f.form === "ray") {
-    const fl = o.flat ? 0 : Math.sin(t * 2.4) * 0.07 * stroke,
-      ht = o.flat ? 0.27 + Math.sin(t * 8) * 0.018 * power : 0.3;
+    const fl = Math.sin(t * 2.4) * 0.07 * stroke,
+      ht = 0.3;
     if (o.lace) drawLace(c, k, ht + fl, ht + fl * 0.5);
     else if (o.panes) drawFerry(c, k, ht + fl, ht + fl * 0.5);
     else {
@@ -167,24 +170,11 @@ function drawFish(c, f, L, t, mode, col, pose) {
       c.lineWidth = 0.022;
       c.beginPath();
       c.moveTo(-0.2, 0);
-      c.quadraticCurveTo(-0.4, 0.03 + w * 0.05, o.flat ? -0.36 : -0.52, w * 0.1);
+      c.quadraticCurveTo(-0.4, 0.03 + w * 0.05, -0.52, w * 0.1);
       c.stroke();
-      if (o.flat) {
-        c.fillStyle = C("f");
-        c.beginPath();
-        c.moveTo(-0.3, 0);
-        c.lineTo(-0.5, -0.12 + w * 0.05);
-        c.lineTo(-0.46, 0);
-        c.lineTo(-0.5, 0.12 + w * 0.05);
-        c.fill();
-        c.beginPath();
-        c.ellipse(0.03, 0, 0.4, ht, 0, 0, TAU);
-        c.fill();
-      }
       c.fillStyle = C("c");
       c.beginPath();
-      if (o.flat) c.ellipse(0.04, 0, 0.35, ht * 0.8, 0, 0, TAU);
-      else if (o.vein) leafEdge(c, ht + fl, ht + fl * 0.5);
+      if (o.vein) leafEdge(c, ht + fl, ht + fl * 0.5);
       else {
         c.moveTo(0.42, 0);
         c.bezierCurveTo(0.34, -0.1, 0.22, -0.12, 0.06, -ht - fl);
@@ -198,28 +188,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.save();
         c.clip();
         const r = rng(f.name.length * 97);
-        if (o.flat) {
-          [
-            ["#6fa08e", 0.12, -0.09],
-            ["#c9705e", -0.1, 0.07],
-            ["#d9b765", 0.0, -0.15],
-            ["#7d86b5", 0.2, 0.1],
-            ["#c9a0b0", -0.18, -0.08],
-          ].forEach((p) => {
-            c.fillStyle = p[0];
-            c.beginPath();
-            c.moveTo(p[1] - 0.06, p[2] - 0.05);
-            c.lineTo(p[1] + 0.06, p[2] - 0.06);
-            c.lineTo(p[1] + 0.055, p[2] + 0.05);
-            c.lineTo(p[1] - 0.05, p[2] + 0.055);
-            c.fill();
-            c.strokeStyle = "#fff8";
-            c.lineWidth = 0.008;
-            c.setLineDash([0.018, 0.016]);
-            c.stroke();
-            c.setLineDash([]);
-          });
-        } else if (o.vein) {
+        if (o.vein) {
           c.strokeStyle = o.a;
           c.lineWidth = 0.011;
           c.beginPath();

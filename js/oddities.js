@@ -1,7 +1,7 @@
-import { TAU } from "./util.js";
+import { mix, rng, TAU } from "./util.js";
 import { thread, wash } from "./finery.js";
 
-/* ---------- One of each: pony, squid, crab, octopus and nautilus ---------- */
+/* ---------- One of each: pony, squid, crab, octopus, nautilus and flounder ---------- */
 // drawFish calls these as it does the ones in creatures.js, with the canvas already scaled to a
 // creature one long and what it knows in `k`.
 
@@ -805,4 +805,273 @@ function drawNaut(c, k) {
   k.eye(0.215, 0.05, 0.038);
 }
 
-export { drawCrab, drawNaut, drawOcto, drawPony, drawSquid };
+/* ----- Patchwork Flounder ----- */
+// Seen from above. Its upper edge from the snout to the tail; the lower one is the same.
+const EDGE = [
+    ...curve([0.425, 0], [0.385, -0.085], [0.26, -0.208], [0.06, -0.208], 22),
+    ...curve([0.06, -0.208], [-0.13, -0.208], [-0.2, -0.05], [-0.31, -0.042], 22).slice(1),
+  ],
+  // which way is out at each of those points
+  OUTWARD = EDGE.map((_, i) => {
+    const [ax, ay] = EDGE[Math.max(0, i - 1)],
+      [bx, by] = EDGE[Math.min(EDGE.length - 1, i + 1)],
+      long = Math.hypot(bx - ax, by - ay);
+    return [(ay - by) / long, (bx - ax) / long];
+  }),
+  THREAD = "#c9705e",
+  COTTON = "#fff4dc";
+// Its cloth and thread fade in moonlight.
+const dye = (k, color) => (k.lit ? mix(color, "#eef3ff", 0.62) : color);
+const flounderBody = (c, down = 0) => {
+  EDGE.forEach(([x, y], i) => (i ? c.lineTo(x, y + down) : c.moveTo(x, y + down)));
+  c.quadraticCurveTo(-0.352, down, -0.31, 0.042 + down);
+  for (let i = EDGE.length - 1; i >= 0; i--) c.lineTo(EDGE[i][0], down - EDGE[i][1]);
+  c.closePath();
+};
+// The fin down one side, as the root and tip of each ray. A ripple runs along it.
+const frill = (k, m) =>
+  Array.from({ length: 17 }, (_, n) => {
+    const i = 9 + n * 2,
+      [x, y] = EDGE[i],
+      [nx, ny] = OUTWARD[i],
+      ripple = Math.min(1, n / 3) * Math.sin(k.t * 5 - n * 0.95 + m) * 0.0042 * (1 + k.stroke),
+      far = 0.078 * Math.sin(Math.PI * (0.012 + (n / 16) * 0.988)) ** 0.62 + 0.003 + ripple;
+    return [
+      [x, -m * y],
+      [x + nx * far - far * 0.32, -m * (y + ny * far)],
+    ];
+  });
+// Short stitches across a line of points
+const stitch = (c, points, color, half) => {
+  c.beginPath();
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1],
+      [bx, by] = points[i],
+      long = Math.hypot(bx - ax, by - ay),
+      n = Math.max(1, Math.round(long / 0.021)),
+      dx = (bx - ax) / long,
+      dy = (by - ay) / long;
+    for (let j = 0; j < n; j++) {
+      const far = ((j + 0.5) / n) * long,
+        x = ax + dx * far,
+        y = ay + dy * far;
+      c.moveTo(x - dy * half - dx * 0.002, y + dx * half - dy * 0.002);
+      c.lineTo(x + dy * half + dx * 0.002, y - dx * half + dy * 0.002);
+    }
+  }
+  thread(c, color, 0.0065, 0.95);
+};
+// A piece of cloth, with its pattern drawn from the middle of it
+const cloth = (c, k, points, color, pattern) => {
+  const edge = () => {
+    c.beginPath();
+    for (const p of points) c.lineTo(...p);
+    c.closePath();
+  };
+  edge();
+  fill(c, dye(k, color));
+  c.save();
+  c.clip();
+  pattern();
+  c.restore();
+  edge();
+  thread(c, INK, 0.005, 0.25);
+};
+// Stripes this far apart, up and down or across
+const stripes = (c, gap, width, alpha, across) => {
+  c.beginPath();
+  for (let i = -5; i < 6; i++) {
+    c.moveTo(...(across ? [-0.13, i * gap] : [i * gap, -0.13]));
+    c.lineTo(...(across ? [0.13, i * gap] : [i * gap, 0.13]));
+  }
+  thread(c, COTTON, width, alpha);
+};
+const patch = (c, k, [x, y, w, h, turn], color, pattern) => {
+  const points = [
+    [-w, -h * 0.94],
+    [w * 0.95, -h],
+    [w, h * 0.93],
+    [-w * 0.92, h],
+  ];
+  c.save();
+  c.translate(x, y);
+  c.rotate(turn);
+  cloth(c, k, points, color, pattern);
+  stitch(c, [...points, points[0]], COTTON, 0.0095);
+  c.restore();
+};
+function drawFlounder(c, k) {
+  const { o, C, flat, t, w, gulp, pose } = k,
+    tail = (u, far) => {
+      const a = Math.PI + (u - 0.5) * 1.25;
+      return [-0.27 + Math.cos(a) * far, Math.sin(a) * far + w * 0.217 * far];
+    };
+  // its tail, a fan of seven rays
+  c.beginPath();
+  c.moveTo(-0.27, -0.036);
+  c.lineTo(...tail(1, 0.216));
+  for (let i = 6; i >= 0; i--)
+    c.quadraticCurveTo(...tail((i + 0.5) / 7, 0.241), ...tail(i / 7, i ? 0.225 : 0.216));
+  c.lineTo(-0.27, 0.036);
+  c.closePath();
+  fill(c, C("f"));
+  const fins = [-1, 1].map((m) => frill(k, m));
+  for (const rays of fins) {
+    c.beginPath();
+    c.moveTo(...rays[0][0]);
+    c.lineTo(...rays[0][1]);
+    for (let i = 1; i < rays.length; i++) {
+      const [ax, ay] = rays[i - 1][1],
+        [bx, by] = rays[i][1];
+      c.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + Math.sign(by) * 0.012, bx, by);
+    }
+    c.lineTo(...rays.at(-1)[0]);
+    c.closePath();
+    fill(c, C("f"));
+  }
+  if (!flat && k.rays) {
+    c.beginPath();
+    for (let i = 1; i < 7; i++) {
+      c.moveTo(...tail(i / 7, 0.05));
+      c.lineTo(...tail(i / 7, 0.2));
+    }
+    for (const [[ax, ay], [bx, by]] of fins.flat()) {
+      c.moveTo(ax, ay);
+      c.lineTo(ax + (bx - ax) * 0.86, ay + (by - ay) * 0.86);
+    }
+    thread(c, INK, 0.006, 0.22);
+  }
+  c.beginPath();
+  flounderBody(c);
+  fill(c, C("c"));
+  if (!flat) {
+    c.save();
+    c.clip();
+    // speckles and pale rings, to match the sea bed
+    const r = rng(77);
+    c.beginPath();
+    for (let i = 0; i < 46; i++)
+      oval(c, -0.26 + r() * 0.44, -0.19 + r() * 0.38, 0.004 + r() * 0.009);
+    wash(c, k, "f", 0.42);
+    c.beginPath();
+    for (const [x, y, size] of [
+      [-0.02, 0.15, 0.022],
+      [-0.2, 0.05, 0.02],
+      [-0.11, 0.1, 0.017],
+      [0.13, -0.155, 0.017],
+      [-0.235, -0.02, 0.013],
+    ])
+      oval(c, x, y, size);
+    wash(c, k, "b", 0.35);
+    thread(c, o.b, 0.009, 0.95);
+    // light along one side of it, and shade along the other
+    const whole = c.globalAlpha;
+    for (const [down, color, alpha] of [
+      [0.022, "#fff", 0.2],
+      [-0.02, INK, 0.12],
+    ]) {
+      c.beginPath();
+      c.rect(-1, -1, 2, 2);
+      flounderBody(c, down);
+      c.globalAlpha = whole * alpha;
+      c.fillStyle = color;
+      c.fill("evenodd");
+    }
+    c.globalAlpha = whole;
+    c.restore();
+    // two old patches
+    patch(c, k, [0.1, 0.145, 0.055, 0.042, 0.14], "#7d86b5", () => stripes(c, 0.024, 0.008, 0.6));
+    patch(c, k, [-0.17, -0.045, 0.05, 0.044, -0.1], "#d9b765", () => {
+      c.beginPath();
+      for (let i = -2; i < 3; i++)
+        for (let j = -2; j < 3; j++) oval(c, i * 0.03 + (j & 1) * 0.015, j * 0.026, 0.0068);
+      wash(c, { C: () => COTTON }, "", 0.8);
+    });
+    // a hole in its fin, darned
+    c.save();
+    c.translate(-0.1, 0.19);
+    c.rotate(0.35);
+    c.beginPath();
+    oval(c, 0, 0, 0.038, 0.03);
+    fill(c, dye(k, THREAD));
+    c.beginPath();
+    for (let i = -4; i < 5; i++) {
+      const long = Math.sqrt(1 - (i / 4.6) ** 2);
+      c.moveTo(i * 0.0085, -0.034 * long);
+      c.lineTo(i * 0.0085, 0.034 * long);
+      if (Math.abs(i) > 3) continue;
+      c.moveTo(-0.042 * long, i * 0.0078);
+      c.lineTo(0.042 * long, i * 0.0078);
+    }
+    thread(c, COTTON, 0.0038, 0.85);
+    c.restore();
+    // the newest patch, sewn all round but for one corner, which is still up
+    const from = [-0.082, -0.05],
+      to = [-0.03, 0.01],
+      sewn = [from, [-0.09, -0.165], [0.075, -0.17], [0.09, 0], to];
+    c.beginPath();
+    oval(c, -0.045, -0.012, 0.055, 0.03, 0.75);
+    wash(c, DARK, "", 0.18);
+    cloth(c, k, sewn, "#6fa08e", () => {
+      c.translate(0, -0.08);
+      stripes(c, 0.03, 0.015, 0.33);
+      stripes(c, 0.03, 0.015, 0.33, true);
+    });
+    c.beginPath();
+    c.moveTo(...to);
+    c.lineTo(...from);
+    c.quadraticCurveTo(-0.025, -0.06, -0.012, -0.055 + w * 0.008);
+    c.quadraticCurveTo(-0.02, -0.02, ...to);
+    fill(c, dye(k, "#a9cbbb"));
+    thread(c, INK, 0.006, 0.3);
+    stitch(c, sewn, dye(k, THREAD), 0.011);
+  }
+  // the end of the thread, left for next time
+  const sway = w * 0.02;
+  c.beginPath();
+  c.moveTo(-0.082, -0.055);
+  c.bezierCurveTo(-0.16, -0.12, -0.13, -0.27 + sway, -0.21, -0.255 + sway);
+  c.bezierCurveTo(-0.285, -0.24 + sway, -0.265, -0.165 + sway, -0.222, -0.188 + sway);
+  thread(c, flat ? C("f") : dye(k, THREAD), 0.0095);
+  // the small fin on its side
+  const lift = w * 0.02 + (pose ? Math.sin(t * 7) * 0.012 : 0);
+  c.beginPath();
+  c.moveTo(0.15, 0.028);
+  c.quadraticCurveTo(0.06, -0.012 + lift, -0.005, 0.03 + lift);
+  c.quadraticCurveTo(0, 0.085 + lift, 0.06, 0.09 + lift);
+  c.quadraticCurveTo(0.12, 0.08, 0.15, 0.028);
+  c.closePath();
+  fill(c, C("f"));
+  if (flat) return;
+  for (const [x, y] of [
+    [0.018, 0.036],
+    [0.022, 0.056],
+    [0.045, 0.074],
+  ]) {
+    c.moveTo(0.13, 0.034);
+    c.lineTo(x, y + lift);
+  }
+  thread(c, INK, 0.006, 0.25);
+  // its gill, and a mouth that is a little crooked
+  c.beginPath();
+  c.moveTo(0.218, -0.128);
+  c.quadraticCurveTo(0.158 - gulp * 0.01, 0, 0.21, 0.122);
+  thread(c, INK, 0.012, 0.34);
+  c.beginPath();
+  c.moveTo(0.414, 0.02);
+  c.quadraticCurveTo(0.392 + gulp * 0.01, 0.062 + gulp * 0.03, 0.338, 0.056);
+  if (gulp > 0.02) wash(c, DARK, "", 0.7);
+  thread(c, INK, 0.012, 0.6);
+  c.beginPath();
+  oval(c, 0.278, 0.068, 0.026, 0.017, -0.2);
+  wash(c, { C: () => dye(k, THREAD) }, "", 0.5);
+  // Both its eyes are on the side that faces up.
+  c.beginPath();
+  oval(c, 0.262, -0.068, 0.05);
+  oval(c, 0.318, 0, 0.043);
+  wash(c, k, "f", 0.55);
+  k.eye(0.262, -0.068, 0.038);
+  k.eye(0.32, 0, 0.032);
+}
+
+export { drawCrab, drawFlounder, drawNaut, drawOcto, drawPony, drawSquid };
