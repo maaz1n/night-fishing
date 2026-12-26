@@ -125,6 +125,7 @@ const UI = {
   shown: 0,
   tab: 0,
   back: null,
+  bookAt: 0, // how far down the sketchbook was when a fish was opened
   news: null, // the message that a water is open
   // Bea's invitation. It asks once, and then waits under Letters
   invite() {
@@ -664,6 +665,7 @@ const UI = {
           this.open = "one";
           this.fid = f.id;
           this.from = null;
+          this.bookAt = B.scrollTop; // to come back to the same place
           $("body").innerHTML = "";
           $("body").scrollTop = 0;
           this.one($("body"));
@@ -852,6 +854,7 @@ const UI = {
       }
       this.open = "book";
       this.re();
+      B.scrollTop = this.bookAt;
     };
   },
   shop(B) {

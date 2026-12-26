@@ -126,3 +126,21 @@ test("a hidden kind is in the moonlit book once sketched, and counted apart", ()
   S.sp[hf.id].m = 1;
   assert.match(html(), /0 of 56 fish drawn by moonlight, and 1 of 8 hidden kinds/);
 });
+
+test("the sketchbook comes back to where it was after looking at a fish", () => {
+  page(BY.perch);
+  const B = element("body"), fish = element("fish"), all = B.querySelectorAll;
+  fish.dataset = { f: "perch" };
+  B.querySelectorAll = (q) => (q === "button.fishb" ? [fish] : []);
+  try {
+    UI.show("book");
+    B.scrollTop = 420;
+    fish.onclick();
+    assert.deepEqual([UI.open, B.scrollTop], ["one", 0]);
+    element(".wide").onclick();
+    assert.deepEqual([UI.open, B.scrollTop], ["book", 420]);
+  } finally {
+    B.querySelectorAll = all;
+    UI.close();
+  }
+});
