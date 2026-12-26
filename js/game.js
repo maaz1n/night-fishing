@@ -28,7 +28,7 @@ import {
   comeMoonlit,
   setWx,
 } from "./scene.js";
-import { roam, glide, carry, facing, gather, gone, lost } from "./roam.js";
+import { roam, glide, carry, facing, gather, gone, lost, notice, heedless, stalk, startle, foot } from "./roam.js";
 import { toast, UI } from "./ui.js";
 import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep, giveTicket } from "./voyage.js";
 import { passStep, rowPast } from "./passing.js";
@@ -383,6 +383,7 @@ function setHook() {
   G.side = Math.random() < 0.5 ? -1 : 1;
   G.snapped = false;
   G.hookedAt = G.hook;
+  if (!o.f.relic) startle(G.hk, G.hook, 120, o);
   buzz(60);
   A.note(440, { d: 0.2, g: 0.15, to: 700 });
 }
@@ -496,6 +497,7 @@ function step(dt) {
         o.st = "flee";
         o.shy = 9;
         o.dir = o.x < G.hk ? -1 : 1;
+        startle(o.x, o.d, 80, o);
         G.cur = null;
         G.wait = 0;
         UI.say = "You moved, and it swam off.";
@@ -539,6 +541,10 @@ function step(dt) {
   if (m === "reel") reel(dt);
   // fish
   gather();
+  // the lamp, once it has hung still for a moment
+  if (m !== "wait" || G.up || G.hold) G.hung = 0;
+  else G.hung = (G.hung || 0) + dt;
+  const lamp = G.hung > 1 ? { x: G.hk, d: G.hook, r: lampR() } : null;
   for (let i = G.fish.length - 1; i >= 0; i--) {
     const o = G.fish[i];
     o.p += dt;
@@ -548,7 +554,7 @@ function step(dt) {
     if (o.shy > 0) o.shy -= dt;
     if (o.lit && o.st === "swim" && (o.life -= dt) <= 0) o.leave = true;
     if (o.st === "swim") {
-      roam(o, dt, current(o.d));
+      roam(o, dt, current(o.d), lamp);
       const e = longOf(o) * 0.7 + 10,
         out = Math.max(-o.x, o.x - W) - e;
       if (out > 0 && (o.leave || (!o.legend && !o.lit && lost(o, e + W * 0.35)))) {
@@ -602,7 +608,7 @@ function step(dt) {
       if (!o.at) {
         if (D < 7) {
           o.at = true;
-        } else {
+        } else if (!stalk(o, dt, wall)) {
           const sp = Math.min(D * 2.2 + 14, 82 + S.up.lure * 8);
           if (Math.abs(dx) > 24 && !wall) o.dir = G.hk > o.x ? 1 : -1;
           // it has to come round before it gets up speed
@@ -637,7 +643,7 @@ function step(dt) {
       o.st !== "hooked" &&
       !(o.st === "come" && Math.abs(o.x - G.hk) < longOf(o))
     )
-      o.d = Math.min(o.d, floorAt(o.x) - 0.5);
+      o.d = Math.min(o.d, floorAt(o.x) - (walks(o.f) ? foot(o) : 0.5));
   }
   landingStep(dt);
   rodStep(dt);
@@ -734,7 +740,7 @@ function hookLogic(dt) {
       if (o.st !== "swim" || o.shy > 0 || o.leave) continue;
       const D =
         Math.hypot(o.x - G.hk, (o.d - G.hook) * PPM) *
-        (o.lit || o.legend ? 0.6 : 1) *
+        (o.lit || o.legend ? 0.6 : heedless(o)) *
         (G.flare > 0 ? 1 - o.f.r * 0.25 : 1);
       if (D < s && D < bd && o.x > -10 && o.x < W + 10) {
         bd = D;
@@ -742,7 +748,7 @@ function hookLogic(dt) {
       }
     }
     const rate =
-      (0.5 + S.up.lure * 0.14) *
+      (0.62 + S.up.lure * 0.16) *
       (G.wx === "rain" ? 1.6 : 1) *
       (jig ? 2.2 : 1) *
       (1 + cu * 1.2) *
@@ -764,7 +770,7 @@ function hookLogic(dt) {
       G.wait >
       Math.max(
         1.4,
-        (S.loc === 1 ? (G.rus ? 11 : 7) : 5.5) -
+        (S.loc === 1 ? (G.rus ? 11 : 7) : 4.8) -
           S.up.lure * 0.5 -
           cu * 1.8 -
           shallow(G.hk) * 0.5 +
@@ -777,7 +783,7 @@ function hookLogic(dt) {
         bd = 1e9;
       for (const q of G.fish) {
         if (q.st !== "swim" || q.shy > 0 || q.leave) continue;
-        const dd = Math.abs(q.d - G.hook);
+        const dd = Math.abs(q.d - G.hook) * heedless(q);
         if (dd < 5 + Math.max(0, G.wait - 7) * 1.5 && q.x > -60 && q.x < W + 60 && dd < bd) {
           bd = dd;
           o = q;
@@ -831,6 +837,7 @@ function lureIn(o) {
   }
   o.st = "come";
   o.at = false;
+  notice(o);
   G.cur = o;
   G.nibLeft = 1 + ((Math.random() * 2.4) | 0);
   G.nibT = 0.35;
@@ -892,7 +899,9 @@ function liven(o, dt) {
   }
   // tails keep time with the speed
   const pace = Math.abs(o.vx ?? o.v) / (o.v || 20);
-  to("rate", on ? 0.55 + 1.6 * o.pow : o.st === "flee" ? 2.4 : clamp(0.6 + 0.4 * pace, 0.6, 1.8), 6);
+  // a jellyfish swims to its own beat
+  const own = o.f.form === "jelly" ? 0.9 : clamp(0.6 + 0.4 * pace, 0.6, 1.8);
+  to("rate", on ? 0.55 + 1.6 * o.pow : o.st === "flee" ? 2.4 : own, 6);
   o.beat = (o.beat ?? o.p) + dt * o.rate;
 }
 // Which way a fish on the line points in a move, or between moves
@@ -1031,6 +1040,7 @@ function startMove(o, P) {
     leap = G.next === "leap",
     k = nextMove();
   G.ph = k;
+  if (!o.f.relic) startle(G.hk, G.hook, 90, o);
   G.wrong = G.miss = 0;
   G.told = false;
   if (leap) {
@@ -1377,6 +1387,7 @@ function lose(why) {
   o.st = "flee";
   o.bolt = 1;
   o.fall = 0;
+  if (!o.f.relic) startle(G.hk, G.hook, 140, o);
   G.next = G.leap = null;
   // the end of the line starts from where the fish had it
   G.flingX = G.jx || 0;

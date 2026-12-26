@@ -189,7 +189,7 @@ export const styleOf = (f) =>
   STYLES.fish;
 // Half the height of a drawing, for a length of one
 const TALL = { jelly: 0.42, pony: 0.48, octo: 0.44, naut: 0.38, turtle: 0.32, ray: 0.3 };
-const half = (f) =>
+export const half = (f) =>
   f.form === "fish" ? f.o.h + 0.09 : TALL[f.form] || { eel: 0.14, squid: 0.18 }[f.form] || 0.28;
 const GROUND = 0.93;
 

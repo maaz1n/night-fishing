@@ -189,7 +189,7 @@ each("neither the hook nor a fish ends up inside the sea bed", (loc) => {
       assert.ok(G.hook <= scene.floorAt(G.hk) + 0.05, `hook ${G.hook} at ${G.at}`);
       for (const o of G.fish)
         if (!["hooked", "come"].includes(o.st))
-          assert.ok(o.d <= scene.floorAt(o.x) - 0.45, `${o.f.id} ${o.d}`);
+          assert.ok(o.d <= scene.floorAt(o.x) - (scene.walks(o.f) ? 0.15 : 0.45), `${o.f.id} ${o.d}`);
       if (G.mode === "bite") game.press();
     };
     tick(30, check);

@@ -11,6 +11,7 @@ import { startOf, paintSky, paintShore } from "./skies.js";
 import { lureWeight, hiddenIn } from "./lures.js";
 import { clearBeds } from "./seabed.js";
 import { schooling } from "./visitors.js";
+import { styleOf } from "./swim.js";
 
 /* ---------- Scene ---------- */
 const cv = $("cv"),
@@ -70,7 +71,8 @@ function homeward(f, x) {
   return !h ? 0 : d < h[0] ? 1 : d > h[1] ? -1 : 0;
 }
 // The same, for a fish at this depth, which cannot swim into the sea bed either
-const walks = (f) => f.form === "crab",
+// Crabs, gobies and flounders live on the bottom
+const walks = (f) => styleOf(f).move === "crawl",
   stray = (f, d, x) => (!walks(f) && floorAt(x) < d + 0.8 ? 1 : homeward(f, x));
 // 1 in the shallows, where there are more fish but they are small, falling to 0 half way down
 const shallow = (x) => clamp((0.46 - floorAt(x) / WATERS[S.loc].floor) / 0.25, 0, 1),
@@ -175,7 +177,8 @@ function berth(f, d, dir) {
   return W + f.px;
 }
 function addFish(first, d, f, force) {
-  const forced = arguments.length === 4;
+  const forced = arguments.length === 4,
+    roams = d == null;
   let x = null;
   if (d == null) {
     x = opening(first);
@@ -192,20 +195,21 @@ function addFish(first, d, f, force) {
   if (!f || (x != null && stray(f, d, x))) return null;
   const side = Math.random() < 0.5 ? 1 : -1;
   if (x == null) x = berth(f, d, side);
-  // crabs keep to the bottom
-  if (walks(f)) d = floorAt(x) - 0.55;
+  // these keep to the bottom, but one that comes to the hook may have come up already
+  if (walks(f) && (roams || f.lit || f.form === "crab")) d = floorAt(x) - 0.55;
   const o = {
     f,
     d,
     home: d,
     x,
     dir: x < 0 ? 1 : x > W ? -1 : side,
-    v: R(13, 30) * ({ jelly: 0.4, crab: 0.5, turtle: 0.7, naut: 0.6 }[f.form] || 1),
+    v: R(13, 30) * ({ jelly: 0.4, crab: 0.5, turtle: 0.7, naut: 0.6, pony: 0.4, octo: 0.6 }[f.form] || 1),
     p: R(0, 99),
     look: newLook(),
     st: "swim",
     shy: 0,
     q: Math.pow(Math.random(), 1.5),
+    bold: Math.random(), // how curious it is, or how shy
     a: first ? 1 : 0,
     rot: 0,
   };
@@ -236,8 +240,8 @@ function stock(first) {
   while (crowd() < n && g++ < (first ? 200 : 2)) {
     const o = addFish(first);
     if (!o || !schooling(o.f.id)) continue;
-    // Where everyone in a school counts, fewer schools come, so no kind is more common for it.
-    if (Math.random() < 1 / (1 + full() * ((SCHOOL[0] + SCHOOL[1]) / 2 - 1))) company(o, first);
+    // Where everyone in a school counts, fewer schools come, or there would be little else.
+    if (Math.random() < 1 / (1 + full() * 2)) company(o, first);
     else G.fish.pop();
   }
 }
@@ -254,7 +258,7 @@ function company(lead, first) {
       od = ((k % 2 ? 1 : -1) * R(0.35, 0.8) * f.px) / PPM,
       d = clamp(lead.d + od, f.d0, f.d1),
       x = lead.x + ox;
-    if (stray(f, d, x)) continue;
+    if (floorAt(x) < d + 0.8) continue;
     const o = addFish(first, d, f);
     Object.assign(o, { x, dir, v: lead.v, school: g, ox, od: d - lead.d });
   }
@@ -347,6 +351,7 @@ export {
   choose,
   addFish,
   popN,
+  full,
   crowd,
   SCHOOL,
   stock,
