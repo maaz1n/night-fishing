@@ -583,4 +583,4 @@ function drawStars(c, k, at) {
 }
 
 const FINERY = { pot, petals, ice };
-export { FINERY, POT, drawLace, drawStars };
+export { FINERY, POT, drawLace, drawStars, thread, wash };

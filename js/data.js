@@ -577,7 +577,7 @@ const FISH = [
     50,
     95,
     84,
-    { c: "#6a5a78", b: "#b3a3bd", f: "#8d5f82", a: "#c493ac" },
+    { c: "#6a5a78", b: "#b3a3bd", f: "#8d5f82", a: "#c493ac", mark: "bramble" },
     "Can tie itself in a knot. Regrets it.",
   ),
   F(
@@ -734,7 +734,7 @@ const FISH = [
     60,
     120,
     92,
-    { c: "#3e78b8", b: "#a6d4ea", f: "#f3d774", a: "#f3d774" },
+    { c: "#3e78b8", b: "#a6d4ea", f: "#f3d774", a: "#f3d774", mark: "ribbon" },
     "Swims in cursive.",
   ),
   F(
@@ -1000,7 +1000,7 @@ const FISH = [
     60,
     140,
     96,
-    { c: "#7a6fae", b: "#c5baf0", f: "#9d8fd6", a: "#efe5ff", thin: 1 },
+    { c: "#7a6fae", b: "#c5baf0", f: "#9d8fd6", a: "#efe5ff", thin: 1, mark: "stitch" },
     "Mostly tail. It gets around to the rest later.",
   ),
   F(
@@ -1014,7 +1014,7 @@ const FISH = [
     30,
     80,
     62,
-    { c: "#a9c4f2", b: "#e6f0ff", f: "#7f9fe0", a: "#fff", glow: 1 },
+    { c: "#a9c4f2", b: "#e6f0ff", f: "#7f9fe0", a: "#fff", glow: 1, ghost: 1 },
     "Passes through on its way to nowhere.",
   ),
   F(
@@ -1175,7 +1175,7 @@ const FISH = [
     40,
     80,
     80,
-    { c: "#8fae7a", b: "#e6efc4", f: "#5f8a68", a: "#f7d9e6", thin: 1 },
+    { c: "#8fae7a", b: "#e6efc4", f: "#5f8a68", a: "#f7d9e6", thin: 1, mark: "stem", stem: 1 },
     "Lives among the stems and would like you to think it is one.",
   ),
   F(
@@ -1318,7 +1318,7 @@ const FISH = [
     70,
     140,
     92,
-    { c: "#8d8a9c", b: "#d9d4d8", f: "#5f6078", a: "#c9b98f" },
+    { c: "#8d8a9c", b: "#d9d4d8", f: "#5f6078", a: "#c9b98f", mark: "arches" },
     "Waits in doorways. Holds the door, too, in a way.",
   ),
   F(
@@ -1515,7 +1515,7 @@ const FISH = [
     80,
     160,
     100,
-    { c: "#4fae94", b: "#c9f5dc", f: "#a87fd6", a: "#f3e6a0", glow: 1 },
+    { c: "#4fae94", b: "#c9f5dc", f: "#a87fd6", a: "#f3e6a0", glow: 1, mark: "scarf" },
     "Somebody dropped the end of the aurora and it swam off.",
   ),
   F(
@@ -1543,7 +1543,7 @@ const FISH = [
     300,
     560,
     142,
-    { c: "#cfd9e6", b: "#ffffff", f: "#d9524f", a: "#8fa3c4", crest: 1 },
+    { c: "#cfd9e6", b: "#ffffff", f: "#d9524f", a: "#8fa3c4", crest: 1, mark: "scribble" },
     "You see the front of it, and then for a while you see the rest.",
   ),
   F(

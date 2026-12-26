@@ -1,6 +1,7 @@
 import { clamp, TAU, rng, R, calm } from "./util.js";
 import { drawRelic } from "./relics.js";
-import { FINERY, drawLace, drawStars } from "./finery.js";
+import { drawEel, drawJelly, drawTurtle } from "./creatures.js";
+import { FINERY, drawLace } from "./finery.js";
 
 /* ---------- Drawing fish ---------- */
 // The light around a fish that glows
@@ -17,13 +18,19 @@ function halo(c, f, L) {
   c.fillRect(-0.8, -0.8, 1.6, 1.6);
   c.restore();
 }
+// The head of an eel, round at the end and a little wider than its neck. A ribbon has no neck.
+const snout = (u, ribbon) =>
+  ribbon
+    ? u < 0.12
+      ? Math.sqrt(1 - (1 - u / 0.12) ** 2)
+      : 1
+    : (u < 0.09 ? (1 - (1 - u / 0.09) ** 2) ** 0.58 : 1) *
+      (u < 0.16 ? 1 + 0.16 * Math.sin((u / 0.16) * Math.PI) : 1);
 // The wave that runs down an eel, and how thick it is, from its head at 0 to its tail at 1
 const coil = (o, t, stroke) => ({
   wave: (u) => Math.sin(u * 7 - t * 4) * 0.085 * stroke * (0.25 + u),
   thick: (u) =>
-    (o.thin ? 0.035 : o.stars ? 0.088 : 0.06) *
-    (u < 0.12 ? (o.stars ? Math.sqrt(1 - (1 - u / 0.12) ** 2) : 0.65 + u * 3) : 1) *
-    (1 - Math.pow(u, 2.4) * 0.92),
+    (o.thin ? 0.035 : o.stars ? 0.088 : 0.06) * snout(u, o.stars) * (1 - Math.pow(u, 2.4) * 0.92),
 });
 // Facing right, centred on 0,0. mode: color | flat. A living fish also has a pose, each part from
 // 0 to 1: power (how hard it swims, a little over 1 in a dart), turn (how fast it is turning
@@ -37,12 +44,12 @@ function drawFish(c, f, L, t, mode, col, pose) {
     gulp = pose ? pose.gulp : 0,
     // Strokes are small while it rests and wide when it is in a hurry.
     stroke = pose ? 0.45 + 0.65 * power : 1,
-    k = { o, C, flat, t, w, gulp, h: o.h };
+    k = { o, C, flat, t, w, gulp, power, stroke, pose, h: o.h, eye: (...at) => eye(...at) };
   if (mode === "color") halo(c, f, L);
   c.save();
   c.scale(L, L);
   c.lineJoin = c.lineCap = "round";
-  const eye = (x, y, r) => {
+  const eye = (x, y, r, lid = o.c) => {
     if (flat) return;
     c.fillStyle = "#fffdf2";
     c.beginPath();
@@ -59,7 +66,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
     if (pose && pose.blink > 0.02) {
       // The lid comes down from the top.
       const shut = Math.acos(1 - 2 * Math.min(1, pose.blink));
-      c.fillStyle = o.c;
+      c.fillStyle = lid;
       c.beginPath();
       c.arc(x, y, r * 1.08, -Math.PI / 2 - shut, -Math.PI / 2 + shut);
       c.fill();
@@ -73,69 +80,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
     }
   };
   if (f.form === "eel") {
-    const { wave, thick } = coil(o, t, stroke),
-      // how far down it each point is, with more of them where a ribbon's snout is round
-      along = o.stars
-        ? [0, 0.002, 0.006, 0.013, ...Array.from({ length: 44 }, (_, i) => (i + 1) / 44)]
-        : Array.from({ length: 23 }, (_, i) => i / 22),
-      n = along.length - 1,
-      P = along.map((u) => [0.5 - u, wave(u), thick(u)]);
-    const neck = wave(1 / 22);
-    const strip = (m, off) => {
-      c.beginPath();
-      P.forEach((p, i) =>
-        i
-          ? c.lineTo(p[0], p[1] - p[2] * m + off)
-          : c.moveTo(p[0] + (o.stars ? 0 : 0.012), p[1] - p[2] * m + off),
-      );
-      for (let i = n; i >= 0; i--) c.lineTo(P[i][0], P[i][1] + P[i][2]);
-      c.closePath();
-      c.fill();
-    };
-    // The fins along its back and belly. A ribbon's are frilled.
-    const frill = (i, from, most) =>
-        1 + most * clamp((i - from) / 8, 0, 1) * (1 + 0.28 * Math.sin(i * 1.15 - t * 3)),
-      above = o.stars ? (i) => frill(i, 6, 0.62) : (i) => (i > 3 ? 1.9 : 1),
-      below = o.stars ? (i) => frill(i, 17, 0.42) : (i) => (i > 8 ? 1.5 : 0.8);
-    c.fillStyle = C("f");
-    c.beginPath();
-    P.forEach((p, i) => (i ? c.lineTo(p[0], p[1] - p[2] * above(i)) : c.moveTo(p[0], p[1])));
-    for (let i = n; i >= 0; i--) c.lineTo(P[i][0], P[i][1] + P[i][2] * below(i));
-    c.fill();
-    c.fillStyle = C("c");
-    strip(1, 0);
-    if (o.stars) {
-      if (!flat) drawStars(c, k, (u, v) => [0.5 - u, wave(u) + thick(u) * v]);
-    } else if (!flat) {
-      c.fillStyle = o.b;
-      c.beginPath();
-      P.forEach((p, i) =>
-        i ? c.lineTo(p[0], p[1] + p[2] * 0.35) : c.moveTo(p[0], p[1] + p[2] * 0.4),
-      );
-      for (let i = n; i >= 0; i--) c.lineTo(P[i][0], P[i][1] + P[i][2]);
-      c.fill();
-      c.fillStyle = o.a;
-      for (let i = 4; i < n - 2; i += 2) {
-        c.beginPath();
-        c.arc(P[i][0], P[i][1] - P[i][2] * 0.35, 0.011, 0, TAU);
-        c.fill();
-      }
-    }
-    if (o.crest) {
-      c.strokeStyle = C("f");
-      c.lineWidth = 0.012;
-      for (let i = 0; i < 5; i++) {
-        c.beginPath();
-        c.moveTo(0.46 - i * 0.014, neck - (o.stars ? 0.06 : 0.04));
-        c.quadraticCurveTo(0.44 - i * 0.03, -0.14, 0.36 - i * 0.045, -0.19 + i * 0.012 + w * 0.02);
-        c.stroke();
-      }
-      c.beginPath();
-      c.moveTo(0.38, wave(3 / 22) + 0.05);
-      c.quadraticCurveTo(0.3, 0.18, 0.16, 0.16 + w * 0.04);
-      c.stroke();
-    }
-    eye(0.455, neck - 0.012, o.thin ? 0.02 : 0.026);
+    drawEel(c, k, coil(o, t, stroke));
   } else if (f.form === "ray") {
     const fl = o.flat ? 0 : Math.sin(t * 2.4) * 0.07 * stroke,
       ht = o.flat ? 0.27 + Math.sin(t * 8) * 0.018 * power : 0.3;
@@ -256,54 +201,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
     eye(0.27, -0.055, 0.024);
     eye(0.27, 0.055, 0.024);
   } else if (f.form === "jelly") {
-    const p = Math.sin(t * 2.2) * 0.03 * (pose ? 0.6 + power : 1);
-    c.strokeStyle = C("f");
-    c.lineWidth = 0.022;
-    for (let i = -3; i <= 3; i++) {
-      c.beginPath();
-      c.moveTo(i * 0.075, -0.04);
-      for (let k = 1; k <= 6; k++)
-        c.lineTo(
-          i * 0.07 + Math.sin(t * 2 + k * 0.9 + i) * 0.022 * k * 0.6,
-          -0.04 + k * (0.075 - Math.abs(i) * 0.008),
-        );
-      c.stroke();
-    }
-    if (o.cup) {
-      c.lineWidth = 0.05;
-      c.beginPath();
-      c.arc(0.31 + p, -0.17, 0.09, -1.7, 1.7);
-      c.stroke();
-    }
-    c.fillStyle = C("c");
-    const a = c.globalAlpha;
-    if (!flat) c.globalAlpha = a * 0.88;
-    c.beginPath();
-    c.moveTo(-0.3 - p, -0.03);
-    c.bezierCurveTo(-0.32, -0.42 + p, 0.32, -0.42 + p, 0.3 + p, -0.03);
-    for (let i = 0; i < 5; i++) {
-      const x = 0.3 + p - ((i + 1) * (0.6 + 2 * p)) / 5;
-      c.quadraticCurveTo(x + 0.06, 0.045, x, -0.03);
-    }
-    c.fill();
-    if (!flat) {
-      c.fillStyle = o.b;
-      c.globalAlpha = a * 0.6;
-      c.beginPath();
-      c.ellipse(-0.06, -0.2, 0.13, 0.07, -0.4, 0, TAU);
-      c.fill();
-      c.globalAlpha = a;
-      if (o.cup) {
-        c.strokeStyle = o.a;
-        c.lineWidth = 0.028;
-        c.beginPath();
-        c.moveTo(-0.29 - p, -0.06);
-        c.quadraticCurveTo(0, 0.0, 0.29 + p, -0.06);
-        c.stroke();
-      }
-      eye(-0.05, -0.1, 0.022);
-      eye(0.07, -0.1, 0.022);
-    }
+    drawJelly(c, k);
   } else if (f.form === "relic") {
     drawRelic(c, f.id, flat ? col : null);
   } else if (f.form === "crab") {
@@ -372,111 +270,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
     eye(-0.09, -0.22, 0.036);
     eye(0.09, -0.22, 0.036);
   } else if (f.form === "turtle") {
-    const s = Math.sin(t * 2.6) * 0.35 * stroke,
-      k = o.shut ? 0.55 : 1;
-    c.fillStyle = C("f");
-    // flippers and tail
-    for (const [x, y, a, l] of [
-      [0.16, 0.08, 1.05 + s * k, o.shut ? 0.09 : 0.26],
-      [-0.2, 0.07, 2.2 - s * 0.6 * k, o.shut ? 0.07 : 0.17],
-    ]) {
-      c.save();
-      c.translate(x, y);
-      c.rotate(a);
-      c.beginPath();
-      c.ellipse(l * 0.5, 0, l * 0.62, 0.062, 0, 0, TAU);
-      c.fill();
-      c.restore();
-    }
-    c.beginPath();
-    c.moveTo(-0.3, 0.03);
-    c.lineTo(-0.44, 0.09);
-    c.lineTo(-0.3, 0.1);
-    c.fill();
-    // neck and head
-    if (!o.shut) {
-      c.beginPath();
-      c.ellipse(0.38, 0.0, 0.115, 0.082, -0.12, 0, TAU);
-      c.fill();
-      c.fillRect(0.2, -0.03, 0.14, 0.09);
-    }
-    c.fillStyle = C("c");
-    c.beginPath();
-    if (o.bell) {
-      // a shell the shape of the bell it sleeps under
-      c.moveTo(-0.37, 0.11);
-      c.quadraticCurveTo(-0.27, 0.03, -0.24, -0.12);
-      c.quadraticCurveTo(-0.2, -0.33, -0.02, -0.34);
-      c.quadraticCurveTo(0.17, -0.33, 0.21, -0.12);
-      c.quadraticCurveTo(0.23, 0.03, 0.32, 0.11);
-      c.quadraticCurveTo(0, 0.16, -0.37, 0.11);
-      c.fill();
-      c.beginPath();
-      c.arc(-0.02, -0.38, 0.045, 0, TAU);
-    } else {
-      c.moveTo(-0.34, 0.08);
-      c.bezierCurveTo(-0.3, -0.3, 0.2, -0.32, 0.29, 0.08);
-      c.quadraticCurveTo(0, 0.17, -0.34, 0.08);
-    }
-    c.fill();
-    if (!flat) {
-      c.strokeStyle = o.b;
-      c.lineWidth = 0.018;
-      c.beginPath();
-      if (o.bell) {
-        c.moveTo(-0.3, 0.04);
-        c.quadraticCurveTo(-0.02, 0.09, 0.26, 0.04);
-        c.moveTo(-0.25, -0.1);
-        c.quadraticCurveTo(-0.02, -0.06, 0.21, -0.1);
-        c.stroke();
-        c.fillStyle = o.a;
-        for (let i = 0; i < 7; i++) {
-          c.beginPath();
-          c.arc(-0.21 + i * 0.065, -0.005 + Math.sin((i / 6) * Math.PI) * 0.018, 0.016, 0, TAU);
-          c.fill();
-        }
-      } else {
-        for (const x of [-0.16, 0, 0.15]) {
-          c.moveTo(x - 0.06, -0.06);
-          c.lineTo(x - 0.03, -0.14);
-          c.lineTo(x + 0.04, -0.14);
-          c.lineTo(x + 0.07, -0.06);
-          c.lineTo(x + 0.04, 0.02);
-          c.lineTo(x - 0.03, 0.02);
-          c.closePath();
-        }
-        c.stroke();
-      }
-      if (o.bloom) {
-        c.fillStyle = o.a;
-        for (let i = 0; i < 6; i++) {
-          c.beginPath();
-          c.ellipse(
-            -0.08 + Math.cos(i * 1.047) * 0.05,
-            -0.24 + Math.sin(i * 1.047) * 0.04,
-            0.042,
-            0.028,
-            i * 1.047,
-            0,
-            TAU,
-          );
-          c.fill();
-        }
-        c.fillStyle = "#fff3b8";
-        c.beginPath();
-        c.arc(-0.08, -0.24, 0.026, 0, TAU);
-        c.fill();
-      }
-      if (!o.shut) {
-        c.strokeStyle = "rgba(26,29,56,.55)";
-        c.lineWidth = 0.012;
-        c.beginPath();
-        c.moveTo(0.485, 0.018);
-        c.quadraticCurveTo(0.44, 0.045, 0.4, 0.03);
-        c.stroke();
-      }
-    }
-    if (!o.shut) eye(0.41, -0.022, 0.028);
+    drawTurtle(c, k);
   } else if (f.form === "octo") {
     // A jet stretches the head and draws the arms together.
     const trail = 1 - 0.45 * Math.min(1, power);
@@ -1232,7 +1026,7 @@ function paintInto(cv, f, known, scale = 1, t = 0.3, pose) {
       ? 2 * (f.o.h + (ABOVE[f.o.fine || f.o.dors] || 0.09)) + 0.03
       : tall
         ? 1
-        : { naut: 0.86, turtle: f.o.bell ? 0.86 : 0.66 }[f.form] || 0.62;
+        : { naut: 0.86, turtle: f.o.bell ? 0.88 : 0.74 }[f.form] || 0.62;
   // a veil or a train reaches well past the usual tail
   const veil = f.o.tail === "veil" ? 1.38 : 1,
     train = f.o.fine === "ice" ? 1.14 : 1,
@@ -1240,7 +1034,7 @@ function paintInto(cv, f, known, scale = 1, t = 0.3, pose) {
     L = (Math.min(wide, (h * 0.92) / hh) * scale) / veil;
   c.translate(
     tall || f.form === "ray" ? 0 : L * (0.02 + (veil * train - 1) / 2),
-    f.o.bell ? L * 0.06 : 0,
+    f.form === "turtle" ? L * (f.o.bell ? 0.02 : -0.02) : 0,
   );
   if (known) {
     c.save();
