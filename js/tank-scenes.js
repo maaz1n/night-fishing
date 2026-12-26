@@ -589,6 +589,137 @@ const reed = (c, s, x, lean, wide, color, seed) => {
     }
   }
 };
+// A root, thick where it leaves the bank and thin where it goes into the mud
+const root = (c, u, x0, y0, x1, y1, x2, y2, thick, color) => {
+  const steps = 22,
+    edge = [[], []];
+  for (let k = 0; k <= steps; k++) {
+    const q = k / steps,
+      x = (1 - q) ** 2 * x0 + 2 * q * (1 - q) * x1 + q * q * x2,
+      y = (1 - q) ** 2 * y0 + 2 * q * (1 - q) * y1 + q * q * y2,
+      dx = 2 * (1 - q) * (x1 - x0) + 2 * q * (x2 - x1),
+      dy = 2 * (1 - q) * (y1 - y0) + 2 * q * (y2 - y1),
+      long = Math.hypot(dx, dy) || 1,
+      half = (thick * (1.05 - q * 0.62) + Math.sin(q * 17 + thick) * 0.5) * 0.5 * u;
+    edge[0].push([x - (dy / long) * half, y + (dx / long) * half]);
+    edge[1].unshift([x + (dy / long) * half, y - (dx / long) * half]);
+  }
+  form(c, color, [...edge[0], ...edge[1]], () => {
+    for (let k = 0; k < 4; k++) {
+      const off = (k - 1.5) * thick * 0.24 * u;
+      curve(
+        c,
+        k ? veil(DARK, 0.22) : veil(LIGHT, 0.13),
+        0.7 * u,
+        x0,
+        y0 + off,
+        x1 + off,
+        y1 + off,
+        x2 + off,
+        y2,
+      );
+    }
+  });
+  line(c, veil(LIGHT, 0.09), 0.8 * u, ...edge[1].slice(2));
+};
+// Feathery milfoil with its foot at x, y
+const milfoil = (c, u, t, x, y, tall, color, k) => {
+  const bend = (v) => (Math.sin(t * 0.6 + k - v * 2) * 5 + (k % 2 ? 6 : -6)) * v * v * u;
+  c.strokeStyle = color;
+  c.lineWidth = 0.95 * u;
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(x, y);
+  for (let v = 0; v <= 1.001; v += 0.1) c.lineTo(x + bend(v), y - tall * v * u);
+  for (let v = 0.12; v < 1; v += 0.055) {
+    const a = x + bend(v),
+      b = y - tall * v * u,
+      out = (8.4 - v * 5) * u;
+    c.moveTo(a - out, b - out * 0.62);
+    c.quadraticCurveTo(a - out * 0.4, b + 0.6 * u, a, b);
+    c.quadraticCurveTo(a + out * 0.4, b + 0.6 * u, a + out, b - out * 0.62);
+  }
+  c.stroke();
+};
+// A willow leaf lying at 0, 0
+const fallen = (c, tint) => {
+  oval(c, 0.5, 0.7, 4, 1.5, veil(DARK, 0.22));
+  form(c, tint, () => {
+    c.moveTo(-4.4, 0);
+    c.quadraticCurveTo(0, -2.8, 4.4, 0);
+    c.quadraticCurveTo(0, 2.4, -4.4, 0);
+  });
+  line(c, veil(LIGHT, 0.18), 0.35, [-5.4, 0], [3.8, 0]);
+};
+// A sunken log lying at 0, 0, with moss on it and shelves of fungus
+const log = (c, bark, bed, rand) => {
+  oval(c, 3, 6, 38, 4, veil(DARK, 0.36));
+  form(c, fade(c, 0, -5, 0, 12, [0, blend(bark, LIGHT, 0.12)], [0.4, blend(bark, DARK, 0.5)]), [
+    [4, -6],
+    [15, -21],
+    [19, -19],
+    [12, -5],
+  ]);
+  form(
+    c,
+    fade(
+      c,
+      0,
+      -11,
+      0,
+      7,
+      [0, blend(bark, LIGHT, 0.16)],
+      [0.4, bark],
+      [1, blend(bark, DARK, 0.55)],
+    ),
+    () => c.roundRect(-34, -11, 68, 18, 7),
+    () => {
+      for (let k = 0; k < 26; k++) {
+        const y = -10 + rand() * 16,
+          x = -34 + rand() * 48,
+          long = 8 + rand() * 22;
+        curve(
+          c,
+          k % 4 ? veil(DARK, 0.3) : veil(LIGHT, 0.12),
+          0.7,
+          x,
+          y,
+          x + long / 2,
+          y + rand() * 2 - 1,
+          x + long,
+          y,
+        );
+      }
+      oval(c, -12, -1, 3.4, 2, veil(DARK, 0.4));
+      ring(c, -12, -1, 5, 3.1, veil(DARK, 0.25), 0.6);
+    },
+  );
+  oval(c, 32, -2, 4.6, 8.8, blend(bed, "#b89f70", 0.62));
+  for (const r of [0.75, 0.52, 0.3])
+    ring(c, 32, -2, 4.6 * r, 8.8 * r, veil("#4c3a22", 0.5), 0.5);
+  line(c, veil("#3a2a18", 0.5), 0.5, [32, -2], [35, -7]);
+  // moss, and shelves of fungus
+  for (let k = 0; k < 90; k++) {
+    const x = -31 + rand() * 40;
+    oval(
+      c,
+      x,
+      -11 + rand() ** 2 * 5,
+      1.1 + rand() * 1.8,
+      0.8 + rand(),
+      blend("#4a8a5c", k % 3 ? "#1d3c37" : "#b8d89a", rand() * 0.34),
+    );
+  }
+  for (const [x, y, r] of [
+    [18, -3, 4.4],
+    [23, 1.5, 3.4],
+    [13, 1.4, 2.8],
+  ]) {
+    oval(c, x, y + 1, r, r * 0.42, veil(DARK, 0.36));
+    oval(c, x, y, r, r * 0.4, blend(bed, "#d0b98c", 0.6));
+    oval(c, x, y - 0.2, r * 0.6, r * 0.2, veil(LIGHT, 0.18));
+  }
+};
 const marsh = {
   ripples: 0.28,
   back(c, s) {
@@ -628,46 +759,15 @@ const marsh = {
     bank(c, s, blend(water.silD, water.water[1], 0.35), 0.86, 9, 2);
     // an old willow's roots reach in from the right
     const bark = blend(water.sil, "#7a664c", 0.46),
-      top = h * 0.88 - Math.min(h * 0.5, 150 * u),
-      root = (x0, y0, x1, y1, x2, y2, thick, color) => {
-        // thick where it leaves the bank and thin where it goes in
-        const steps = 22,
-          edge = [[], []];
-        for (let k = 0; k <= steps; k++) {
-          const q = k / steps,
-            x = (1 - q) ** 2 * x0 + 2 * q * (1 - q) * x1 + q * q * x2,
-            y = (1 - q) ** 2 * y0 + 2 * q * (1 - q) * y1 + q * q * y2,
-            dx = 2 * (1 - q) * (x1 - x0) + 2 * q * (x2 - x1),
-            dy = 2 * (1 - q) * (y1 - y0) + 2 * q * (y2 - y1),
-            long = Math.hypot(dx, dy) || 1,
-            half = (thick * (1.05 - q * 0.62) + Math.sin(q * 17 + thick) * 0.5) * 0.5 * u;
-          edge[0].push([x - (dy / long) * half, y + (dx / long) * half]);
-          edge[1].unshift([x + (dy / long) * half, y - (dx / long) * half]);
-        }
-        form(c, color, [...edge[0], ...edge[1]], () => {
-          for (let k = 0; k < 4; k++) {
-            const off = (k - 1.5) * thick * 0.24 * u;
-            curve(
-              c,
-              k ? veil(DARK, 0.22) : veil(LIGHT, 0.13),
-              0.7 * u,
-              x0,
-              y0 + off,
-              x1 + off,
-              y1 + off,
-              x2 + off,
-              y2,
-            );
-          }
-        });
-        line(c, veil(LIGHT, 0.09), 0.8 * u, ...edge[1].slice(2));
-      };
+      top = h * 0.88 - Math.min(h * 0.5, 150 * u);
     for (const [reach, high, thick] of [
       [98, 12, 6],
       [70, 40, 5],
       [28, 20, 7],
     ])
       root(
+        c,
+        u,
         w - 10 * u,
         top + 6 * u,
         w - reach * 0.9 * u,
@@ -716,6 +816,8 @@ const marsh = {
       [14, 30, 10],
     ])
       root(
+        c,
+        u,
         w - 14 * u,
         top + 4 * u,
         w - reach * 0.95 * u,
@@ -825,24 +927,8 @@ const marsh = {
       [0.8, 46, 6],
     ]) {
       if (!inView(s, q, 16)) continue;
-      const x = w * q,
-        y = ground(w, h, x) + 4 * u,
-        bend = (v) => (Math.sin(t * 0.6 + k - v * 2) * 5 + (k % 2 ? 6 : -6)) * v * v * u;
-      c.strokeStyle = k % 2 ? "#4a8a62" : "#3a7558";
-      c.lineWidth = 0.95 * u;
-      c.lineCap = "round";
-      c.beginPath();
-      c.moveTo(x, y);
-      for (let v = 0; v <= 1.001; v += 0.1) c.lineTo(x + bend(v), y - tall * v * u);
-      for (let v = 0.12; v < 1; v += 0.055) {
-        const a = x + bend(v),
-          b = y - tall * v * u,
-          out = (8.4 - v * 5) * u;
-        c.moveTo(a - out, b - out * 0.62);
-        c.quadraticCurveTo(a - out * 0.4, b + 0.6 * u, a, b);
-        c.quadraticCurveTo(a + out * 0.4, b + 0.6 * u, a + out, b - out * 0.62);
-      }
-      c.stroke();
+      const x = w * q;
+      milfoil(c, u, t, x, ground(w, h, x) + 4 * u, tall, k % 2 ? "#4a8a62" : "#3a7558", k);
     }
     grass(c, s, ["#2f6a54", "#4a8a5e"], 0.33, 16, 16, 26);
     grass(c, s, ["#2f6a54", "#3b7a59"], 0.7, 24, 24, 34);
@@ -870,85 +956,12 @@ const marsh = {
       const q = rand();
       stand(c, s, q, 5 + rand() * 20, rand() * 3, () => {
         const tint = blend(k % 3 ? "#8a7444" : "#7a5a3c", water.bed, 0.25 + rand() * 0.3);
-        oval(c, 0.5, 0.7, 4, 1.5, veil(DARK, 0.22));
-        form(c, tint, () => {
-          c.moveTo(-4.4, 0);
-          c.quadraticCurveTo(0, -2.8, 4.4, 0);
-          c.quadraticCurveTo(0, 2.4, -4.4, 0);
-        });
-        line(c, veil(LIGHT, 0.18), 0.35, [-5.4, 0], [3.8, 0]);
+        fallen(c, tint);
       });
     }
     // a sunken log
     const bark = blend(water.bed, "#8a7452", 0.5);
-    stand(c, s, 0.39, 1, 0.07, () => {
-      oval(c, 3, 6, 38, 4, veil(DARK, 0.36));
-      form(c, fade(c, 0, -5, 0, 12, [0, blend(bark, LIGHT, 0.12)], [0.4, blend(bark, DARK, 0.5)]), [
-        [4, -6],
-        [15, -21],
-        [19, -19],
-        [12, -5],
-      ]);
-      form(
-        c,
-        fade(
-          c,
-          0,
-          -11,
-          0,
-          7,
-          [0, blend(bark, LIGHT, 0.16)],
-          [0.4, bark],
-          [1, blend(bark, DARK, 0.55)],
-        ),
-        () => c.roundRect(-34, -11, 68, 18, 7),
-        () => {
-          for (let k = 0; k < 26; k++) {
-            const y = -10 + rand() * 16,
-              x = -34 + rand() * 48,
-              long = 8 + rand() * 22;
-            curve(
-              c,
-              k % 4 ? veil(DARK, 0.3) : veil(LIGHT, 0.12),
-              0.7,
-              x,
-              y,
-              x + long / 2,
-              y + rand() * 2 - 1,
-              x + long,
-              y,
-            );
-          }
-          oval(c, -12, -1, 3.4, 2, veil(DARK, 0.4));
-          ring(c, -12, -1, 5, 3.1, veil(DARK, 0.25), 0.6);
-        },
-      );
-      oval(c, 32, -2, 4.6, 8.8, blend(water.bed, "#b89f70", 0.62));
-      for (const r of [0.75, 0.52, 0.3])
-        ring(c, 32, -2, 4.6 * r, 8.8 * r, veil("#4c3a22", 0.5), 0.5);
-      line(c, veil("#3a2a18", 0.5), 0.5, [32, -2], [35, -7]);
-      // moss, and shelves of fungus
-      for (let k = 0; k < 90; k++) {
-        const x = -31 + rand() * 40;
-        oval(
-          c,
-          x,
-          -11 + rand() ** 2 * 5,
-          1.1 + rand() * 1.8,
-          0.8 + rand(),
-          blend("#4a8a5c", k % 3 ? "#1d3c37" : "#b8d89a", rand() * 0.34),
-        );
-      }
-      for (const [x, y, r] of [
-        [18, -3, 4.4],
-        [23, 1.5, 3.4],
-        [13, 1.4, 2.8],
-      ]) {
-        oval(c, x, y + 1, r, r * 0.42, veil(DARK, 0.36));
-        oval(c, x, y, r, r * 0.4, blend(water.bed, "#d0b98c", 0.6));
-        oval(c, x, y - 0.2, r * 0.6, r * 0.2, veil(LIGHT, 0.18));
-      }
-    });
+    stand(c, s, 0.39, 1, 0.07, () => log(c, bark, water.bed, rand));
     whelk(c, s, 0.31, 13, 0.9, "#8f8258", 0.1);
     whelk(c, s, 0.66, 11, 0.8, "#8f8258", -0.2);
     scallop(c, s, 0.52, 14, 0.8, "#7d8a76", 0.4);
@@ -3470,13 +3483,17 @@ export {
   brain,
   chain,
   crabPot,
+  fallen,
   fence,
   frosted,
   fumes,
   hung,
   iceLump,
+  log,
+  milfoil,
   pine,
   plume,
+  root,
   scallop,
   seaPen,
   stack,

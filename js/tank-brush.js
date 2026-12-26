@@ -434,7 +434,7 @@ export function masonry(c, s, x, y, wide, tall, course, strength, seed = 1) {
 export const inView = (s, q, reach) =>
   s.w * q + reach * s.u > s.left && s.w * q - reach * s.u < s.left + s.view;
 // A leaf from x, y with a lit half and a rib. It bends with `lean`.
-const leaf = (c, color, x, y, long, wide, lean) => {
+export const leaf = (c, color, x, y, long, wide, lean) => {
   const tip = x + lean,
     top = y - long;
   c.fillStyle = color;

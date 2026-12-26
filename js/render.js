@@ -28,6 +28,7 @@ import { auroraFar, auroraWall } from "./aurora.js";
 import { coveBed, coveFar } from "./cove.js";
 import { deepFar, deepWall } from "./deep.js";
 import { lakeFar, lakeBed } from "./lake.js";
+import { aboveMud, marshBed, marshFar } from "./marsh.js";
 import { reefFar, reefWall } from "./reef.js";
 import {
   wayBack,
@@ -194,6 +195,7 @@ function render() {
     c.restore();
   }
   if (S.loc === 0) coveFar(c, sy, t, off);
+  if (S.loc === 1) marshFar(c, sy, t, off);
   if (S.loc === 2) lakeFar(c, off);
   if (S.loc === 3) {
     reefFar(c, off);
@@ -218,6 +220,7 @@ function render() {
   c.globalAlpha = 1;
   passUnder(c, sy, t);
   if (S.loc === 0) coveBed(c, sy, t, off);
+  else if (S.loc === 1) marshBed(c, sy, t, off);
   else if (S.loc === 2) lakeBed(c, sy, t, off);
   else if (S.loc === 3) reefWall(c, sy, t, off);
   else if (S.loc === 4) deepWall(c, sy, t, off);
@@ -756,9 +759,11 @@ function reeds(c, sy, t) {
       c.globalAlpha = 1;
     }
     c.lineCap = "round";
+    c.save();
+    aboveMud(c, sy, sx - 60, sx + 60);
     for (let i = 0; i < 9; i++) {
       const bx = sx + (i - 4) * 9.4 + Math.sin(i * 7.7 + k) * 3,
-        bot = Math.min(H + 20, sy + floorAt(bx) * PPM + 10);
+        bot = Math.min(H + 20, sy + floorAt(bx) * PPM + 22);
       if (bot < top) continue;
       c.strokeStyle = i % 4 === 1 ? g2 : g;
       c.lineWidth = 4 + ((i * 7) % 4);
@@ -780,6 +785,7 @@ function reeds(c, sy, t) {
       }
       c.stroke();
     }
+    c.restore();
   });
   c.globalAlpha = 1;
 }
