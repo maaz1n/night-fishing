@@ -126,8 +126,8 @@ function drawn(f, mode) {
   drawFish(pen, f, 60, 1, mode, mode === "flat" ? "#000000" : null, { power: 0.5, turn: 0, gulp: 0, blink: 0 });
   return JSON.stringify(log);
 }
-// These only change their shade: the plain ones, and the ones whose markings are what they are named for.
-const SHADE_ONLY = "sprat bream roach whisk lamp tea tetra penny window clock tile ghost pony lace".split(" ");
+// These only change their shade, because their markings are what they are named for or known by.
+const SHADE_ONLY = "tetra penny window clock tile ghost pony lace".split(" ");
 
 test("markings differ from one fish to the next, hold still, and never change its outline", () => {
   for (const f of [...FISH, ...HIDDEN]) {

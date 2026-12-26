@@ -1,4 +1,4 @@
-import { clamp, lerp, TAU, rng, R, calm } from "./util.js";
+import { clamp, lerp, mix, TAU, rng, R, calm } from "./util.js";
 import { drawRelic } from "./relics.js";
 import { drawEel, drawJelly, drawTurtle } from "./creatures.js";
 import {
@@ -101,6 +101,65 @@ const pricklesOf = once(({ o }) =>
     );
   }),
 );
+// What one fish of a plain kind has on its side. Its kind has nothing there, and nor do a few of them.
+function drawPlain(c, { o, h, lit, off, vary, count }, gill) {
+  const whole = c.globalAlpha,
+    style = count(0, 0, 6),
+    dot = (x, y, a, b = a) => {
+      c.beginPath();
+      c.ellipse(x, y, a, b, 0, 0, TAU);
+      c.fill();
+    };
+  // darker than its side, or paler on one that is dark already
+  c.fillStyle = o.lure ? o.b : mix(o.c, "#000000", lit ? 0.2 : 0.42);
+  c.globalAlpha = whole * vary(0.8, 0.65, 0.95);
+  if (style < 2) {
+    // a dark back, with a straight edge or a ragged one
+    const deep = vary(0.3, 0.3, 0.55),
+      n = 9;
+    c.beginPath();
+    c.moveTo(0.6, -h * 2);
+    c.lineTo(0.42, -h * 0.35);
+    for (let i = 0; i <= n; i++) {
+      const x = 0.27 - (i * 0.63) / n,
+        y = backAt(o, Math.max(-0.29, x)) * (1 - deep);
+      c.lineTo(x, y + (style && i % 2 ? h * 0.2 : 0));
+    }
+    c.lineTo(-0.4, -h * 2);
+    c.fill();
+  }
+  if (style === 2) {
+    // flecks, a few or a lot
+    const n = count(12, 8, 22),
+      size = clamp(15 / n, 0.75, 1.5) * 0.011;
+    for (let i = 0; i < n; i++) {
+      const x = gill - 0.05 - ((i + 0.5) / n) * (gill + 0.2) + off(0.012);
+      dot(x, backAt(o, x) * vary(0.5, 0.05, 0.78), size * 1.5, size);
+    }
+  }
+  if (style === 3) {
+    // saddles over its back
+    const n = count(4, 2, 5),
+      wide = (0.2 / n) * vary(0.7, 0.55, 0.85),
+      deep = vary(0.6, 0.45, 0.8);
+    for (let i = 0; i < n; i++) {
+      const x = gill - 0.04 - ((i + 0.5) / n) * (gill + 0.23);
+      dot(x, backAt(o, x), wide, h * deep * (1 + off(0.15)));
+    }
+  }
+  if (style === 4 || style === 5) {
+    // one spot behind its gill, or a row of them getting smaller
+    const n = style === 4 ? 1 : count(5, 3, 7),
+      // small enough not to touch
+      size = Math.min(h * vary(0.2, 0.15, 0.24), n > 1 ? 0.17 / n : 1),
+      x0 = gill - 0.06 - size;
+    for (let i = 0; i < n; i++) {
+      const x = x0 - (i * (x0 + 0.24)) / Math.max(1, n - 1);
+      dot(x, backAt(o, x) * 0.38, size * (1 - (i / n) * 0.6));
+    }
+  }
+  c.globalAlpha = whole;
+}
 // Facing right, centred on 0,0. mode: color | flat. A living fish also has a pose, each part from
 // 0 to 1: power (how hard it swims, a little over 1 in a dart), turn (how fast it is turning
 // round), blink and gulp (how far the eyes are shut and the mouth is open).
@@ -385,6 +444,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.globalAlpha = whole;
       }
       if (fine.coat) fine.coat(c, k);
+      if (f.look && !o.pat && !o.fine) drawPlain(c, k, gill);
       c.fillStyle = o.a || o.f;
       if (o.pat === "bands") {
         // three broad ones, six narrow ones or something between
@@ -758,7 +818,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
             y = gy + off(0.018),
             g = size * vary(1, 0.55, 1.3),
             turn = off(0.3);
-          c.lineWidth = Math.min(heavy, g * 0.31);
+          c.lineWidth = Math.min(heavy, g * 0.33);
           c.beginPath();
           for (let i = 0; i <= 20; i++) {
             const u = turn + (i * TAU) / 20,

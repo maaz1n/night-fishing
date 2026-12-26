@@ -87,13 +87,34 @@ const pot = {
     c.lineTo(-0.3, 0.5);
     c.lineTo(0.6, 0.5);
     c.fill();
-    // a painted ring of dots
+    // a painted ring of dots. Other pots have two, or a wave, or leaves.
+    const painted = k.count(0, 0, 3),
+      n = k.count(7, 5, 9),
+      size = k.vary(0.013, 0.011, 0.018),
+      ring = (u) => [-0.225 + u * 0.318, -0.075 + Math.sin(u * 0.75 * Math.PI) * 0.03];
     c.fillStyle = k.o.b;
-    for (let i = 0; i < 7; i++) {
+    if (painted < 2)
+      for (let row = 0; row <= painted; row++)
+        for (let i = 0; i < n; i++) {
+          const [x, y] = ring(i / (n - 1));
+          c.beginPath();
+          c.arc(x, y + row * 0.055, size * (row ? 0.7 : 1), 0, TAU);
+          c.fill();
+        }
+    else if (painted === 2) {
       c.beginPath();
-      c.arc(-0.225 + i * 0.053, -0.075 + Math.sin((i / 8) * Math.PI) * 0.03, 0.013, 0, TAU);
-      c.fill();
-    }
+      for (let i = 0; i <= 48; i++) {
+        const [x, y] = ring(i / 48);
+        c.lineTo(x, y + 0.026 * Math.sin((i / 48) * n * Math.PI));
+      }
+      thread(c, k.o.b, size * 1.2);
+    } else
+      for (let i = 0; i < n; i++) {
+        const [x, y] = ring(i / (n - 1));
+        c.beginPath();
+        c.ellipse(x, y, 0.032, 0.012, i % 2 ? 0.9 : -0.9, 0, TAU);
+        c.fill();
+      }
     // where the light catches it
     const whole = c.globalAlpha;
     c.globalAlpha = whole * 0.4;
