@@ -504,10 +504,13 @@ export function grass(c, s, colors, q, spread, count, long) {
 export function kelp(c, s, q, long, color, seed = 1) {
   if (!inView(s, q, 60)) return;
   const { w, h, u, t, water } = s,
-    rand = rng(seed * 71),
     x = w * q,
-    y = ground(w, h, x) + 5 * u,
-    tall = Math.min(long * u, y - 26 * u),
+    y = ground(w, h, x) + 5 * u;
+  frond(c, u, t, x, y, Math.min(long * u, y - 26 * u), color, water.water[1], seed);
+}
+// One plant of it, with its foot at x, y. `around` is the colour of the water.
+export function frond(c, u, t, x, y, tall, color, around, seed = 1) {
+  const rand = rng(seed * 71),
     lean = (rand() - 0.4) * 16,
     at = (k) =>
       x +
@@ -515,7 +518,7 @@ export function kelp(c, s, q, long, color, seed = 1) {
         Math.sin(t * 0.55 + seed - k * 2.6) * (2 + 7 * k) * k +
         Math.sin(k * 9 + seed) * 2.4 * k) *
         u,
-    dark = blend(color, water.water[1], 0.42),
+    dark = blend(color, around, 0.42),
     count = Math.max(4, Math.round(tall / (6.4 * u)));
   c.strokeStyle = dark;
   c.lineWidth = 1.7 * u;

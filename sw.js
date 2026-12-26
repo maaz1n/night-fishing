@@ -40,6 +40,7 @@ const FILES = [
   "js/seabed.js",
   "js/reef.js",
   "js/deep.js",
+  "js/aurora.js",
   "js/relics.js",
   "js/render.js",
   "js/save.js",

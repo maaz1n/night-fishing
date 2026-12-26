@@ -2,7 +2,7 @@ import { PPM, WATERS } from "./data.js";
 import { clamp } from "./util.js";
 import { G } from "./state.js";
 import { DPR, H, W, floorAt, offset, span } from "./scene.js";
-import { blend, fade, form, painting, veil } from "./tank-brush.js";
+import { blend, fade, form, glow, painting, veil } from "./tank-brush.js";
 
 /* ---------- Painted sea beds ---------- */
 // The sea bed never changes shape as the boat rows, so it is painted once in square tiles and
@@ -37,6 +37,13 @@ const slopeOf = (rim) => {
       return x;
     },
   };
+};
+
+// A soft light to stamp, which is cheaper than a gradient for every one
+const sparks = new Map();
+const spark = (color) => {
+  if (!sparks.has(color)) sparks.set(color, painting(48, 48, (c) => glow(c, 24, 24, 24, color, 0.9)));
+  return sparks.get(color);
 };
 
 // Whole screen pixels, so that tiles meet without a seam
@@ -168,4 +175,4 @@ function seabed({ rim, rimBack, rockAt, backAt, plan, depth, into, tall, edges, 
   return bed;
 }
 
-export { bedAt, clearBeds, reachOf, seabed, slopeOf, waterAt };
+export { bedAt, clearBeds, reachOf, seabed, slopeOf, spark, waterAt };

@@ -2,14 +2,13 @@ import { WATERS } from "./data.js";
 import { calm, clamp, rng, TAU } from "./util.js";
 import { H, SURF, W, span } from "./scene.js";
 import { G } from "./state.js";
-import { bedAt, reachOf, seabed, slopeOf, waterAt as waterOf } from "./seabed.js";
+import { bedAt, reachOf, seabed, slopeOf, spark, waterAt as waterOf } from "./seabed.js";
 import {
   blend,
   coral,
   curve,
   fade,
   form,
-  glow,
   line,
   oval,
   painting,
@@ -106,13 +105,6 @@ const whips = (c, { size, n, p, tint, glow: light }, t) => {
     oval(c, x, y, 1.6, 1.6, veil(light, 0.6 + 0.4 * on));
   });
 };
-// A soft light to stamp, which is cheaper than a gradient for every one
-const sparks = new Map();
-const spark = (color) => {
-  if (!sparks.has(color)) sparks.set(color, painting(48, 48, (c) => glow(c, 24, 24, 24, color, 0.9)));
-  return sparks.get(color);
-};
-
 /* ----- laying it out ----- */
 function plan() {
   const rand = rng(4021),

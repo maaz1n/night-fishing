@@ -3011,6 +3011,182 @@ const city = {
   },
 };
 
+// A stack of dark rock standing at x, split into steps by the frost. The fainter it is, the lower
+// its strength.
+const stack = (c, u, x, base, tall, wide, color, strength, rand) => {
+  const left = [[x - wide * u, base]],
+    right = [];
+  for (let k = 1; k < 7; k++) {
+    // steps, where the frost has split it
+    const y = base - tall * (k * 0.155 - 0.04 + rand() * 0.05) * u,
+      a = x - wide * (1 - k * 0.125) * u;
+    left.push([a, y], [a + wide * 0.07 * u, y - 2.4 * u]);
+  }
+  left.push(
+    [x + wide * 0.02 * u, base - tall * u],
+    [x + wide * 0.2 * u, base - tall * 0.985 * u],
+  );
+  for (let k = 6; k; k--) {
+    const y = base - tall * (k * 0.145 - 0.06 + rand() * 0.06) * u,
+      a = x + wide * (1 - k * 0.115) * u;
+    right.push([a - wide * 0.05 * u, y - 3 * u], [a, y]);
+  }
+  right.push([x + wide * u, base]);
+  form(
+    c,
+    fade(
+      c,
+      x - wide * u,
+      0,
+      x + wide * u,
+      0,
+      [0, blend(color, LIGHT, 0.1)],
+      [0.45, color],
+      [1, blend(color, DARK, 0.36)],
+    ),
+    [...left, ...right],
+    () => {
+      shape(
+        c,
+        veil(DARK, 0.2 * strength),
+        [x + wide * 0.12 * u, base - tall * 1.1 * u],
+        [x + wide * 0.02 * u, base - tall * 0.55 * u],
+        [x + wide * 0.34 * u, base],
+        [x + wide * 1.1 * u, base],
+        [x + wide * u, base - tall * u],
+      );
+      for (let k = 0; k < tall * 0.42; k++) {
+        const a = x + (rand() * 2 - 1) * wide * u,
+          b = base - rand() * tall * u,
+          long = (5 + rand() * 20) * u;
+        line(
+          c,
+          veil(DARK, 0.26 * strength),
+          (0.5 + rand() * 0.8) * u,
+          [a, b],
+          [a + long * 0.3, b + long * 0.24],
+          [a + long * 0.26, b + long],
+        );
+        line(
+          c,
+          veil(LIGHT, 0.07 * strength),
+          0.5 * u,
+          [a - 0.9 * u, b],
+          [a + long * 0.3 - 0.9 * u, b + long * 0.24],
+          [a + long * 0.26 - 0.9 * u, b + long],
+        );
+      }
+      // coral and lichen in the cracks
+      for (let k = 0; k < tall * 0.3; k++)
+        oval(
+          c,
+          x + (rand() * 2 - 1) * wide * u,
+          base - rand() ** 1.5 * tall * 0.8 * u,
+          (0.8 + rand() * 1.8) * u,
+          (0.7 + rand() * 1.2) * u,
+          veil(k % 3 ? "#5fa0a8" : "#a07fb8", 0.32 * strength),
+        );
+    },
+  );
+  for (let k = 1; k + 1 < left.length; k += 2)
+    line(c, veil("#d4eef6", 0.3 * strength), 0.9 * u, left[k], left[k + 1], [
+      left[k + 1][0] + wide * 0.05 * u,
+      left[k + 1][1] + 2 * u,
+    ]);
+  line(
+    c,
+    veil("#d4eef6", 0.36 * strength),
+    1 * u,
+    left[left.length - 2],
+    left[left.length - 1],
+  );
+};
+// A plumose anemone with its foot at x, y. `around` is the colour of the water.
+const plume = (c, u, t, x, y, high, color, around, k) => {
+  const sway = Math.sin(t * 0.45 + k * 1.3) * 2.2 * u,
+    top = y - high * u,
+    r = (4 + high * 0.17) * u,
+    stem = blend(color, around, 0.42);
+  curve(c, blend(stem, DARK, 0.2), high * 0.27 * u, x, y, x, y - high * 0.5 * u, x + sway, top);
+  curve(
+    c,
+    blend(stem, LIGHT, 0.12),
+    high * 0.09 * u,
+    x - 0.8 * u,
+    y,
+    x - 0.8 * u,
+    y - high * 0.5 * u,
+    x + sway - 0.8 * u,
+    top,
+  );
+  c.strokeStyle = veil(color, 0.62);
+  c.lineWidth = 0.55 * u;
+  c.lineCap = "round";
+  c.beginPath();
+  for (let j = 0; j < 30; j++) {
+    const a = Math.PI * (1 + (j + 0.5) / 30) + Math.sin(t * 0.6 + j) * 0.04,
+      far = r * (j % 2 ? 1.12 : 0.8);
+    c.moveTo(x + sway + Math.cos(a) * r * 0.2, top);
+    c.quadraticCurveTo(
+      x + sway + Math.cos(a) * far * 0.9,
+      top + Math.sin(a) * far * 0.5,
+      x + sway + Math.cos(a) * far * 1.2,
+      top + Math.sin(a) * far,
+    );
+  }
+  c.stroke();
+  oval(c, x + sway, top, r * 0.62, r * 0.26, veil(blend(color, LIGHT, 0.2), 0.8));
+};
+// A boulder with frost on it where the light falls
+const frosted = (c, u, x, y, r, color, frost, seed, rand) => {
+  rock(c, { u }, x, y, r, color, {
+    seed,
+    flat: 0.84,
+  });
+  // frost where the light falls
+  form(c, veil(frost, 0.9), () => {
+    const top = Array.from({ length: 9 }, (_, j) => {
+      const a = Math.PI * (1.16 + (j / 8) * 0.62);
+      return [x + Math.cos(a) * r * 0.97, y + Math.sin(a) * r * 0.84 * 0.99];
+    });
+    const under = Array.from({ length: 9 }, (_, j) => {
+      const a = Math.PI * (1.78 - (j / 8) * 0.62);
+      return [x + Math.cos(a) * r * 0.84, y + Math.sin(a) * r * 0.84 * (0.62 + rand() * 0.24)];
+    });
+    for (const [a, b] of [...top, ...under]) c.lineTo(a, b);
+    c.closePath();
+  });
+};
+// A lump of clear ice with its foot at 0, 0
+const iceLump = (c, size, around) => {
+  oval(c, 0.4, 1.6, size * 1.1, size * 0.24, veil(DARK, 0.3));
+  shape(
+    c,
+    veil("#a8d4e4", 0.62),
+    [-size, 1],
+    [-size * 0.8, -size * 0.7],
+    [-size * 0.1, -size],
+    [size * 0.8, -size * 0.66],
+    [size, 1],
+  );
+  shape(
+    c,
+    veil(LIGHT, 0.42),
+    [-size * 0.8, -size * 0.7],
+    [-size * 0.1, -size],
+    [size * 0.8, -size * 0.66],
+    [size * 0.05, -size * 0.45],
+  );
+  shape(
+    c,
+    veil(around, 0.34),
+    [size * 0.05, -size * 0.45],
+    [size * 0.8, -size * 0.66],
+    [size, 1],
+    [size * 0.2, 1],
+  );
+  oval(c, -size * 0.4, -size * 0.1, size * 0.13, size * 0.1, veil(DARK, 0.3));
+};
 // Aurora Sound: ice overhead and the sky come down to look
 const sound = {
   ripples: 0.5,
@@ -3068,100 +3244,12 @@ const sound = {
       [0.03, 134, 54, 0.12],
       [0.97, 116, 60, 0.12],
     ]) {
-      const x = w * q,
-        base = h * 0.92,
-        color = blend(
-          blend(water.silD, water.sil, 0.3),
-          blend(water.water[0], water.water[1], 0.62),
-          tint,
-        ),
-        left = [[x - wide * u, base]],
-        right = [];
-      for (let k = 1; k < 7; k++) {
-        // steps, where the frost has split it
-        const y = base - tall * (k * 0.155 - 0.04 + rand() * 0.05) * u,
-          a = x - wide * (1 - k * 0.125) * u;
-        left.push([a, y], [a + wide * 0.07 * u, y - 2.4 * u]);
-      }
-      left.push(
-        [x + wide * 0.02 * u, base - tall * u],
-        [x + wide * 0.2 * u, base - tall * 0.985 * u],
+      const color = blend(
+        blend(water.silD, water.sil, 0.3),
+        blend(water.water[0], water.water[1], 0.62),
+        tint,
       );
-      for (let k = 6; k; k--) {
-        const y = base - tall * (k * 0.145 - 0.06 + rand() * 0.06) * u,
-          a = x + wide * (1 - k * 0.115) * u;
-        right.push([a - wide * 0.05 * u, y - 3 * u], [a, y]);
-      }
-      right.push([x + wide * u, base]);
-      form(
-        c,
-        fade(
-          c,
-          x - wide * u,
-          0,
-          x + wide * u,
-          0,
-          [0, blend(color, LIGHT, 0.1)],
-          [0.45, color],
-          [1, blend(color, DARK, 0.36)],
-        ),
-        [...left, ...right],
-        () => {
-          const strength = 1 - tint;
-          shape(
-            c,
-            veil(DARK, 0.2 * strength),
-            [x + wide * 0.12 * u, base - tall * 1.1 * u],
-            [x + wide * 0.02 * u, base - tall * 0.55 * u],
-            [x + wide * 0.34 * u, base],
-            [x + wide * 1.1 * u, base],
-            [x + wide * u, base - tall * u],
-          );
-          for (let k = 0; k < tall * 0.42; k++) {
-            const a = x + (rand() * 2 - 1) * wide * u,
-              b = base - rand() * tall * u,
-              long = (5 + rand() * 20) * u;
-            line(
-              c,
-              veil(DARK, 0.26 * strength),
-              (0.5 + rand() * 0.8) * u,
-              [a, b],
-              [a + long * 0.3, b + long * 0.24],
-              [a + long * 0.26, b + long],
-            );
-            line(
-              c,
-              veil(LIGHT, 0.07 * strength),
-              0.5 * u,
-              [a - 0.9 * u, b],
-              [a + long * 0.3 - 0.9 * u, b + long * 0.24],
-              [a + long * 0.26 - 0.9 * u, b + long],
-            );
-          }
-          // coral and lichen in the cracks
-          for (let k = 0; k < tall * 0.3; k++)
-            oval(
-              c,
-              x + (rand() * 2 - 1) * wide * u,
-              base - rand() ** 1.5 * tall * 0.8 * u,
-              (0.8 + rand() * 1.8) * u,
-              (0.7 + rand() * 1.2) * u,
-              veil(k % 3 ? "#5fa0a8" : "#a07fb8", 0.32 * strength),
-            );
-        },
-      );
-      for (let k = 1; k + 1 < left.length; k += 2)
-        line(c, veil("#d4eef6", 0.3 * (1 - tint)), 0.9 * u, left[k], left[k + 1], [
-          left[k + 1][0] + wide * 0.05 * u,
-          left[k + 1][1] + 2 * u,
-        ]);
-      line(
-        c,
-        veil("#d4eef6", 0.36 * (1 - tint)),
-        1 * u,
-        left[left.length - 2],
-        left[left.length - 1],
-      );
+      stack(c, u, w * q, h * 0.92, tall, wide, color, 1 - tint, rand);
     }
     // the underside of the ice, with an open lead where the light comes in
     const deepness = (q) => (Math.abs(q - 0.4) / 0.6) ** 1.3;
@@ -3308,40 +3396,8 @@ const sound = {
     ].forEach(([q, high, color], k) => {
       if (!inView(s, q, 20)) return;
       const x = w * q,
-        y = ground(w, h, x) + 4 * u,
-        sway = Math.sin(t * 0.45 + k * 1.3) * 2.2 * u,
-        top = y - high * u,
-        r = (4 + high * 0.17) * u,
-        stem = blend(color, s.water.water[1], 0.42);
-      curve(c, blend(stem, DARK, 0.2), high * 0.27 * u, x, y, x, y - high * 0.5 * u, x + sway, top);
-      curve(
-        c,
-        blend(stem, LIGHT, 0.12),
-        high * 0.09 * u,
-        x - 0.8 * u,
-        y,
-        x - 0.8 * u,
-        y - high * 0.5 * u,
-        x + sway - 0.8 * u,
-        top,
-      );
-      c.strokeStyle = veil(color, 0.62);
-      c.lineWidth = 0.55 * u;
-      c.lineCap = "round";
-      c.beginPath();
-      for (let j = 0; j < 30; j++) {
-        const a = Math.PI * (1 + (j + 0.5) / 30) + Math.sin(t * 0.6 + j) * 0.04,
-          far = r * (j % 2 ? 1.12 : 0.8);
-        c.moveTo(x + sway + Math.cos(a) * r * 0.2, top);
-        c.quadraticCurveTo(
-          x + sway + Math.cos(a) * far * 0.9,
-          top + Math.sin(a) * far * 0.5,
-          x + sway + Math.cos(a) * far * 1.2,
-          top + Math.sin(a) * far,
-        );
-      }
-      c.stroke();
-      oval(c, x + sway, top, r * 0.62, r * 0.26, veil(blend(color, LIGHT, 0.2), 0.8));
+        y = ground(w, h, x) + 4 * u;
+      plume(c, u, t, x, y, high, color, s.water.water[1], k);
     });
   },
   floor(c, s) {
@@ -3361,23 +3417,17 @@ const sound = {
       const x = w * q,
         y = ground(w, h, x) + 5 * u,
         r = size * u;
-      rock(c, s, x, y, r, blend(water.bed, k % 2 ? water.silD : water.sil, 0.42), {
-        seed: k,
-        flat: 0.84,
-      });
-      // frost where the light falls
-      form(c, veil(blend(water.bed, "#d4eef6", 0.62), 0.9), () => {
-        const top = Array.from({ length: 9 }, (_, j) => {
-          const a = Math.PI * (1.16 + (j / 8) * 0.62);
-          return [x + Math.cos(a) * r * 0.97, y + Math.sin(a) * r * 0.84 * 0.99];
-        });
-        const under = Array.from({ length: 9 }, (_, j) => {
-          const a = Math.PI * (1.78 - (j / 8) * 0.62);
-          return [x + Math.cos(a) * r * 0.84, y + Math.sin(a) * r * 0.84 * (0.62 + rand() * 0.24)];
-        });
-        for (const [a, b] of [...top, ...under]) c.lineTo(a, b);
-        c.closePath();
-      });
+      frosted(
+        c,
+        u,
+        x,
+        y,
+        r,
+        blend(water.bed, k % 2 ? water.silD : water.sil, 0.42),
+        blend(water.bed, "#d4eef6", 0.62),
+        k,
+        rand,
+      );
     });
     stones(c, s, 28, "#b9d6e4");
     // lumps of ice that sank with the stones frozen into them
@@ -3387,35 +3437,7 @@ const sound = {
       [0.555, 15, 6, 0.1],
       [0.79, 14, 7.4, -0.15],
     ])
-      stand(c, s, q, down, turn, () => {
-        oval(c, 0.4, 1.6, size * 1.1, size * 0.24, veil(DARK, 0.3));
-        shape(
-          c,
-          veil("#a8d4e4", 0.62),
-          [-size, 1],
-          [-size * 0.8, -size * 0.7],
-          [-size * 0.1, -size],
-          [size * 0.8, -size * 0.66],
-          [size, 1],
-        );
-        shape(
-          c,
-          veil(LIGHT, 0.42),
-          [-size * 0.8, -size * 0.7],
-          [-size * 0.1, -size],
-          [size * 0.8, -size * 0.66],
-          [size * 0.05, -size * 0.45],
-        );
-        shape(
-          c,
-          veil(water.water[1], 0.34),
-          [size * 0.05, -size * 0.45],
-          [size * 0.8, -size * 0.66],
-          [size, 1],
-          [size * 0.2, 1],
-        );
-        oval(c, -size * 0.4, -size * 0.1, size * 0.13, size * 0.1, veil(DARK, 0.3));
-      });
+      stand(c, s, q, down, turn, () => iceLump(c, size, water.water[1]));
     starfish(c, s, 0.21, 14, 1.05, "#b0708c", 0.3);
     starfish(c, s, 0.69, 18, 1.15, "#8a7ac0", 1);
     scallop(c, s, 0.44, 16, 1, "#a9bcd0", -0.3);
@@ -3424,7 +3446,21 @@ const sound = {
 };
 const SCENES = { cove, marsh, lake, reef, deep, bay, city, sound };
 // The sea beds in the fishing scene have the same things on them
-export { barrel, bones, brain, fumes, seaPen, table, tubes, tubeWorm, vent };
+export {
+  barrel,
+  bones,
+  brain,
+  frosted,
+  fumes,
+  iceLump,
+  plume,
+  seaPen,
+  stack,
+  table,
+  tubes,
+  tubeWorm,
+  vent,
+};
 
 /* ----- putting them together ----- */
 const once = (make) => {
