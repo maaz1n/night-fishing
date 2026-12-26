@@ -4,6 +4,7 @@ import { clamp, lerp, TAU, mix, calm } from "./util.js";
 import { drawFish } from "./fish.js";
 import { drawRelic } from "./relics.js";
 import { drawLure } from "./lures.js";
+import { lanternGlow, lanternPole, lemonTree, flag, stringLights, starRope } from "./boat-art.js";
 import {
   cx,
   W,
@@ -66,24 +67,6 @@ function light(d, x) {
     1,
   );
 }
-const LAMP = {
-  amber: "255,205,120",
-  rose: "255,160,180",
-  mint: "160,240,200",
-  moonglass: "214,226,255",
-  flower: "255,158,208",
-  pane: "255,216,120",
-  stars: "200,214,255",
-  // for finishing each water's pages
-  glass0: "255,176,96",
-  glass1: "214,240,110",
-  glass2: "130,214,255",
-  glass3: "255,122,92",
-  glass4: "130,140,255",
-  glass5: "208,146,255",
-  glass6: "104,226,212",
-  glass7: "110,255,160",
-};
 function render() {
   const c = cx,
     w = WATERS[S.loc],
@@ -824,7 +807,6 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
     out = [bx + (tip[0] * co - tip[1] * si) * s, by + (tip[0] * si + tip[1] * co) * s];
   if (by < -130 || by > H + 60) return out;
   const dark = Math.max(G.dim, G.wink || 0),
-    lc = LAMP[wear.lamp || "amber"],
     pt = {
       midnight: ["#f4d586", "#365085"],
       red: ["#a8433f", "#7d2f35"],
@@ -836,81 +818,9 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
   c.translate(bx, by);
   c.rotate(ro);
   c.scale(s, s);
-  // glow
-  const f = (0.92 + Math.sin(t * 7) * 0.03 + Math.sin(t * 3.1) * 0.04) * (1 - dark),
-    lg = c.createRadialGradient(-44, -46, 3, -44, -46, 120);
-  lg.addColorStop(0, `rgba(${lc},${0.5 * f})`);
-  lg.addColorStop(0.35, `rgba(${lc},${0.16 * (1 - dark)})`);
-  lg.addColorStop(1, `rgba(${lc},0)`);
-  c.fillStyle = lg;
-  c.fillRect(-170, -170, 250, 250);
-  // trim behind
-  if (wear.trim === "tree") {
-    c.fillStyle = "#b5654a";
-    c.fillRect(-31, -21, 13, 11);
-    c.fillStyle = "#5a3d33";
-    c.fillRect(-26, -34, 3, 14);
-    c.fillStyle = "#4f8a5b";
-    [
-      [-25, -42, 10],
-      [-31, -36, 7],
-      [-18, -37, 7],
-    ].forEach((p) => {
-      c.beginPath();
-      c.arc(...p, 0, TAU);
-      c.fill();
-    });
-    c.fillStyle = "#f7d95a";
-    [
-      [-28, -40],
-      [-20, -44],
-      [-22, -35],
-      [-32, -35],
-    ].forEach((p) => {
-      c.beginPath();
-      c.arc(p[0], p[1], 2.2, 0, TAU);
-      c.fill();
-    });
-  }
-  // lantern pole
-  c.strokeStyle = "#3a2a35";
-  c.lineWidth = 2.5;
-  c.lineCap = "round";
-  c.beginPath();
-  c.moveTo(-52, -8);
-  c.lineTo(-52, -58);
-  c.quadraticCurveTo(-51, -63, -44, -61);
-  c.stroke();
-  c.fillStyle = "#3a2a35";
-  c.fillRect(-49, -58, 10, 3);
-  c.fillRect(-48, -39, 8, 3);
-  c.fillStyle = `rgb(${lc})`;
-  c.globalAlpha = 1 - dark * 0.8;
-  c.beginPath();
-  c.roundRect(-49, -55, 10, 16, wear.lamp === "pane" ? 1 : 3);
-  c.fill();
-  c.fillStyle = "#fffbe8";
-  c.beginPath();
-  c.ellipse(-44, -46, 2.2, 4.2, 0, 0, TAU);
-  c.fill();
-  c.globalAlpha = 1;
-  if (wear.lamp === "pane") {
-    c.lineWidth = 1.2;
-    c.strokeRect(-49, -55, 10, 16);
-    c.beginPath();
-    c.moveTo(-44, -55);
-    c.lineTo(-44, -39);
-    c.moveTo(-49, -47);
-    c.lineTo(-39, -47);
-    c.stroke();
-  } else if (wear.lamp === "flower") {
-    c.fillStyle = "#d98cb8";
-    for (let i = -2; i <= 2; i++) {
-      c.beginPath();
-      c.ellipse(-44 + i * 3.4, -56 + Math.abs(i) * 1.6, 2.8, 6, i * 0.45, 0, TAU);
-      c.fill();
-    }
-  }
+  lanternGlow(c, wear.lamp, t, dark);
+  if (wear.trim === "tree") lemonTree(c, t);
+  lanternPole(c, wear.lamp, t, dark, ro);
   // the oar on the far side, and the person, who leans into each pull
   const seat = (k = G.face) => {
       c.translate(13, 0);
@@ -1093,6 +1003,8 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
   c.moveTo(-66, -13);
   c.quadraticCurveTo(0, -6, 70, -17);
   c.stroke();
+  if (wear.trim === "bunting") stringLights(c, t);
+  if (wear.trim === "celest") starRope(c, t);
   // the near oar, over the side, and the arms
   c.save();
   seat();
@@ -1137,74 +1049,7 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
     drawRelic(c, "r_bell");
     c.restore();
   }
-  if (wear.trim === "flag") {
-    c.strokeStyle = "#3a2a35";
-    c.lineWidth = 2.2;
-    c.beginPath();
-    c.moveTo(-52, -58);
-    c.lineTo(-52, -96);
-    c.stroke();
-    const f1 = Math.sin(t * 2.2) * 3,
-      f2 = Math.sin(t * 2.2 + 1) * 3;
-    c.fillStyle = "#31437c";
-    c.beginPath();
-    c.moveTo(-52, -96);
-    c.quadraticCurveTo(-68, -99 + f1, -86, -94 + f2);
-    c.lineTo(-86, -71 + f2);
-    c.quadraticCurveTo(-68, -76 + f1, -52, -72);
-    c.fill();
-    c.fillStyle = "#f6e3a8";
-    c.beginPath();
-    c.arc(-69, -90 + f1 * 0.6, 3.6, 0, TAU);
-    c.fill();
-    c.beginPath();
-    c.arc(-69, -80 + f1 * 0.6, 3.6, 0, TAU);
-    c.fill();
-  }
-  if (wear.trim === "celest") {
-    // little stars from bow to stern, each turning on its own
-    for (let i = 0; i < 7; i++) {
-      const u = i / 6,
-        x = lerp(-58, 63, u),
-        y = -15 + Math.sin(u * Math.PI) * 6 - u * 2,
-        k = 2.6 + 0.8 * Math.sin(t * 1.6 + i * 2.1);
-      c.fillStyle = i % 2 ? "#fff3c4" : "#d6e0ff";
-      c.globalAlpha = 0.75 + 0.25 * Math.sin(t * 2.3 + i);
-      c.beginPath();
-      for (let j = 0; j < 8; j++) {
-        const a = (j * Math.PI) / 4 + t * 0.4 + i,
-          r = j % 2 ? k * 0.4 : k;
-        j ? c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : c.moveTo(x + r * Math.cos(a), y + r * Math.sin(a));
-      }
-      c.fill();
-    }
-    c.globalAlpha = 1;
-  }
-  if (wear.trim === "bunting") {
-    c.strokeStyle = "#1a1d3888";
-    c.lineWidth = 1;
-    c.beginPath();
-    c.moveTo(-52, -58);
-    c.quadraticCurveTo(-10, -60, 14, -59);
-    c.moveTo(-64, -12);
-    c.quadraticCurveTo(0, 2, 68, -16);
-    c.stroke();
-    for (let i = 0; i < 9; i++) {
-      const u = i / 8,
-        x = lerp(-60, 65, u),
-        y = -12 + Math.sin(u * Math.PI) * 8 - u * 3;
-      c.fillStyle = ["#ffd98a", "#ff9fae", "#9ff0d0"][i % 3];
-      c.globalAlpha = 0.65 + 0.35 * Math.sin(t * 2 + i * 1.7);
-      c.beginPath();
-      c.arc(x, y, 2.6, 0, TAU);
-      c.fill();
-      c.globalAlpha *= 0.3;
-      c.beginPath();
-      c.arc(x, y, 6, 0, TAU);
-      c.fill();
-    }
-    c.globalAlpha = 1;
-  }
+  if (wear.trim === "flag") flag(c, t);
   c.restore();
   return out;
 }
@@ -1355,4 +1200,4 @@ function previewBoat(canvas, wear, t) {
   }
 }
 
-export { render, boat, previewBoat, LAMP };
+export { render, boat, previewBoat };

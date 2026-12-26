@@ -4,7 +4,8 @@ import { $, fmt, onRoute, tapGuard, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { save } from "./save.js";
 import { stock } from "./scene.js";
-import { previewBoat, LAMP } from "./render.js";
+import { previewBoat } from "./render.js";
+import { paintLantern } from "./boat-art.js";
 import { known, forSale, lockedHint, unseen, useLure, tackleOpen, paintLure } from "./lures.js";
 
 const price = (k) => {
@@ -163,7 +164,7 @@ function choices(slot) {
 function boatMenu(items, choice) {
   const on = equipped(choice), have = owned(choice);
   const options = items.map((d) => {
-    const swatch = d.slot === "lamp" ? `<i style="background:rgb(${LAMP[d.id || "amber"]})"></i>` : "";
+    const swatch = d.slot === "lamp" ? `<canvas data-lamp="${d.id || "amber"}" aria-hidden="true"></canvas>` : "";
     return `<button class="boat-option" data-preview="${d.id || ""}" aria-pressed="${d === choice}">
       ${swatch}<span>${d.name}${d.gift ? " <small>★ Earned</small>" : ""}</span>
       ${equipped(d) ? '<strong class="gear-state">Equipped</strong>' : owned(d) ? "Owned" : coins(d.cost)}
@@ -220,6 +221,7 @@ function shop(B, refresh) {
       `<div class="gear-list${tab === "Tackle" ? " tackle" : ""}">${tab === "Tackle" ? tackle(sel) : Object.keys(GEAR).map(upgrade).join("")}</div>`);
     root.querySelector(".gear-list").scrollTop = y;
     if (tab === "Tackle") paintLures(root, sel);
+    if (tab === "Boat") root.querySelectorAll("[data-lamp]").forEach((k) => paintLantern(k, k.dataset.lamp));
     canvas = root.querySelector(".boat-preview canvas");
     if (canvas) {
       wear = { ...S.wear, [slot]: choice.id };

@@ -177,13 +177,13 @@ test("an older save is rewarded for what it had already done, one water at a tim
 });
 
 test("every water has a glass of its own that the lantern can show", () => {
-  const render = readFileSync(new URL("../js/render.js", import.meta.url), "utf8"),
+  const art = readFileSync(new URL("../js/boat-art.js", import.meta.url), "utf8"),
     seen = new Set();
   WATERS.forEach((_, w) => {
     const { coins, glass } = mastery.prize(w);
     assert.ok(Number.isInteger(coins) && coins > 0);
     assert.equal(glass.slot, "lamp");
-    const colour = render.match(new RegExp(`\\b${glass.id}: "([\\d,]+)"`))?.[1];
+    const colour = art.match(new RegExp(`\\b${glass.id}: "([\\d,]+)"`))?.[1];
     assert.ok(colour && !seen.has(colour), glass.id);
     seen.add(colour);
   });

@@ -18,6 +18,6 @@ Legends never come up moonlit, so they have two marks and each water has 23.
 
 All the marks in a water earn coins, 1,400 times what the water multiplies prices by, and a lantern glass in that water's own colour. `finished` in the save lists the waters already rewarded. The reward comes when the boat is idle and nothing else is open, one water at a time.
 
-The rules are in `js/mastery.js`, the glasses are in `DECOR` in `js/data.js`, and their colours are in `LAMP` in `js/render.js`.
+The rules are in `js/mastery.js`, the glasses are in `DECOR` in `js/data.js`, and their colours are in `LAMP` in `js/boat-art.js`, which also draws every lantern and most of the boat's trims.
 
 The hidden kinds have the same three marks, shown under each water, but they do not count toward finishing it. See [lures.md](lures.md).
