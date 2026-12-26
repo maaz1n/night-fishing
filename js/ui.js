@@ -276,7 +276,9 @@ const UI = {
       if ($("hang").textContent !== l) $("hang").textContent = l;
     }
     // rowing, and changing lures while the line is up
-    $("row").classList.toggle("away", m !== "idle" || !!this.open || !!G.fading);
+    const busy = m !== "idle" || !!this.open || !!G.fading;
+    $("row").classList.toggle("away", busy);
+    $("lureBtn").classList.toggle("away", busy);
     this.lureButton(m);
     $("rowIn").classList.toggle("end", G.at <= 0);
     $("rowOut").classList.toggle("end", G.at >= 1);
@@ -300,7 +302,7 @@ const UI = {
       $("coinN").textContent = fmt(this.shown);
     }
   },
-  // The lure on the line, between the oars, once there is more than the bare hook to choose from
+  // The lure on the line, under Settings, once there is more than the bare hook to choose from
   lureButton(m) {
     const b = $("lureBtn"),
       any = LURES.some(lureOwned),

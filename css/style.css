@@ -213,7 +213,7 @@ button:focus-visible {
 .chips {
   display: grid;
   justify-items: start;
-  /* A long request may reach under the settings button without moving it */
+  /* A long request may be wider than this column without moving the settings button */
   width: 0;
 }
 .chips > * {
@@ -263,6 +263,81 @@ button:focus-visible {
   stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+/* Settings, with the lure on the line under it */
+.corner {
+  display: grid;
+  gap: 8px;
+}
+#lureBtn {
+  transition: opacity 0.3s;
+}
+#lureBtn canvas,
+#lurePick canvas {
+  width: 30px;
+  height: 36px;
+}
+/* A long request wraps rather than run under the lure button */
+#top:has(#lureBtn:not([hidden])) #ask {
+  max-width: calc(min(100vw, 620px) - 86px);
+}
+#lurePick {
+  position: absolute;
+  top: 118px;
+  right: 16px;
+  width: max-content;
+  max-width: min(calc(100% - 32px), 404px);
+  max-height: calc(100dvh - 218px);
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 20px 16px 21px 17px;
+  box-shadow: 0 6px 24px #060920a0;
+}
+#lurePick button {
+  width: 74px;
+  min-height: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 2px;
+  font-size: 12.5px;
+  line-height: 1.15;
+  border-radius: 13px 11px 14px 10px;
+}
+#lurePick button[aria-pressed=true] {
+  background: var(--paper2);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+/* A phone on its side has room for one row and no more */
+@media (max-height: 500px) and (min-width: 540px) {
+  #lurePick {
+    max-width: calc(100% - 32px);
+    flex-wrap: nowrap;
+  }
+  #lurePick button {
+    flex: 0 1 74px;
+    min-width: 0;
+  }
+}
+/* Too short for the button to fit above the oars, so it goes beside Settings */
+@media (max-height: 360px) {
+  .corner {
+    grid-auto-flow: column;
+  }
+  #lureBtn {
+    order: -1;
+  }
+  #lurePick {
+    top: 66px;
+  }
 }
 #toasts {
   position: absolute;
@@ -414,87 +489,6 @@ button:focus-visible {
 }
 #row .end {
   opacity: 0.35;
-}
-#row #lureBtn {
-  width: 50px;
-  height: 50px;
-  align-self: center;
-  border-radius: 50% 46% 52% 48%;
-}
-#row #lureBtn canvas,
-#lurePick canvas {
-  width: 30px;
-  height: 36px;
-}
-#lurePick {
-  position: absolute;
-  bottom: 66px;
-  left: 50%;
-  translate: -50% 0;
-  width: max-content;
-  max-width: min(calc(100vw - 32px), 404px);
-  max-height: calc(100dvh - 258px);
-  overflow-y: auto;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px;
-  padding: 8px;
-  background: var(--paper);
-  color: var(--ink);
-  border-radius: 20px 16px 21px 17px;
-  box-shadow: 0 6px 24px #060920a0;
-  pointer-events: auto;
-}
-#lurePick[hidden] {
-  display: none;
-}
-#row #lurePick button {
-  width: 74px;
-  height: auto;
-  min-height: 68px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 6px 2px;
-  font-size: 12.5px;
-  line-height: 1.15;
-  background: none;
-  border-radius: 13px 11px 14px 10px;
-}
-#row #lurePick button[aria-pressed=true] {
-  background: var(--paper2);
-  box-shadow: inset 0 0 0 2px var(--ink);
-}
-@media (max-height: 500px) {
-  #lurePick {
-    bottom: 58px;
-    max-height: calc(100dvh - 246px);
-    gap: 2px;
-    padding: 4px;
-  }
-  #lurePick canvas {
-    width: 26px;
-    height: 28px;
-  }
-  #row #lurePick button {
-    min-height: 58px;
-    padding: 3px 1px;
-    font-size: 12px;
-  }
-}
-/* A phone on its side has room for one row and no more */
-@media (max-height: 500px) and (min-width: 540px) {
-  #lurePick {
-    max-width: 100%;
-    flex-wrap: nowrap;
-  }
-  #row #lurePick button {
-    flex: 0 1 74px;
-    min-width: 0;
-  }
 }
 #dim {
   position: absolute;
