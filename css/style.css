@@ -655,8 +655,11 @@ button:focus-visible {
 #row button:active {
   background: #2a3768;
 }
+/* there is no further to row that way. It still takes a tap, so that one too many does not drop the
+   line, and can hold the focus, so a held key is let go of */
 #row .end {
-  opacity: 0.35;
+  opacity: 0;
+  cursor: default;
 }
 #dim,
 #signal {

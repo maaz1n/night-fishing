@@ -121,11 +121,17 @@ function better(d, n) {
 }
 /* ----- rowing ----- */
 const ROW = 0.11, // of the whole run in a second
+  SLOW = 0.1, // how far from either end the boat starts to ease off
   TURN = Math.PI * 2;
+// the fastest the boat may go with this much of the run left ahead of it
+const braking = (left) => ROW * 1.25 * Math.max(0.1, Math.sqrt(left / SLOW));
 function rowStep(dt) {
-  const go = G.mode === "idle" && !UI.open && !G.fading ? G.row : 0;
+  // the oars are put up once there is nowhere further to row
+  const there = G.at === (G.row < 0 ? 0 : 1),
+    go = G.mode === "idle" && !UI.open && !G.fading && !there ? G.row : 0;
   // each pull gives the boat a little push
   G.vx += (go * ROW * (1 + 0.25 * Math.sin(G.stk)) - G.vx) * Math.min(1, dt * 2.6);
+  G.vx = clamp(G.vx, -braking(G.at), braking(1 - G.at));
   oars(go, dt);
   const was = G.at;
   G.at = clamp(was + G.vx * dt, 0, 1);
