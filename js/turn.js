@@ -1,6 +1,7 @@
 import { clamp } from "./util.js";
-import { coil, drawFish, halo } from "./fish.js";
+import { coil, drawFish, flank, halo } from "./fish.js";
 import { POT } from "./finery.js";
+import { ORB } from "./legends.js";
 
 /* ---------- A fish on its way round ---------- */
 // drawFish only knows a fish from the side. Here that picture is wrapped round a rounded body,
@@ -30,6 +31,8 @@ const DEPTH = 0.42;
 // How thick a body is, as rounded lumps: x, y, half the length, half the height, half the
 // thickness, and half the height below the middle where that is different
 const LUMPS = {
+  sun: [[ORB.x, ORB.y, ORB.r, ORB.r, 0.27]],
+  moon: [[ORB.x, ORB.y, ORB.r, ORB.r, 0.33]],
   pot: [
     [POT.x, POT.y, POT.rx, POT.ry, 0.27],
     // the spout, then the lid and its knob
@@ -59,6 +62,11 @@ const LUMPS = {
     ...tube([0, 0.2], [-0.05, 0.42], [0.14, 0.46], [0.13, 0.36], 0.035),
   ],
 };
+// What some wear on their heads
+const HATS = {
+  master: [[0.25, -0.27, 0.15, 0.08, 0.1]],
+  grandmother: [[0.19, -0.135, 0.085, 0.055, 0.05]],
+};
 function tube(a, b, c, d, r) {
   return Array.from({ length: 9 }, (_, i) => [...along(a, b, c, d, i / 8), r, r, r]);
 }
@@ -73,14 +81,20 @@ function along(a, b, c, d, t) {
 // A turtle has flippers this far out to both sides, with nothing in between.
 const paired = (x, y) => (x > -0.4 ? 0.18 * clamp((y - 0.06) / 0.07, 0, 1) : 0);
 
+const lumpy = (lumps) => (x) => (y) => {
+  let most = 0;
+  for (const [cx, cy, rx, ry, rz, low = ry] of lumps) {
+    const d = 1 - ((x - cx) / rx) ** 2 - ((y - cy) / (y > cy ? low : ry)) ** 2;
+    if (d > 0) most = Math.max(most, rz * Math.sqrt(d));
+  }
+  return most;
+};
 // Half the thickness at a spot on the picture
 function shape(f) {
   const o = f.o;
-  if (f.form === "fish" && o.fine !== "pot") {
+  if (f.form === "fish" && !LUMPS[o.fine]) {
     // The same outline drawFish fills
-    const nose = 0.5 + (o.bill || 0) * 0.06,
-      cheek = o.bill ? 0.36 : 0.42,
-      edge = (...curve) => {
+    const edge = (curve) => {
         const points = Array.from({ length: 65 }, (_, i) => along(...curve, i / 64));
         return (x) => {
           const i = points.findIndex((p) => p[0] <= x);
@@ -89,17 +103,20 @@ function shape(f) {
           return a[1] + ((b[1] - a[1]) * (a[0] - x)) / (a[0] - b[0] || 1);
         };
       },
-      top = edge([nose, 0.005], [cheek, -o.h * 1.12], [-0.04, -o.h * 1.22], [-0.32, -0.045]),
-      low = edge([nose, 0.005], [cheek, o.h * 1.04], [-0.04, o.h * 1.14], [-0.32, 0.045]),
+      top = edge(flank(o, -1)),
+      low = edge(flank(o, 1)),
+      hat = lumpy(HATS[o.fine] || []),
       // Tall fish are flat and slender ones round. One covered in spines is a ball.
       round = o.spine ? 0.85 : Math.min(0.8, 0.13 / (o.h * 0.9));
     return (x) => {
       const a = top(x),
         b = low(x);
-      if (a === null || b === null) return () => 0;
+      if (a === null || b === null) return hat(x);
       const middle = (a + b) / 2,
         half = (b - a) / 2;
-      return (y) => round * Math.sqrt(Math.max(0, half * half - (y - middle) ** 2));
+      const worn = hat(x);
+      return (y) =>
+        Math.max(worn(y), round * Math.sqrt(Math.max(0, half * half - (y - middle) ** 2)));
     };
   }
   if (f.form === "eel") {
@@ -114,12 +131,9 @@ function shape(f) {
   if (o.bell)
     lumps.push([-0.02, 0.08, 0.38, 0.44, 0.25, 0.08], [-0.02, -0.38, 0.047, 0.047, 0.045]);
   if (o.bloom) lumps.push([-0.08, -0.24, 0.1, 0.075, 0.075]);
+  const body = lumpy(lumps);
   return (x) => (y) => {
-    let most = 0;
-    for (const [cx, cy, rx, ry, rz, low = ry] of lumps) {
-      const d = 1 - ((x - cx) / rx) ** 2 - ((y - cy) / (y > cy ? low : ry)) ** 2;
-      if (d > 0) most = Math.max(most, rz * Math.sqrt(d));
-    }
+    let most = body(x)(y);
     // A bundle of arms, which comes together at the tips
     if (["naut", "squid"].includes(f.form))
       most = Math.max(

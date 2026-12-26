@@ -2,6 +2,7 @@ import { clamp, TAU, rng, R, calm } from "./util.js";
 import { drawRelic } from "./relics.js";
 import { drawEel, drawJelly, drawTurtle } from "./creatures.js";
 import { FINERY, drawLace, thread } from "./finery.js";
+import { LEGENDS, drawFerry } from "./legends.js";
 
 /* ---------- Drawing fish ---------- */
 // The light around a fish that glows
@@ -33,10 +34,11 @@ const coil = (o, t, stroke) => ({
     (o.thin ? 0.035 : o.stars ? 0.088 : 0.06) * snout(u, o.stars) * (1 - Math.pow(u, 2.4) * 0.92),
 });
 /* ----- the body most fish share ----- */
-const INK = "#1a1d38";
+const INK = "#1a1d38",
+  DRESSED = { ...FINERY, ...LEGENDS };
 // The two curves of its outline, from the nose to the tail: over the back at -1, under the belly at 1
 const flank = (o, side) => {
-  const cheek = o.bill ? 0.36 : 0.42;
+  const cheek = o.cheek || (o.bill ? 0.36 : 0.42);
   return side < 0
     ? [
         [noseOf(o), 0.005],
@@ -209,6 +211,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
     const fl = o.flat ? 0 : Math.sin(t * 2.4) * 0.07 * stroke,
       ht = o.flat ? 0.27 + Math.sin(t * 8) * 0.018 * power : 0.3;
     if (o.lace) drawLace(c, k, ht + fl, ht + fl * 0.5);
+    else if (o.panes) drawFerry(c, k, ht + fl, ht + fl * 0.5);
     else {
       c.strokeStyle = C("f");
       c.lineWidth = 0.022;
@@ -265,24 +268,6 @@ function drawFish(c, f, L, t, mode, col, pose) {
             c.stroke();
             c.setLineDash([]);
           });
-        } else if (o.panes) {
-          // lit windows, in two rows down each wing
-          c.fillStyle = o.a;
-          const al = c.globalAlpha;
-          for (let i = 0; i < 8; i++)
-            for (const [k, y] of [
-              [0, -0.055],
-              [1, -0.125],
-              [0, 0.04],
-              [1, 0.11],
-            ]) {
-              if (k && (i < 1 || i > 5)) continue;
-              c.globalAlpha = al * (0.86 + 0.14 * Math.sin(t * 1.6 + i + k * 2));
-              c.beginPath();
-              c.roundRect(0.2 - i * 0.055, y - 0.012, 0.028, 0.034, 0.006);
-              c.fill();
-            }
-          c.globalAlpha = al;
         } else if (o.vein) {
           c.strokeStyle = o.a;
           c.lineWidth = 0.011;
@@ -322,8 +307,8 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.restore();
       }
     }
-    eye(0.27, -0.055, 0.024);
-    eye(0.27, 0.055, 0.024);
+    // the Ferryman's are further apart
+    if (!o.panes) for (const m of [-1, 1]) eye(0.27, m * 0.055, 0.024);
   } else if (f.form === "jelly") {
     drawJelly(c, k);
   } else if (f.form === "relic") {
@@ -616,7 +601,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
     eye(0.05, -0.33, 0.034);
   } else {
     const h = o.h,
-      fine = FINERY[o.fine] || {},
+      fine = DRESSED[o.fine] || {},
       beat = Math.sin(t * 6),
       wag = beat * 0.09 * (pose ? 0.35 + 0.7 * power + 0.8 * pose.turn : 1);
     // The body gives a little against each beat of the tail.
@@ -717,7 +702,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
     const nose = noseOf(o),
       // where its eye is, and its gill just behind that
       sight = fine.eye || [0.31, -h * 0.24, clamp(h * 0.17, 0.026, 0.05)],
-      gill = 0.31 - sight[2] - 0.022,
+      gill = sight[0] - sight[2] - 0.022,
       body = () => {
         if (fine.body) return fine.body(c);
         c.beginPath();
@@ -975,20 +960,6 @@ function drawFish(c, f, L, t, mode, col, pose) {
           c.stroke();
         }
       }
-      if (o.pat === "craters")
-        [
-          [-0.05, -0.2, 0.075],
-          [0.14, -0.27, 0.04],
-          [-0.18, -0.06, 0.05],
-          [0.05, -0.03, 0.035],
-          [-0.02, 0.16, 0.06],
-          [0.18, 0.12, 0.03],
-          [-0.2, 0.12, 0.03],
-        ].forEach((p) => {
-          c.beginPath();
-          c.arc(...p, 0, TAU);
-          c.fill();
-        });
       c.restore();
       if (fine.face) fine.face(c, k);
       else {
@@ -1067,6 +1038,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
     }
     if (o.lure) drawLure(c, k);
     eye(...sight);
+    if (fine.over) fine.over(c, k);
   }
   c.restore();
 }
@@ -1302,7 +1274,17 @@ const MOUTH = {
   // these hang from the line instead of turning to face it
   HANGS = ["jelly", "pony", "crab", "octo", "relic"];
 // How far the fins on its back stand up, or a crown
-const ABOVE = { sail: 0.23, spike: 0.12, long: 0.11, petals: 0.23, ice: 0.17 };
+const ABOVE = {
+  sail: 0.23,
+  spike: 0.12,
+  long: 0.11,
+  petals: 0.23,
+  ice: 0.17,
+  sun: 0.07,
+  moon: 0,
+  master: 0.1,
+  grandmother: 0.11,
+};
 const mouth = (f) => MOUTH[f.form] || [0.5, 0],
   hangs = (f) => HANGS.includes(f.form);
 // How long to draw a fish so that it fits in a box, and how far from the middle of the box to put it
@@ -1378,4 +1360,4 @@ function swimInto(cv, f, here) {
   frame();
 }
 
-export { coil, drawFish, halo, mouth, hangs, fitFish, paintInto, swimInto };
+export { coil, flank, drawFish, halo, mouth, hangs, fitFish, paintInto, swimInto };
