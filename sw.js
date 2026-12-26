@@ -60,6 +60,7 @@ const FILES = [
   "js/city.js",
   "js/aurora.js",
   "js/relics.js",
+  "js/roam.js",
   "js/render.js",
   "js/save.js",
   "js/scene.js",

@@ -10,6 +10,7 @@ import { clearPassing } from "./passing.js";
 import { startOf, paintSky, paintShore } from "./skies.js";
 import { lureWeight, hiddenIn } from "./lures.js";
 import { clearBeds } from "./seabed.js";
+import { schooling } from "./visitors.js";
 
 /* ---------- Scene ---------- */
 const cv = $("cv"),
@@ -222,10 +223,41 @@ const popN = () =>
       (1 + shallow(G.hx) * 0.6) *
       clamp(W / 390, 1, 1.4),
   );
+// Where there are few fish a school takes up the room of one, so there is as much else to see as
+// there would be. Where there are many, everyone in it counts. From 0 to 1.
+const full = () => clamp((popN() - 12) / 18, 0, 1);
+function crowd() {
+  const n = new Set(G.fish.map((o) => o.school || o)).size;
+  return n + (G.fish.length - n) * full();
+}
 function stock(first) {
   let n = popN(),
     g = 0;
-  while (G.fish.length < n && g++ < (first ? 200 : 2)) addFish(first);
+  while (crowd() < n && g++ < (first ? 200 : 2)) {
+    const o = addFish(first);
+    if (!o || !schooling(o.f.id)) continue;
+    // Where everyone in a school counts, fewer schools come, so no kind is more common for it.
+    if (Math.random() < 1 / (1 + full() * ((SCHOOL[0] + SCHOOL[1]) / 2 - 1))) company(o, first);
+    else G.fish.pop();
+  }
+}
+// How many small fish keep together, from and to
+const SCHOOL = [3, 6];
+// Bring the rest of its school, behind it and a little above and below
+function company(lead, first) {
+  const g = (lead.school = { lead }),
+    n = Math.round(R(...SCHOOL)),
+    { f, dir } = lead;
+  lead.ox = lead.od = 0;
+  for (let k = 1; k < n; k++) {
+    const ox = -dir * (k * 0.55 + R(-0.15, 0.15)) * f.px,
+      od = ((k % 2 ? 1 : -1) * R(0.35, 0.8) * f.px) / PPM,
+      d = clamp(lead.d + od, f.d0, f.d1),
+      x = lead.x + ox;
+    if (stray(f, d, x)) continue;
+    const o = addFish(first, d, f);
+    Object.assign(o, { x, dir, v: lead.v, school: g, ox, od: d - lead.d });
+  }
 }
 function comeMoonlit() {
   // a hidden kind, once sketched, can come moonlit too, but only to its own lure
@@ -307,6 +339,7 @@ export {
   floorAt,
   homeward,
   stray,
+  walks,
   shallow,
   moor,
   enterWater,
@@ -314,6 +347,8 @@ export {
   choose,
   addFish,
   popN,
+  crowd,
+  SCHOOL,
   stock,
   comeMoonlit,
   setWx,

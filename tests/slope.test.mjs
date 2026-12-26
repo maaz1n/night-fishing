@@ -274,7 +274,7 @@ test("a fish fades in and out of the reeds, and never changes all at once", () =
   start(1, 1);
   anchor(0.6);
   const { x } = game.stands().find((s) => s.x > 60),
-    o = scene.addFish(true, 4, FISH.find((f) => f.w === 1 && f.r < 3 && f.d0 < 4), x - 120);
+    o = scene.addFish(true, 4, FISH.find((f) => f.id === "tetra"), x - 120);
   G.fish = [o];
   Object.assign(o, { dir: 1, v: 30 });
   let last, most = 0;
@@ -285,7 +285,7 @@ test("a fish fades in and out of the reeds, and never changes all at once", () =
   tick(4, watch);
   assert.ok(most > 0.9);
   // one that turns to the hook while hidden
-  Object.assign(o, { x, v: 0 });
+  Object.assign(o, { x, v: 0, vx: 0 });
   tick(2);
   last = o.cover;
   assert.ok(last > 0.9);

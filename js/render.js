@@ -3,6 +3,7 @@ import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix, calm } from "./util.js";
 import { drawFish, mouth, hangs, longOf } from "./fish.js";
 import { dressed } from "./looks.js";
+import { drawTurning, turning } from "./turn.js";
 import { drawRelic } from "./relics.js";
 import { drawLure } from "./lures.js";
 import { lanternGlow, lanternPole, lemonTree, flag, stringLights, starRope } from "./boat-art.js";
@@ -237,7 +238,11 @@ function render() {
     c.save();
     c.translate(o.x, y);
     if (o.rot) c.rotate(o.rot);
-    if (o.dir < 0) c.scale(-1, 1);
+    // Those that face us never turn, and one on the line goes where that takes it.
+    const head = o.st === "hooked" ? null : o.head,
+      face = head == null ? o.dir : Math.cos(head),
+      round = head != null && turning(head, o.tail);
+    if (!round && face < 0) c.scale(-1, 1);
     const T = o.beat ?? o.p;
     if (o.st === "hooked") {
       const z = 1 + G.swell * 0.38;
@@ -268,9 +273,12 @@ function render() {
     const sp = o.st === "hooked" || o.legend || o.lit,
       hid = o.cover || 0,
       dk = S.loc === 4 && !sp ? clamp(li * 2.4, 0, 1) : 1;
-    c.globalAlpha = o.a * dm * dk * lerp(1, 0.3, hid);
-    if (c.globalAlpha > 0.02)
-      drawFish(c, shape, L, T, "flat", mix(w.sil, w.silD, clamp(o.d / 14, 0, 1)), o.pose);
+    const under = o.a * dm * dk * lerp(1, 0.3, hid),
+      col = mix(w.sil, w.silD, clamp(o.d / 14, 0, 1));
+    if (under > 0.02 && !round) {
+      c.globalAlpha = under;
+      drawFish(c, shape, L, T, "flat", col, o.pose);
+    }
     const ca =
       o.lit && o.st !== "hooked"
         ? o.a * dm * 0.92
@@ -284,7 +292,12 @@ function render() {
               ? clamp(0.25 + li * 0.7, 0, 0.95)
               : clamp((li - 0.45) * 0.7, 0, 0.4));
     const cb = hid ? ca * lerp(1, 0.12, hid) : dk < 1 ? Math.max(ca * dk, o.f.o.glow ? 0.2 * o.a * dm : 0) : ca;
-    if (cb > 0.02) {
+    if (round) {
+      if (Math.max(under, cb) > 0.02)
+        drawTurning(c, shape, L, T, o.pose, head, o.tail, DPR, { col, under, over: cb });
+      // what else is drawn on it goes round with it
+      c.scale(Math.sign(face) * Math.max(0.05, Math.abs(face)), 1);
+    } else if (cb > 0.02) {
       c.globalAlpha = cb;
       drawFish(c, shape, L, T, "color", null, o.pose);
     }

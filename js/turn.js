@@ -172,7 +172,7 @@ function solid(f, k, W, H) {
   return maps;
 }
 
-// Two canvases for each size, the picture and what becomes of it. Small fish stay cheap this way,
+// Three canvases for each size: the picture, what becomes of it, and the shape of that. Small fish stay cheap this way,
 // as drawing from a canvas costs as much as all of it.
 const desks = new Map();
 const canvas = (k) => {
@@ -282,9 +282,14 @@ export function wrap(from, to, W, H, scale, { body, out }, { x, z, angle }, sway
 }
 const EDGE = 2;
 
+// Whether it is far enough round for that to show
+export const turning = (head, tail) => Math.max(Math.sin(head), Math.sin(tail)) >= STRAIGHT;
+
 // Draw a fish whose head and tail point where they do. `dots` is how many there are to a pixel.
-export function drawTurning(c, f, L, t, pose, head, tail, dots = 1) {
-  if (Math.max(Math.sin(head), Math.sin(tail)) < STRAIGHT || f.form === "ray") {
+// In dark water it is a shape in one color with some of its own showing: `shade` has that color
+// (col) and how solid the shape (under) and the fish (over) are.
+export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null) {
+  if (!turning(head, tail) || f.form === "ray") {
     c.save();
     if (f.form === "ray") {
       // Seen from above and a little to one side, so it goes round on the spot like a plate.
@@ -292,6 +297,11 @@ export function drawTurning(c, f, L, t, pose, head, tail, dots = 1) {
         sin = Math.sin(head);
       c.transform(cos, sin * PLATE, -sin / PLATE, cos, 0, 0);
     } else if (Math.cos(head) < 0) c.scale(-1, 1);
+    if (shade) {
+      c.globalAlpha = shade.under;
+      drawFish(c, f, L, t, "flat", shade.col, pose);
+      c.globalAlpha = shade.over;
+    }
     drawFish(c, f, L, t, "color", null, pose);
     c.restore();
     return;
@@ -299,8 +309,8 @@ export function drawTurning(c, f, L, t, pose, head, tail, dots = 1) {
   const k = SIZES.find((n) => n >= L * dots) || SIZES.at(-1),
     W = Math.round(2 * WIDE * k) * FINE,
     H = Math.round(tall(f) * k) * 2;
-  if (!desks.has(k)) desks.set(k, [canvas(k), canvas(k)]);
-  const [side, sheet] = desks.get(k);
+  if (!desks.has(k)) desks.set(k, [canvas(k), canvas(k), canvas(k)]);
+  const [side, sheet, dark] = desks.get(k);
   side.setTransform(1, 0, 0, 1, 0, 0);
   side.clearRect(0, 0, W, H);
   side.setTransform(FINE, 0, 0, 1, W / 2, H / 2);
@@ -319,9 +329,19 @@ export function drawTurning(c, f, L, t, pose, head, tail, dots = 1) {
   // A taller fish may have been here before, and its last row must not show at the edge.
   sheet.clearRect(0, 0, W, sheet.canvas.height);
   sheet.putImageData(to, 0, 0);
-  // The light around it stays as it is. Only the fish goes round.
-  halo(c, f, L);
   const w = (W / FINE / k) * L,
     h = (H / k) * L;
+  if (shade) {
+    dark.globalCompositeOperation = "copy";
+    dark.drawImage(sheet.canvas, 0, 0);
+    dark.globalCompositeOperation = "source-in";
+    dark.fillStyle = shade.col;
+    dark.fillRect(0, 0, W, H);
+    c.globalAlpha = shade.under;
+    c.drawImage(dark.canvas, 0, 0, W, H, -w / 2, -h / 2, w, h);
+    c.globalAlpha = shade.over;
+  }
+  // The light around it stays as it is. Only the fish goes round.
+  halo(c, f, L);
   c.drawImage(sheet.canvas, 0, 0, W, H, -w / 2, -h / 2, w, h);
 }

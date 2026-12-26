@@ -184,7 +184,7 @@ const STYLES = {
     foot: 0.2,
   },
 };
-const styleOf = (f) =>
+export const styleOf = (f) =>
   STYLES[f.id === "goby" ? "goby" : f.form === "ray" && f.o.flat ? "flounder" : f.form] ||
   STYLES.fish;
 // Half the height of a drawing, for a length of one

@@ -17,16 +17,18 @@ import {
   offset,
   beside,
   floorAt,
-  stray,
+  walks,
   shallow,
   reach,
   choose,
   addFish,
+  crowd,
   popN,
   stock,
   comeMoonlit,
   setWx,
 } from "./scene.js";
+import { roam, glide, carry, facing, gather, gone, lost } from "./roam.js";
 import { toast, UI } from "./ui.js";
 import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep, giveTicket } from "./voyage.js";
 import { passStep, rowPast } from "./passing.js";
@@ -536,6 +538,7 @@ function step(dt) {
   }
   if (m === "reel") reel(dt);
   // fish
+  gather();
   for (let i = G.fish.length - 1; i >= 0; i--) {
     const o = G.fish[i];
     o.p += dt;
@@ -545,42 +548,26 @@ function step(dt) {
     if (o.shy > 0) o.shy -= dt;
     if (o.lit && o.st === "swim" && (o.life -= dt) <= 0) o.leave = true;
     if (o.st === "swim") {
-      // a fish that has strayed turns round, and swims on for a bit before the current has it again
-      const turn = o.peek ? 0 : stray(o.f, o.d, o.x);
-      if (turn) {
-        o.dir = turn;
-        o.back = 2.5;
-      } else if (o.back > 0) o.back -= dt;
-      if (S.loc === 3 && !o.lit && !o.legend && !(o.back > 0)) {
-        const q = current(o.d);
-        if (Math.abs(q) > 0.2) {
-          o.dir = Math.sign(q);
-          o.x += q * 36 * dt;
-        }
-      }
-      o.x += o.dir * o.v * dt;
-      const walks = o.f.form === "crab";
-      if (walks) o.home = floorAt(o.x) - 0.55;
-      o.d += (o.home + (walks ? 0 : Math.sin(o.p * 0.5) * 0.35) - o.d) * Math.min(1, dt);
-      o.rot *= 1 - Math.min(1, dt * 3);
+      roam(o, dt, current(o.d));
       const e = longOf(o) * 0.7 + 10,
         out = Math.max(-o.x, o.x - W) - e;
-      if (out > 0 && (o.leave || (out > W * 0.35 && !o.legend && !o.lit))) {
+      if (out > 0 && (o.leave || (!o.legend && !o.lit && lost(o, e + W * 0.35)))) {
         G.fish.splice(i, 1);
         continue;
       }
-      if (o.back > 0) {
-        // already on its way home
-      } else if ((o.dir > 0 && o.x > W + e) || (o.dir < 0 && o.x < -e)) {
+      if (o.back > 0 || o.lead) {
+        // already on its way home, or going where its school goes
+      } else if (gone(o, e)) {
         if (o.leave) {
           G.fish.splice(i, 1);
           continue;
         }
         if (o.legend || o.lit || Math.random() < 0.45) {
           o.dir *= -1;
-          if (!o.legend && !o.lit && !walks)
+          if (!o.legend && !o.lit && !walks(o.f))
             o.home = clamp(o.home + R(-1.5, 1.5), o.f.d0, o.f.d1);
         } else {
+          for (const q of o.near || []) q.leave = true;
           G.fish.splice(i, 1);
           continue;
         }
@@ -589,7 +576,7 @@ function step(dt) {
       // one that has just got away bolts, down and out of the light
       const bolt = o.bolt || 0;
       o.bolt = Math.max(0, bolt - dt * 1.8);
-      o.x += o.dir * (95 + 190 * bolt) * dt;
+      glide(o, o.dir * (95 + 190 * bolt), 0, dt, 9);
       o.rot += (o.dir * 0.5 * bolt - o.rot) * Math.min(1, dt * (bolt ? 7 : 4));
       if (o.d < 0.6) {
         // it was in the air, and falls back in
@@ -618,10 +605,12 @@ function step(dt) {
         } else {
           const sp = Math.min(D * 2.2 + 14, 82 + S.up.lure * 8);
           if (Math.abs(dx) > 24 && !wall) o.dir = G.hk > o.x ? 1 : -1;
-          o.x += (dx / D) * sp * dt;
-          o.d += ((dy / D) * sp * dt) / PPM;
+          // it has to come round before it gets up speed
+          const go = sp * clamp(facing(o) * o.dir, 0.3, 1);
+          glide(o, (dx / D) * go, ((dy / D) * go) / PPM, dt, 7);
         }
       } else {
+        o.vx = o.vd = 0;
         o.x += (tx - Math.sin(o.p * 3) * 2 - o.x) * Math.min(1, dt * 6);
         o.d += (ty - o.d) * Math.min(1, dt * 6);
       }
@@ -639,6 +628,7 @@ function step(dt) {
       o.x = G.hk + (G.jx || 0) - (mx * ca - my * sa);
       o.d = G.hook - G.air - (mx * sa + my * ca) / PPM;
     }
+    carry(o, dt);
     // it comes out of the reeds little by little, even when it turns to the hook while in them
     const cover = inReeds(o);
     o.cover = clamp(cover, (o.cover ?? cover) - dt * 2, (o.cover ?? cover) + dt * 2);
@@ -653,9 +643,9 @@ function step(dt) {
   rodStep(dt);
   companionStep(dt);
   if (m !== "cross") stock(false);
-  if (G.fish.length > popN() + 3 && Math.random() < dt) {
+  if (crowd() > popN() + 3 && Math.random() < dt) {
     const i = G.fish.findIndex(
-      (o) => o.st === "swim" && !o.legend && !o.lit && (o.x < -20 || o.x > W + 20),
+      (o) => o.st === "swim" && !o.legend && !o.lit && !o.school && (o.x < -20 || o.x > W + 20),
     );
     if (i >= 0) G.fish.splice(i, 1);
   }
@@ -900,7 +890,9 @@ function liven(o, dt) {
     to("lids", k === "puff" || (on && G.strain > 0) ? 0.6 : k ? 0 : tired * 0.42, 9);
     o.pose = { power: o.pow, turn: 0, gulp: clamp(o.gasp, 0, 1), blink: o.lids };
   }
-  to("rate", on ? 0.55 + 1.6 * o.pow : o.st === "flee" ? 2.4 : 1, 6);
+  // tails keep time with the speed
+  const pace = Math.abs(o.vx ?? o.v) / (o.v || 20);
+  to("rate", on ? 0.55 + 1.6 * o.pow : o.st === "flee" ? 2.4 : clamp(0.6 + 0.4 * pace, 0.6, 1.8), 6);
   o.beat = (o.beat ?? o.p) + dt * o.rate;
 }
 // Which way a fish on the line points in a move, or between moves
