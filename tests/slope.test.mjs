@@ -161,6 +161,21 @@ each("each kind is only seen where it lives, and the two ends hold different fis
   }
 });
 
+// the top of it used to be Tile Bream and nothing else
+test("wherever the boat is in Sunken City, more than one kind lives at each depth", () => {
+  start(1, 6);
+  for (let at = 0; at <= 1; at += 0.05) {
+    G.at = at;
+    const low = Math.min(56, scene.floorAt(G.hx) - 0.8);
+    for (let d = 6; d < low; d += 1) {
+      const kinds = FISH.filter(
+        (f) => f.w === 6 && f.r < 3 && d >= f.d0 && d <= f.d1 && !scene.homeward(f, G.hx),
+      );
+      assert.ok(kinds.length > 1, `${d} m at ${at.toFixed(2)}: ${kinds.map((f) => f.id)}`);
+    }
+  }
+});
+
 each("neither the hook nor a fish ends up inside the sea bed", (loc) => {
   for (let seed = 1; seed <= 5; seed++) {
     start(seed, loc);

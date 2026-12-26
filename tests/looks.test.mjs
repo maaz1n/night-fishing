@@ -127,7 +127,7 @@ function drawn(f, mode) {
   return JSON.stringify(log);
 }
 // These only change their shade, because their markings are what they are named for or known by.
-const SHADE_ONLY = "tetra penny window clock tile ghost pony lace".split(" ");
+const SHADE_ONLY = "tetra penny window clock ghost pony lace".split(" ");
 
 test("markings differ from one fish to the next, hold still, and never change its outline", () => {
   for (const f of [...FISH, ...HIDDEN]) {

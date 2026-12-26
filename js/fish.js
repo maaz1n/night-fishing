@@ -584,7 +584,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.lineTo(0.13, -h * 0.07);
         c.stroke();
       }
-      if (o.pat === "tiles") drawTiles(c, o);
+      if (o.pat === "tiles") drawTiles(c, k);
       if (o.pat === "buttons") {
         // a cushion: a seam round it, and buttons sewn on with crosses
         c.setLineDash([0.026, 0.02]);
@@ -951,47 +951,119 @@ function leafEdge(c, high, low) {
   }
   c.closePath();
 }
-// Painted tiles on its side, a flower where four of them meet. The face is left plain.
-function drawTiles(c, o) {
-  const T = 0.15,
+// What may be painted on a tile, each within 1 of its middle
+const petals = (c, n, from, out, long, wide) => {
+    for (let i = 0; i < n; i++) {
+      const u = from + (i * TAU) / n;
+      c.moveTo(0, 0);
+      c.ellipse(Math.cos(u) * out, Math.sin(u) * out, long, wide, u, 0, TAU);
+    }
+  },
+  corners = (c, points) => {
+    points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+  },
+  star = (c, n, inner) =>
+    corners(
+      c,
+      Array.from({ length: n * 2 }, (_, i) => {
+        const u = (i * TAU) / n / 2 - TAU / 4,
+          far = i % 2 ? inner : 0.86;
+        return [Math.cos(u) * far, Math.sin(u) * far];
+      }),
+    ),
+  PAINTED = [
+    // a flower
+    (c) => petals(c, 4, TAU / 8, 0.48, 0.453, 0.227),
+    // a cross
+    (c) => {
+      c.rect(-0.8, -0.24, 1.6, 0.48);
+      c.rect(-0.24, -0.8, 0.48, 1.6);
+    },
+    // a diamond
+    (c) => star(c, 2, 0.61),
+    // a star
+    (c) => star(c, 4, 0.3),
+    // a ring
+    (c) => {
+      c.arc(0, 0, 0.78, 0, TAU);
+      c.moveTo(0.42, 0);
+      c.arc(0, 0, 0.42, 0, TAU, true);
+    },
+    // a fan in each of two corners, so that they join up into waves
+    (c) => {
+      for (const m of [-1, 1]) {
+        c.moveTo(m, m);
+        c.arc(m, m, 1.05, m < 0 ? 0 : TAU / 2, m < 0 ? TAU / 4 : TAU * 0.75);
+        c.closePath();
+      }
+    },
+    // half of it, corner to corner
+    (c) =>
+      corners(c, [
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+      ]),
+  ];
+// Painted tiles on its side, with a flower on every other one. The face is left plain. Each fish has
+// a design and a size of tile of its own.
+function drawTiles(c, { o, lit, vary, count }) {
+  const across = count(5, 3, 5),
+    T = 0.75 / across,
     a = c.globalAlpha,
     face = 0.2,
+    rows = across > 3 ? 2 : 1,
+    paint = PAINTED[count(0, 0, PAINTED.length - 1)],
+    // Every other tile is pale, or glazed all over with its design left white. Some have yellow in
+    // them. A moonlit one has neither, to stay pale.
+    glazed = count(0, 0, 2) === 1 && !lit,
+    yellow = count(0, 0, 2) === 1 && !lit,
+    // the same design on them all, or a dot on every other one
+    all = count(0, 0, 1) === 1 || glazed || across < 4,
+    dot = vary(0.253, 0.22, 0.42),
     spots = [];
   c.save();
   c.beginPath();
   c.rect(-0.6, -0.6, 0.6 + face, 1.2);
   c.clip();
-  for (let i = 0; i < 5; i++)
-    for (let j = -2; j < 3; j++) spots.push([face - T * (i + 0.5), 0.005 + T * j, (i + j) & 1]);
+  for (let i = 0; i < across; i++)
+    for (let j = -rows; j <= rows; j++)
+      spots.push([face - T * (i + 0.5), 0.005 + T * j, (i + j) & 1]);
   // a pale ground on every other tile, then the lines between them
   c.fillStyle = c.strokeStyle = o.a;
-  c.globalAlpha = a * 0.16;
+  c.globalAlpha = a * (glazed ? 0.92 : 0.16);
   for (const [x, y, odd] of spots) if (odd) c.fillRect(x - T / 2, y - T / 2, T, T);
   c.globalAlpha = a * 0.42;
   c.lineWidth = 0.008;
   c.beginPath();
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i <= across; i++) {
     c.moveTo(face - T * i, -0.5);
     c.lineTo(face - T * i, 0.5);
-    c.moveTo(-0.5, 0.005 + T * (i - 2.5));
-    c.lineTo(face, 0.005 + T * (i - 2.5));
+  }
+  for (let j = -rows; j <= rows + 1; j++) {
+    c.moveTo(-0.55, 0.005 + T * (j - 0.5));
+    c.lineTo(face, 0.005 + T * (j - 0.5));
   }
   c.stroke();
   c.globalAlpha = a;
   for (const [x, y, odd] of spots) {
-    if (!odd) {
+    c.save();
+    c.translate(x, y);
+    c.scale(T / 2, T / 2);
+    c.fillStyle = odd && glazed ? o.b : o.a;
+    if (!odd || all) {
       c.beginPath();
-      for (let n = 0; n < 4; n++) {
-        const u = (n * TAU) / 4 + TAU / 8;
-        c.moveTo(x, y);
-        c.ellipse(x + Math.cos(u) * 0.036, y + Math.sin(u) * 0.036, 0.034, 0.017, u, 0, TAU);
-      }
-      c.fill();
-    } else {
-      c.beginPath();
-      c.arc(x, y, 0.019, 0, TAU);
+      paint(c);
       c.fill();
     }
+    if (yellow || (odd && !all)) {
+      c.fillStyle = yellow ? "#e2a53c" : o.a;
+      c.beginPath();
+      c.arc(0, 0, dot, 0, TAU);
+      c.fill();
+    }
+    c.restore();
   }
   c.restore();
 }
