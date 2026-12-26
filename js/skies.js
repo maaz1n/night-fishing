@@ -1,0 +1,583 @@
+import { WATERS } from "./data.js";
+import { TAU, calm, lerp, mix, rng } from "./util.js";
+import { boat } from "./render.js";
+
+/* ---------- The sky and the land over each water ---------- */
+// loc: which water. W: how wide the view is. SURF: where the water starts. Sizes are for a view
+// about 390 wide, so a wider one shows more of the shore.
+
+const startOf = (loc) => rng(loc * 7919 + 17);
+// The sky with its moon. Returns where across the moon is.
+function paintSky(c, loc, W, SURF, US, r) {
+  const w = WATERS[loc];
+  const g = c.createLinearGradient(0, 0, 0, SURF);
+  g.addColorStop(0, w.sky[0]);
+  g.addColorStop(0.62, w.sky[1]);
+  g.addColorStop(1, w.sky[2]);
+  c.fillStyle = g;
+  c.fillRect(0, 0, W, SURF + 4);
+  // painted cloud strokes
+  for (let i = 0; i < 7; i++) {
+    c.globalAlpha = 0.07;
+    c.fillStyle = "#fff";
+    c.beginPath();
+    c.ellipse(r() * W, SURF * (0.35 + r() * 0.5), W * (0.15 + r() * 0.25), 4 + r() * 9, 0, 0, TAU);
+    c.fill();
+  }
+  c.globalAlpha = 1;
+  // moon
+  const mr = (loc === 4 ? 44 : 27) * US,
+    mx = W * (loc === 4 ? 0.7 : 0.77),
+    my = SURF * (loc === 4 ? 0.46 : 0.36);
+  const mg = c.createRadialGradient(mx, my, mr * 0.8, mx, my, mr * 4);
+  mg.addColorStop(0, "rgba(246,227,168,.34)");
+  mg.addColorStop(1, "rgba(246,227,168,0)");
+  c.fillStyle = mg;
+  c.fillRect(0, 0, W, SURF);
+  c.fillStyle = "#f8ebc0";
+  c.beginPath();
+  c.arc(mx, my, mr, 0, TAU);
+  c.fill();
+  c.fillStyle = "#e9d59c";
+  [
+    [-0.3, -0.2, 0.22],
+    [0.25, 0.2, 0.28],
+    [0.2, -0.4, 0.13],
+    [-0.25, 0.45, 0.14],
+  ].forEach((p) => {
+    c.beginPath();
+    c.arc(mx + p[0] * mr, my + p[1] * mr, p[2] * mr, 0, TAU);
+    c.fill();
+  });
+  return mx;
+}
+// The land, from a quarter of a view off to the left to the same on the right
+function paintShore(c, loc, W, SURF, r) {
+  const w = WATERS[loc];
+  const west = -W * 0.25,
+    east = W * 1.25,
+    any = () => west + r() * (east - west);
+  const base = SURF + 3,
+    ridge = (col, h, amp, f, jag) => {
+      c.fillStyle = col;
+      c.beginPath();
+      c.moveTo(west, base);
+      for (let x = west; x <= east + 6; x += 6) {
+        let y = Math.sin(x * f + h) * amp + Math.sin(x * f * 2.3 + h * 2) * amp * 0.45;
+        if (jag)
+          y =
+            (Math.abs(((x * f * 0.35 + h) % 2) - 1) * 2 - 1) * amp * 1.5 +
+            Math.abs(((x * f * 0.9 + h) % 2) - 1) * amp * 0.7;
+        c.lineTo(x, base - h - y);
+      }
+      c.lineTo(east, base);
+      c.fill();
+    };
+  if (loc === 0) {
+    ridge(w.hill[0], 44, 16, 0.013);
+    ridge(w.hill[1], 17, 9, 0.022);
+    c.fillStyle = w.hill[1];
+    const lx = W * 0.13;
+    c.beginPath();
+    c.moveTo(lx - 6, base - 24);
+    c.lineTo(lx - 4, base - 72);
+    c.lineTo(lx + 4, base - 72);
+    c.lineTo(lx + 6, base - 24);
+    c.fill();
+    c.fillRect(lx - 6, base - 76, 12, 4);
+    c.fillStyle = "#ffdf9a";
+    c.fillRect(lx - 3, base - 83, 6, 7);
+    c.fillStyle = w.hill[1];
+    c.beginPath();
+    c.moveTo(lx - 6, base - 83);
+    c.lineTo(lx, base - 90);
+    c.lineTo(lx + 6, base - 83);
+    c.fill();
+    for (let i = 0; i < 9; i++) {
+      const x = W * (0.52 + i * 0.052),
+        hh = 10 + r() * 9;
+      c.fillStyle = w.hill[1];
+      c.fillRect(x, base - 14 - hh, 15, hh + 12);
+      c.beginPath();
+      c.moveTo(x - 2, base - 14 - hh);
+      c.lineTo(x + 7.5, base - 22 - hh);
+      c.lineTo(x + 17, base - 14 - hh);
+      c.fill();
+      if (r() > 0.3) {
+        c.fillStyle = "#ffd58a";
+        c.fillRect(x + 4 + r() * 4, base - 9 - hh, 3.5, 4);
+      }
+    }
+  }
+  if (loc === 0) {
+    const x = W * 0.735;
+    c.fillStyle = "#232650";
+    c.fillRect(x, base - 40, 25, 40);
+    c.beginPath();
+    c.moveTo(x - 3, base - 40);
+    c.lineTo(x + 12.5, base - 53);
+    c.lineTo(x + 28, base - 40);
+    c.fill();
+    c.fillRect(x + 18, base - 57, 4, 12);
+    const bg2 = c.createRadialGradient(x + 12.5, base - 28, 2, x + 12.5, base - 28, 26);
+    bg2.addColorStop(0, "rgba(255,205,120,.55)");
+    bg2.addColorStop(1, "rgba(255,205,120,0)");
+    c.fillStyle = bg2;
+    c.fillRect(x - 14, base - 55, 53, 54);
+    c.fillStyle = "#ffdc93";
+    c.beginPath();
+    c.arc(x + 12.5, base - 28, 5.5, 0, TAU);
+    c.fill();
+    c.strokeStyle = "#232650";
+    c.lineWidth = 1.1;
+    c.beginPath();
+    c.moveTo(x + 7, base - 28);
+    c.lineTo(x + 18, base - 28);
+    c.moveTo(x + 12.5, base - 33.5);
+    c.lineTo(x + 12.5, base - 22.5);
+    c.stroke();
+    c.fillStyle = "#fff";
+    [
+      [20, 64, 3],
+      [23, 71, 4.2],
+      [21, 80, 5.4],
+    ].forEach((p) => {
+      c.globalAlpha = 0.13;
+      c.beginPath();
+      c.arc(x + p[0], base - p[1], p[2], 0, TAU);
+      c.fill();
+    });
+    c.globalAlpha = 1;
+  }
+  if (loc === 1) {
+    ridge(w.hill[0], 22, 8, 0.02);
+    c.fillStyle = w.hill[0];
+    c.beginPath();
+    c.ellipse(W * 0.14, base - 64, 52, 34, 0, 0, TAU);
+    c.fill();
+    c.fillRect(W * 0.14 - 4, base - 60, 8, 60);
+    for (let i = 0; i < 9; i++) {
+      c.beginPath();
+      c.ellipse(W * 0.14 - 48 + i * 12, base - 44, 4, 24 + r() * 14, 0, 0, TAU);
+      c.fill();
+    }
+    ridge(w.hill[1], 7, 3, 0.05);
+    c.strokeStyle = w.hill[1];
+    c.lineCap = "round";
+    for (let i = 0; i < 90; i++) {
+      const x = r() < 0.6 ? lerp(west, W * 0.24, r()) : W * (0.72 + r() * 0.3),
+        hh = 26 + r() * 54;
+      c.lineWidth = 1.8;
+      c.beginPath();
+      c.moveTo(x, base);
+      c.quadraticCurveTo(x + 2, base - hh * 0.6, x + (r() - 0.5) * 14, base - hh);
+      c.stroke();
+      if (r() > 0.55) {
+        c.lineWidth = 5;
+        c.beginPath();
+        c.moveTo(x + (r() - 0.5) * 4, base - hh);
+        c.lineTo(x, base - hh + 11);
+        c.stroke();
+      }
+    }
+  }
+  if (loc === 2) {
+    const peak = (x, h, wd, col, snow) => {
+      c.fillStyle = col;
+      c.beginPath();
+      c.moveTo(x - wd, base);
+      c.lineTo(x, base - h);
+      c.lineTo(x + wd, base);
+      c.fill();
+      if (snow) {
+        c.fillStyle = "#dfeaf6";
+        c.beginPath();
+        c.moveTo(x, base - h);
+        c.lineTo(x + wd * 0.26, base - h * 0.74);
+        c.lineTo(x + wd * 0.1, base - h * 0.79);
+        c.lineTo(x, base - h * 0.68);
+        c.lineTo(x - wd * 0.11, base - h * 0.78);
+        c.lineTo(x - wd * 0.25, base - h * 0.75);
+        c.fill();
+      }
+    };
+    peak(W * -0.18, 96, 104, w.hill[0], 1);
+    peak(W * 1.22, 74, 100, w.hill[0], 1);
+    peak(W * 0.12, 104, 110, w.hill[0], 1);
+    peak(W * 0.55, 82, 96, w.hill[0], 1);
+    peak(W * 0.95, 122, 120, w.hill[0], 1);
+    peak(W * 0.34, 128, 104, mix(w.hill[0], w.hill[1], 0.4), 1);
+    ridge(w.hill[1], 12, 5, 0.03);
+    c.fillStyle = w.hill[1];
+    for (let i = 0; i < 69; i++) {
+      const x = any(),
+        hh = 14 + r() * 22;
+      c.beginPath();
+      c.moveTo(x - hh * 0.24, base - 8);
+      c.lineTo(x, base - 8 - hh);
+      c.lineTo(x + hh * 0.24, base - 8);
+      c.fill();
+    }
+  }
+  if (loc === 3) {
+    ridge(w.hill[0], 10, 6, 0.012);
+    const palm = (x, y, h, l) => {
+      c.strokeStyle = c.fillStyle = w.hill[1];
+      c.lineWidth = 4;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.quadraticCurveTo(x + l * 0.2, y - h * 0.5, x + l, y - h);
+      c.stroke();
+      for (let a = 0; a < 7; a++) {
+        const an = Math.PI * (1.05 + a * 0.15),
+          R1 = 26 + (a % 2) * 6,
+          ex = x + l + Math.cos(an) * R1,
+          ey = y - h + Math.sin(an) * R1 * 0.55 + 10;
+        c.lineWidth = 4;
+        c.beginPath();
+        c.moveTo(x + l, y - h);
+        c.quadraticCurveTo(
+          x + l + Math.cos(an) * R1 * 0.6,
+          y - h + Math.sin(an) * R1 * 0.8 - 4,
+          ex,
+          ey,
+        );
+        c.stroke();
+      }
+    };
+    c.fillStyle = w.hill[1];
+    c.beginPath();
+    c.ellipse(W * 0.1, base, 84, 20, 0, 0, TAU);
+    c.fill();
+    palm(W * 0.08, base - 14, 74, 16);
+    palm(W * 0.15, base - 12, 54, -12);
+    palm(W * 0.04, base - 12, 50, -10);
+    c.beginPath();
+    c.ellipse(W * 0.93, base, 66, 15, 0, 0, TAU);
+    c.fill();
+    palm(W * 0.92, base - 10, 60, -16);
+    palm(W * 0.97, base - 8, 44, 8);
+  }
+  if (loc === 4) {
+    c.globalAlpha = 0.55;
+    for (let i = 0; i < 8; i++) {
+      c.fillStyle = w.hill[i % 2];
+      const x = any(),
+        y = base - 14 - r() * 34;
+      for (let k = 0; k < 5; k++) {
+        c.beginPath();
+        c.ellipse(x + k * 22 - 44, y - (2 - Math.abs(k - 2)) * 5, 26, 10, 0, 0, TAU);
+        c.fill();
+      }
+    }
+    c.globalAlpha = 1;
+  }
+  if (loc === 5) moonflowerBay(c, W, w, r, base, ridge);
+  if (loc === 6) sunkenCity(c, W, w, any, r, base, ridge);
+  if (loc === 7) auroraSound(c, W, w, base, ridge);
+}
+function moonflowerBay(c, W, w, r, base, ridge) {
+  ridge(w.hill[0], 38, 14, 0.012);
+  ridge(w.hill[1], 15, 8, 0.02);
+  // blossom trees on both arms of the bay
+  for (let i = 0; i < 13; i++) {
+    const x = i < 7 ? W * (0.01 + i * 0.045) : W * (0.68 + (i - 7) * 0.058),
+      h = 24 + r() * 20;
+    c.fillStyle = w.hill[1];
+    c.fillRect(x - 1.5, base - 14 - h, 3, h);
+    for (let k = 0; k < 4; k++) {
+      c.fillStyle = mix("#8a5a94", "#e79fbf", r() * 0.8);
+      c.beginPath();
+      c.arc(x + (k - 1.5) * 6, base - 16 - h - (k % 2) * 6, 7 + r() * 5, 0, TAU);
+      c.fill();
+    }
+  }
+  // the old pier, and its one lamp
+  c.strokeStyle = "#2a2150";
+  c.lineWidth = 2.5;
+  c.beginPath();
+  c.moveTo(W * 0.3, base - 12);
+  c.lineTo(W * 0.43, base - 12);
+  for (let i = 0; i < 4; i++) {
+    c.moveTo(W * (0.31 + i * 0.037), base - 12);
+    c.lineTo(W * (0.31 + i * 0.037), base);
+  }
+  c.moveTo(W * 0.425, base - 12);
+  c.lineTo(W * 0.425, base - 30);
+  c.stroke();
+  c.fillStyle = "#ffd98a";
+  c.beginPath();
+  c.arc(W * 0.425, base - 32, 3, 0, TAU);
+  c.fill();
+}
+function sunkenCity(c, W, w, any, r, base, ridge) {
+  // the town they moved up the hill
+  ridge(w.hill[0], 62, 16, 0.009);
+  for (let i = 0; i < 33; i++) {
+    const x = any(),
+      y = base - 34 - r() * 34;
+    c.fillStyle = "#39426a";
+    c.fillRect(x, y, 9, 9);
+    c.beginPath();
+    c.moveTo(x - 2, y);
+    c.lineTo(x + 4.5, y - 6);
+    c.lineTo(x + 11, y);
+    c.fill();
+    if (r() > 0.35) {
+      c.fillStyle = "#ffd08a";
+      c.fillRect(x + 3, y + 3, 2.6, 3);
+    }
+  }
+  // and what still stands out of the water
+  c.fillStyle = w.hill[1];
+  const roof = (x, wd, h) => {
+    c.beginPath();
+    c.moveTo(x - wd, base);
+    c.lineTo(x, base - h);
+    c.lineTo(x + wd, base);
+    c.fill();
+  };
+  roof(W * -0.16, 42, 30);
+  roof(W * 0.1, 46, 34);
+  roof(W * 0.86, 38, 26);
+  roof(W * 0.98, 40, 38);
+  [
+    [0.135, 44],
+    [0.05, 36],
+    [0.89, 36],
+    [0.63, 15],
+  ].forEach(([x, h]) => {
+    c.fillRect(W * x, base - h, 11, h);
+    c.fillRect(W * x - 2, base - h - 3, 15, 4);
+  });
+  // clock tower, stopped at ten past eleven
+  const tx = W * 0.31;
+  c.fillRect(tx - 13, base - 88, 26, 88);
+  c.fillRect(tx - 16, base - 92, 32, 5);
+  c.beginPath();
+  c.moveTo(tx - 15, base - 92);
+  c.lineTo(tx, base - 124);
+  c.lineTo(tx + 15, base - 92);
+  c.fill();
+  c.fillStyle = "#f3dfae";
+  c.beginPath();
+  c.arc(tx, base - 72, 8.5, 0, TAU);
+  c.fill();
+  c.strokeStyle = "#262e52";
+  c.lineWidth = 1.5;
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(tx - 2, base - 76.2);
+  c.lineTo(tx, base - 72);
+  c.lineTo(tx + 5.6, base - 75);
+  c.stroke();
+}
+function auroraSound(c, W, w, base, ridge) {
+  const peak = (x, h, wd, col) => {
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(x - wd, base);
+    c.lineTo(x - wd * 0.3, base - h * 0.72);
+    c.lineTo(x, base - h);
+    c.lineTo(x + wd * 0.36, base - h * 0.6);
+    c.lineTo(x + wd, base);
+    c.fill();
+    c.fillStyle = "#cfe2ee";
+    c.beginPath();
+    c.moveTo(x, base - h);
+    c.lineTo(x + wd * 0.25, base - h * 0.72);
+    c.lineTo(x + wd * 0.08, base - h * 0.76);
+    c.lineTo(x - wd * 0.04, base - h * 0.64);
+    c.lineTo(x - wd * 0.14, base - h * 0.78);
+    c.lineTo(x - wd * 0.26, base - h * 0.74);
+    c.fill();
+  };
+  peak(W * 1.24, 58, 90, mix(w.hill[0], w.hill[1], 0.4));
+  peak(W * -0.2, 110, 120, w.hill[0]);
+  peak(W * 0.02, 96, 120, w.hill[0]);
+  peak(W * 0.98, 118, 130, w.hill[0]);
+  peak(W * 0.76, 66, 90, mix(w.hill[0], w.hill[1], 0.4));
+  peak(W * 0.22, 60, 84, mix(w.hill[0], w.hill[1], 0.5));
+  ridge(w.hill[1], 9, 4, 0.03);
+}
+// The lights over Glass Lake and Aurora Sound
+function northern(c, loc, W, SURF, t, a = 1) {
+  if (loc !== 2 && loc !== 7) return;
+  c.globalCompositeOperation = "lighter";
+  for (let k = 0; k < (loc === 7 ? 5 : 3); k++) {
+    c.globalAlpha = (loc === 7 ? 0.1 : 0.13) * a;
+    c.fillStyle = ["#6af0a8", "#5fd8c8", "#b98bff", "#58e6a0", "#ef8fc4"][k];
+    c.beginPath();
+    for (let x = -14; x <= W + 28; x += 14)
+      c.lineTo(x, SURF * (0.2 + k * 0.07) + Math.sin(x * 0.012 + t * 0.25 + k) * 20);
+    for (let x = W + 28; x >= -28; x -= 14)
+      c.lineTo(x, SURF * (0.36 + k * 0.07) + Math.sin(x * 0.012 + t * 0.25 + k + 0.5) * 26);
+    c.fill();
+  }
+  c.globalAlpha = 1;
+  c.globalCompositeOperation = "source-over";
+}
+
+/* ----- rain ----- */
+// How far down the sky the clouds reach
+const LOW = 0.42;
+// Two banks of cloud for a water, painted once for each size of view: the far one pale, the near
+// one dark. Each joins up with itself, to drift for ever.
+let banks = null;
+function cloudBanks(loc, W, SURF, DPR) {
+  const key = [loc, W, SURF, DPR].join();
+  if (banks?.key === key) return banks;
+  const { sky } = WATERS[loc],
+    r = rng(loc * 31 + 5),
+    wide = Math.round(W * 1.5),
+    tall = Math.ceil(SURF * (LOW + 0.12));
+  const bank = (rows, light, dark) => {
+    const cv = document.createElement("canvas");
+    cv.width = wide * DPR;
+    cv.height = tall * DPR;
+    const c = cv.getContext("2d");
+    c.scale(DPR, DPR);
+    for (const [y, n, size] of rows)
+      for (let i = 0; i < n; i++) {
+        const x = ((i + r() * 0.7) / n) * wide,
+          base = SURF * (y + (r() - 0.5) * 0.07),
+          long = size * (0.8 + r() * 0.5),
+          lumps = Array.from({ length: 6 }, (_, k) => [
+            (k / 5 - 0.5) * long * 1.5,
+            long * (0.13 + 0.17 * Math.sin((0.12 + k * 0.152) * Math.PI) + r() * 0.05),
+          ]),
+          g = c.createLinearGradient(0, base - long * 0.42, 0, base + 5);
+        g.addColorStop(0, light);
+        g.addColorStop(1, dark);
+        c.fillStyle = g;
+        for (const at of [x - wide, x, x + wide]) {
+          if (at < -long * 1.2 || at > wide + long * 1.2) continue;
+          c.beginPath();
+          // round on top and nearly flat underneath
+          c.ellipse(at, base - long * 0.05, long * 0.92, long * 0.09, 0, 0, TAU);
+          for (const [dx, high] of lumps) {
+            c.moveTo(at + dx + high * 1.35, base - long * 0.06);
+            c.ellipse(at + dx, base - long * 0.06, high * 1.35, high, 0, 0, Math.PI, true);
+          }
+          c.fill();
+        }
+      }
+    return cv;
+  };
+  banks = {
+    key,
+    wide,
+    tall,
+    far: bank(
+      [
+        [0.2, 5, W * 0.3],
+        [LOW - 0.03, 5, W * 0.24],
+      ],
+      mix(sky[1], "#9aa3c4", 0.42),
+      mix(sky[1], "#5d6690", 0.5),
+    ),
+    near: bank(
+      [
+        [0.04, 6, W * 0.32],
+        [0.2, 5, W * 0.33],
+        [0.31, 4, W * 0.28],
+      ],
+      mix(sky[0], "#7f88ad", 0.42),
+      mix(sky[0], "#2b3154", 0.62),
+    ),
+  };
+  return banks;
+}
+// a: how far the rain has come in
+function rainClouds(c, loc, W, SURF, DPR, t, a) {
+  const b = cloudBanks(loc, W, SURF, DPR),
+    { sky } = WATERS[loc],
+    // the stars and the moon dim behind it all
+    g = c.createLinearGradient(0, 0, 0, SURF);
+  g.addColorStop(0, mix(sky[0], "#2b3154", 0.5));
+  g.addColorStop(1, mix(sky[1], "#4a5178", 0.5));
+  c.globalAlpha = 0.5 * a;
+  c.fillStyle = g;
+  c.fillRect(0, 0, W, SURF);
+  for (const [bank, speed, solid] of [
+    [b.far, 2.2, 0.7],
+    [b.near, 4, 0.94],
+  ]) {
+    // they come down from above as they gather
+    // on whole screen dots, which is quicker to draw
+    const x = calm ? 0 : -Math.round(((t * speed) % b.wide) * DPR) / DPR;
+    c.globalAlpha = solid * a;
+    for (const at of [x, x + b.wide])
+      if (at < W) c.drawImage(bank, at, -(1 - a) * SURF * 0.16, b.wide, b.tall);
+  }
+  c.globalAlpha = 1;
+}
+
+/* ----- a small picture of a water, for the Waters menu ----- */
+// wear: what the boat is wearing, to show it moored there. far: a water still out of reach, seen
+// through mist.
+function paintPlace(canvas, loc, { wear, far } = {}) {
+  const w = canvas.clientWidth,
+    h = canvas.clientHeight;
+  if (!w || !h) return;
+  const d = Math.min(devicePixelRatio || 1, 2),
+    k = h / 188,
+    W = w / k,
+    SURF = 146,
+    r = startOf(loc),
+    water = WATERS[loc],
+    c = canvas.getContext("2d");
+  canvas.width = Math.round(w * d);
+  canvas.height = Math.round(h * d);
+  c.scale(d * k, d * k);
+  const moon = paintSky(c, loc, W, SURF, 1, r);
+  northern(c, loc, W, SURF, 2);
+  paintShore(c, loc, W, SURF, r);
+  c.fillStyle = "#fff";
+  for (let i = 0; i < 46; i++) {
+    c.globalAlpha = 0.25 + 0.5 * r();
+    c.fillRect(r() * W, r() * SURF * 0.5, 1.7, 1.7);
+  }
+  const spark = { 1: "#f4f08a", 3: "#ffd0a0", 5: "#ffd3ea" }[loc];
+  if (spark)
+    for (let i = 0; i < 13; i++) {
+      const x = r() * W,
+        y = SURF - 12 - r() * 62;
+      c.fillStyle = spark;
+      c.globalAlpha = 0.2;
+      c.beginPath();
+      c.arc(x, y, 6, 0, TAU);
+      c.fill();
+      c.globalAlpha = 0.9;
+      c.beginPath();
+      c.arc(x, y, 1.9, 0, TAU);
+      c.fill();
+    }
+  c.globalAlpha = 1;
+  const g = c.createLinearGradient(0, SURF, 0, 188);
+  g.addColorStop(0, water.water[0]);
+  g.addColorStop(1, water.water[1]);
+  c.fillStyle = g;
+  c.fillRect(0, SURF, W, 60);
+  c.fillStyle = "#d9e6ff";
+  c.globalAlpha = 0.3;
+  c.fillRect(0, SURF, W, 1.4);
+  if (wear) {
+    c.globalAlpha = 1;
+    boat(c, SURF + 2, 0.6, wear, 1, W * 0.47);
+  }
+  // the moon on the water
+  c.fillStyle = "#f9efcb";
+  for (let i = 0; i < 6; i++) {
+    const long = 40 - i * 4 + r() * 12;
+    c.globalAlpha = 0.5 - i * 0.06;
+    c.fillRect(moon - long / 2 + (r() - 0.5) * 12, SURF + 6 + i * 6, long, 1.8);
+  }
+  c.globalAlpha = 1;
+  if (far) {
+    c.fillStyle = "rgba(214,225,236,.56)";
+    c.fillRect(0, 0, W, 188);
+  }
+}
+
+export { startOf, paintSky, paintShore, northern, LOW, rainClouds, paintPlace };

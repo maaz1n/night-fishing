@@ -54,6 +54,7 @@ const FILES = [
   "js/render.js",
   "js/save.js",
   "js/scene.js",
+  "js/skies.js",
   "js/state.js",
   "js/swim.js",
   "js/tank-brush.js",

@@ -786,6 +786,15 @@ button:focus-visible {
 .row h3 {
   font-size: 19px;
 }
+/* a water, over its row in the Waters menu */
+.place {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  height: 104px;
+  margin-bottom: 6px;
+  border-radius: 14px 18px 15px 11px;
+}
 .row p {
   font-size: 15px;
   color: var(--soft);

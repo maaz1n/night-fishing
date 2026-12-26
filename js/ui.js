@@ -33,6 +33,7 @@ import { SIGHT, fare, charted, canPass, wayTip, canCross } from "./voyage.js";
 import { PASSING, written, journalOpen, unreadPages, canSignal } from "./passing.js";
 import { paintPage, paintBlank } from "./passing-art.js";
 import { chart, paintRelic } from "./voyage-art.js";
+import { paintPlace } from "./skies.js";
 
 /* ---------- Interface ---------- */
 function toast(html, ms = 3600) {
@@ -696,7 +697,8 @@ const UI = {
   map(B) {
     $("sh").textContent = "Waters";
     const next = WATERS[S.open],
-      n = seen();
+      n = seen(),
+      view = (i) => `<canvas class="place" data-place="${i}" aria-hidden="true"></canvas>`;
     B.innerHTML =
       (next
         ? `<p class="lead">Fill your sketchbook to reach new waters. You have ${n} of ${FISH.length} fish and ${fmt(S.coins)} coins.</p>`
@@ -708,17 +710,21 @@ const UI = {
         if (i < S.open) {
           const hint =
             i === 7 && ferryN() > 7 && !S.cross ? "Bring in the line and dim your lantern." : w.play;
-          return `<div class="row"><div><h3>${w.name}</h3><p>${w.text}</p>${hint ? `<p style="color:var(--ink)">${hint}</p>` : ""}${S.sights[i] === 1 ? `<p><i>${SIGHT[i][1]}</i></p>` : ""}<p>${seenIn(i)} of 8 sketched, ${w.floor} m deep</p></div><button class="buy ${here ? "" : "alt"}" ${here ? "disabled" : `data-s="${i}"`}>${here ? "You are here" : "Row there"}</button></div>`;
+          return `<div class="row">${view(i)}<div><h3>${w.name}</h3><p>${w.text}</p>${hint ? `<p style="color:var(--ink)">${hint}</p>` : ""}${S.sights[i] === 1 ? `<p><i>${SIGHT[i][1]}</i></p>` : ""}<p>${seenIn(i)} of 8 sketched, ${w.floor} m deep</p></div><button class="buy ${here ? "" : "alt"}" ${here ? "disabled" : `data-s="${i}"`}>${here ? "You are here" : "Row there"}</button></div>`;
         }
         const cost = fare(i),
           state = !charted(i)
             ? `Needs ${w.need} fish in your book. You have ${n}.`
             : `${w.floor} m deep${cost ? "" : ". Bea's ticket covers the fare."}`;
-        return `<div class="row" id="next"><div><h3>${w.name}</h3><p>${w.text}</p><p>${state}</p></div><button class="buy" data-s="${i}" ${canPass(i) ? "" : "disabled"}>${cost ? fmt(cost) : "Row there"}</button></div>`;
+        return `<div class="row" id="next">${view(i)}<div><h3>${w.name}</h3><p>${w.text}</p><p>${state}</p></div><button class="buy" data-s="${i}" ${canPass(i) ? "" : "disabled"}>${cost ? fmt(cost) : "Row there"}</button></div>`;
       }).join("") +
       (S.full2
         ? `<button class="wide alt" id="ch" style="margin-top:16px">Look at the route chart</button>`
         : "");
+    B.querySelectorAll("[data-place]").forEach((cv) => {
+      const i = +cv.dataset.place;
+      paintPlace(cv, i, { wear: i === S.loc && S.wear, far: i === S.open && !canPass(i) });
+    });
     // Further along, the next water starts below the fold.
     if (next) {
       const below = $("next").getBoundingClientRect().bottom - B.getBoundingClientRect().bottom;

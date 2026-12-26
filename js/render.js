@@ -22,6 +22,7 @@ import {
 } from "./scene.js";
 import { LOCK, stroke, bump, BANDS, stands, lampR, inReeds, snapAt, slackAt, nextMove } from "./game.js";
 import { HANG, POOL, beam } from "./voyage.js";
+import { northern, LOW, rainClouds } from "./skies.js";
 import { passFar, passUnder, passSurface } from "./passing-art.js";
 import { heave } from "./passing.js";
 import { auroraFar, auroraWall } from "./aurora.js";
@@ -92,26 +93,17 @@ function render() {
       c.fillRect(s[0], s[1] - cam, s[2], s[2]);
     }
     c.globalAlpha = 1;
+    const wet = G.wxK === "rain" ? G.wxA : 0;
+    c.save();
+    c.translate(0, -cam);
+    if (wet > 0.01) rainClouds(c, S.loc, W, SURF, DPR, t, wet);
+    c.restore();
     const land = W * 0.5 * (G.at - START);
     c.drawImage(shore, -W * 0.25 - land, -cam, W * 1.5, SURF + 4);
-    if (S.loc === 2 || S.loc === 7) {
-      c.globalCompositeOperation = "lighter";
-      for (let k = 0; k < (S.loc === 7 ? 5 : 3); k++) {
-        c.globalAlpha = S.loc === 7 ? 0.1 : 0.13;
-        c.fillStyle = ["#6af0a8", "#5fd8c8", "#b98bff", "#58e6a0", "#ef8fc4"][k];
-        c.beginPath();
-        for (let x = -14; x <= W + 28; x += 14)
-          c.lineTo(x, SURF * (0.2 + k * 0.07) - cam + Math.sin(x * 0.012 + t * 0.25 + k) * 20);
-        for (let x = W + 28; x >= -28; x -= 14)
-          c.lineTo(
-            x,
-            SURF * (0.36 + k * 0.07) - cam + Math.sin(x * 0.012 + t * 0.25 + k + 0.5) * 26,
-          );
-        c.fill();
-      }
-      c.globalAlpha = 1;
-      c.globalCompositeOperation = "source-over";
-    }
+    c.save();
+    c.translate(0, -cam);
+    northern(c, S.loc, W, SURF, t, 1 - wet * 0.8);
+    c.restore();
     if (S.loc === 0) {
       const a = t * 0.35,
         lx = W * 0.13 - land,
@@ -166,7 +158,7 @@ function render() {
     for (let i = 0; i < 4; i++) {
       const x = G.moonX - 70 + i * 44 + Math.sin(t * 0.2 + i) * 12;
       const sg = c.createLinearGradient(0, sy, 0, sy + 430);
-      sg.addColorStop(0, "rgba(190,205,255,.09)");
+      sg.addColorStop(0, `rgba(190,205,255,${0.09 * (G.wxK === "rain" ? 1 - G.wxA * 0.6 : 1)})`);
       sg.addColorStop(1, "rgba(190,205,255,0)");
       c.fillStyle = sg;
       c.beginPath();
@@ -1115,6 +1107,11 @@ function friends(c, sy, t) {
   c.stroke();
   c.restore();
 }
+// a number from 0 to 1 for each raindrop, always the same and in no pattern
+const scatter = (i) => {
+  const n = Math.sin(i * 12.9898) * 43758.5453;
+  return n - Math.floor(n);
+};
 function weather(c, sy, t, off) {
   const a = G.wxA;
   if (a < 0.02) return;
@@ -1124,9 +1121,11 @@ function weather(c, sy, t, off) {
     c.lineWidth = 1.1;
     c.globalAlpha = 0.36 * a;
     c.beginPath();
+    const from = Math.min(sy - 20, SURF * (LOW - 0.06) - G.cam);
     for (let i = 0; i < 70; i++) {
-      const x = wrap(i * 71.3 - t * 40 - off, W + 40),
-        y = (i * 131.7 + t * 520) % sy;
+      // out of the clouds, not from above them
+      const x = wrap(scatter(i) * (W + 40) - t * 40 - off, W + 40),
+        y = from + ((scatter(i + 90) * (sy - from) + t * (490 + (i % 7) * 12)) % (sy - from));
       c.moveTo(x, y);
       c.lineTo(x - 3, y + 13);
     }
