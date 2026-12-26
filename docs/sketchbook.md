@@ -14,6 +14,17 @@ Legends never come up moonlit, so they have two marks and each water has 23.
 - `best` is a whole number of centimetres. The trophy mark goes by the shortest length a trophy can round to, so for a small fish it can come slightly before the museum's Trophy quality. It never comes after it.
 - After the second study of a kind, one in five of them is trophy size until its mark is earned. Without this a trophy is about 1 fish in 30, and finishing a page could take over 50 catches. With it, half of all pages take 10 catches and nine in ten take 12, not counting moonlight.
 
+## The Moonlit Sketchbook
+
+Moonlit sketches have a book of their own, at the top of Sketches once Glass Lake is open, which is when moonlit fish start to come. It has a page for each water, on night-blue paper.
+
+- It holds the 56 ordinary kinds. The hidden kind is under the others once it has been sketched, and is counted apart. Legends are not in it.
+- A kind drawn but not yet caught moonlit shows its outline and its depth, or its lure if it is hidden. Moonlit fish only come from kinds already sketched, so the rest say to do that first.
+- It is another view of `m` in the save, so older saves have it filled in already. `mw` is 0 for a first moonlit sketch that has not been looked at, and 1 after. Older ones have no `mw` and are not marked new.
+- The Moonlit mark stays in the main sketchbook, because it counts toward finishing a water. The fish's page there leads to the moonlit sketch.
+
+It is `UI.moonlit` and `UI.pale` in `js/ui.js`, and its counts are in `js/mastery.js`.
+
 ## Clean catch
 
 A fourth mark, kept apart from the other three. It is for landing a kind with a **steady hand** and a **good read** together, the same two things that already raise the pay:

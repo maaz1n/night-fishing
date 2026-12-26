@@ -1505,6 +1505,7 @@ function land() {
   if (f.lit) {
     S.sp[f.id].m = (S.sp[f.id].m || 0) + 1;
     S.moonlit = (S.moonlit || 0) + 1;
+    if (litNew) S.sp[f.id].mw = 0; // not yet looked at in the Moonlit Sketchbook
   }
   // a steady hand and a good read together
   const clean = good && wise,

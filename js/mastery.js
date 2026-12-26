@@ -1,4 +1,4 @@
-import { DECOR, FISH, RV, TROPHY, WATERS } from "./data.js";
+import { DECOR, FISH, HIDDEN, RV, TROPHY, WATERS } from "./data.js";
 import { S } from "./state.js";
 import { lerp } from "./util.js";
 
@@ -33,6 +33,15 @@ export const progress = (w) =>
   });
 export const cleanIn = (w) => FISH.filter((f) => f.w === w && has(f, "clean")).length;
 export const mastered = (w) => progress(w).every((p) => p.n === p.of);
+
+/* ---------- The Moonlit Sketchbook ---------- */
+// The kinds that can be in it, and how many are. Hidden kinds are counted apart, as in the other book.
+export const PALE = FISH.filter((f) => marksOf(f).includes("moonlit"));
+export const paleSeen = (list = PALE) => list.filter((f) => has(f, "moonlit")).length;
+// Moonlit fish come once Glass Lake is open.
+export const paleOpen = () => S.open > 2 || S.moonlit > 0;
+// Sketches not looked at yet. Those from before the book had its own pages do not count as new.
+export const paleNew = () => [...PALE, ...HIDDEN].filter((f) => S.sp[f.id]?.mw === 0);
 
 // Trophies are rare, so once a kind has been studied twice its big ones turn up more often,
 // until there is one in the book.
