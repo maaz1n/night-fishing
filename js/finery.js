@@ -213,6 +213,63 @@ const petals = {
   },
 };
 
+/* ----- Petalfin ----- */
+// Its fins are one flower. They fold back when it is in a hurry, and open again as it calms down.
+function bloom(c, k, x, y, angle, long, wide) {
+  const at = (far, off) => [
+      x + Math.cos(angle) * far * long - Math.sin(angle) * off * wide,
+      y + Math.sin(angle) * far * long + Math.cos(angle) * off * wide,
+    ],
+    shape = (size) => {
+      c.beginPath();
+      c.moveTo(x, y);
+      c.bezierCurveTo(...at(0.25 * size, -0.5 * size), ...at(0.7 * size, -1.35 * size), ...at(size, 0));
+      c.bezierCurveTo(...at(0.7 * size, 1.35 * size), ...at(0.25 * size, 0.5 * size), x, y);
+    };
+  shape(1);
+  c.fillStyle = k.C("f");
+  c.fill();
+  if (k.flat) return;
+  thread(c, k.o.b, 0.007, 0.7);
+  // paler towards the heart
+  shape(0.62);
+  wash(c, k, "a", 0.42);
+  c.beginPath();
+  for (const off of [-0.34, 0, 0.34]) {
+    c.moveTo(...at(0.12, off * 0.2));
+    c.quadraticCurveTo(...at(0.5, off), ...at(0.82, off * 0.8));
+  }
+  thread(c, k.o.b, 0.006, 0.55);
+}
+const blossom = {
+  tail(c, k) {
+    const open = 1 - 0.5 * Math.min(1, k.power);
+    for (const i of [-1, 1, 0])
+      bloom(c, k, 0.04, i * 0.012, Math.PI - i * 0.62 * open, i ? 0.29 : 0.25, 0.11);
+  },
+  fins(c, k) {
+    const { h, w } = k,
+      fold = 0.55 * Math.min(1, k.power);
+    for (let i = 2; i >= 0; i--)
+      bloom(
+        c,
+        k,
+        0.09 - i * 0.075,
+        -h * (0.6 - i * 0.06),
+        -1.35 - i * 0.42 - fold * (1 - i * 0.2) + w * 0.05,
+        0.19 - i * 0.008,
+        0.115,
+      );
+    for (let i = 1; i >= 0; i--)
+      bloom(c, k, -0.04 - i * 0.09, h * (0.6 - i * 0.2), 1.95 + i * 0.35 + fold * 0.6, 0.15, 0.075);
+  },
+  side(c, k) {
+    const { h, w } = k;
+    bloom(c, k, 0.13, h * 0.12, 2.75 + w * 0.06, 0.15, 0.045);
+    bloom(c, k, 0.13, h * 0.12, 2.2 + w * 0.08, 0.17, 0.05);
+  },
+};
+
 /* ----- The Winter Queen ----- */
 // A fin of ice: ribs from its root out to sharp tips, with the ice curving in between them.
 // `root` runs from the first rib to the last.
@@ -582,5 +639,5 @@ function drawStars(c, k, at) {
   c.fill();
 }
 
-const FINERY = { pot, petals, ice };
+const FINERY = { pot, petals, blossom, ice };
 export { FINERY, POT, drawLace, drawStars, thread, wash };

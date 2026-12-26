@@ -1,9 +1,21 @@
 import { clamp, TAU, rng, R, calm } from "./util.js";
 import { drawRelic } from "./relics.js";
 import { drawEel, drawJelly, drawTurtle } from "./creatures.js";
-import { backAt, drawFins, drawTail, fin, flank, noseOf, onCurve, outline } from "./fins.js";
-import { FINERY, drawLace } from "./finery.js";
+import {
+  backAt,
+  drawBeak,
+  drawChime,
+  drawFins,
+  drawTail,
+  fin,
+  flank,
+  noseOf,
+  onCurve,
+  outline,
+} from "./fins.js";
+import { FINERY, drawLace, thread } from "./finery.js";
 import { LEGENDS, drawFerry } from "./legends.js";
+import { drawCrab, drawNaut, drawOcto, drawPony, drawSquid } from "./oddities.js";
 
 /* ---------- Drawing fish ---------- */
 // The light around a fish that glows
@@ -251,293 +263,20 @@ function drawFish(c, f, L, t, mode, col, pose) {
   } else if (f.form === "relic") {
     drawRelic(c, f.id, flat ? col : null);
   } else if (f.form === "crab") {
-    const s = Math.sin(t * 7);
-    c.strokeStyle = C("f");
-    c.lineWidth = 0.045;
-    for (const m of [-1, 1])
-      for (let i = 0; i < 3; i++) {
-        const k = Math.sin(t * 7 + i * 2 + m) * 0.025;
-        c.beginPath();
-        c.moveTo(m * 0.2, 0.06 + i * 0.03);
-        c.lineTo(m * (0.36 + i * 0.015), 0.0 + i * 0.075 + k);
-        c.lineTo(m * (0.44 - i * 0.02), 0.2 + i * 0.03 + k);
-        c.stroke();
-      }
-    // claws
-    for (const m of [-1, 1]) {
-      c.lineWidth = 0.05;
-      c.beginPath();
-      c.moveTo(m * 0.22, -0.02);
-      c.quadraticCurveTo(m * 0.4, -0.06, m * 0.36, -0.18 + s * m * 0.012);
-      c.stroke();
-      c.fillStyle = C("f");
-      c.beginPath();
-      // It snips now and then.
-      const snip = gulp * 0.3;
-      c.arc(
-        m * 0.34,
-        -0.23 + s * m * 0.012,
-        0.095,
-        (m > 0 ? -0.9 : -1.6) + snip,
-        (m > 0 ? 4.7 : 4.05) - snip,
-      );
-      c.lineTo(m * 0.34, -0.22 + s * m * 0.012);
-      c.fill();
-    }
-    c.lineWidth = 0.026;
-    for (const m of [-1, 1]) {
-      c.beginPath();
-      c.moveTo(m * 0.08, -0.1);
-      c.lineTo(m * 0.09, -0.21);
-      c.stroke();
-    }
-    c.fillStyle = C("c");
-    c.beginPath();
-    c.ellipse(0, 0.04, 0.29, 0.2, 0, 0, TAU);
-    c.fill();
-    if (!flat) {
-      c.fillStyle = o.b;
-      c.beginPath();
-      c.ellipse(-0.05, -0.02, 0.19, 0.1, -0.1, 0, TAU);
-      c.fill();
-      // biscuit holes
-      c.fillStyle = o.a;
-      for (let i = 0; i < 7; i++) {
-        c.beginPath();
-        c.arc(-0.15 + (i % 4) * 0.1 + (i > 3 ? 0.05 : 0), i > 3 ? 0.09 : 0, 0.014, 0, TAU);
-        c.fill();
-      }
-      c.strokeStyle = "rgba(26,29,56,.55)";
-      c.lineWidth = 0.014;
-      c.beginPath();
-      c.arc(0, 0.12, 0.05, 0.4, 2.7);
-      c.stroke();
-    }
-    eye(-0.09, -0.22, 0.036);
-    eye(0.09, -0.22, 0.036);
+    drawCrab(c, k);
   } else if (f.form === "turtle") {
     drawTurtle(c, k);
   } else if (f.form === "octo") {
-    // A jet stretches the head and draws the arms together.
-    const trail = 1 - 0.45 * Math.min(1, power);
-    if (pose) c.scale(1 - 0.06 * power, 1 + 0.08 * power);
-    c.strokeStyle = C("f");
-    for (let i = 0; i < 7; i++) {
-      const u = (i - 3) / 3,
-        k = Math.sin(t * 2.4 + i * 1.1) * 0.05 * (pose ? trail : 1);
-      c.lineWidth = i % 2 ? 0.05 : 0.065;
-      c.beginPath();
-      c.moveTo(u * 0.13, 0.0);
-      c.bezierCurveTo(
-        u * 0.24,
-        0.16,
-        u * 0.2 * (pose ? trail : 1) + k,
-        0.28,
-        u * 0.4 * (pose ? trail : 1) + k,
-        0.34 + (i % 2) * 0.09 - Math.abs(u) * 0.06,
-      );
-      c.stroke();
-    }
-    c.fillStyle = C("c");
-    c.beginPath();
-    c.moveTo(-0.17, 0.06);
-    c.bezierCurveTo(-0.2, -0.06, -0.3, -0.18, -0.2, -0.34);
-    c.bezierCurveTo(-0.1, -0.48, 0.12, -0.48, 0.21, -0.34);
-    c.bezierCurveTo(0.3, -0.18, 0.2, -0.06, 0.17, 0.06);
-    c.quadraticCurveTo(0, 0.13, -0.17, 0.06);
-    c.fill();
-    if (!flat) {
-      c.fillStyle = o.b;
-      const a = c.globalAlpha;
-      c.globalAlpha = a * 0.55;
-      c.beginPath();
-      c.ellipse(-0.07, -0.33, 0.09, 0.05, -0.4, 0, TAU);
-      c.fill();
-      c.globalAlpha = a;
-      // the mark it is named for
-      c.fillStyle = "#4a2230";
-      c.beginPath();
-      c.arc(0.04, -0.27, 0.034, 0, TAU);
-      c.fill();
-      c.beginPath();
-      c.moveTo(0.04, -0.27);
-      c.lineTo(0.068, -0.17);
-      c.lineTo(0.012, -0.17);
-      c.fill();
-      c.fillStyle = o.a;
-      for (const [x, y] of [
-        [-0.15, -0.2],
-        [-0.12, -0.1],
-        [0.16, -0.22],
-        [0.14, -0.33],
-      ]) {
-        c.beginPath();
-        c.arc(x, y, 0.014, 0, TAU);
-        c.fill();
-      }
-    }
-    eye(-0.075, -0.045, 0.044);
-    eye(0.085, -0.045, 0.044);
+    drawOcto(c, k);
   } else if (f.form === "naut") {
-    c.strokeStyle = C("f");
-    c.lineWidth = 0.032;
-    for (let i = 0; i < 6; i++) {
-      c.beginPath();
-      c.moveTo(0.18, 0.06 + i * 0.018);
-      c.quadraticCurveTo(
-        0.34,
-        0.04 + i * 0.03,
-        0.44 - i * 0.018,
-        0.02 + i * 0.045 + Math.sin(t * 3 + i) * 0.025 * (pose ? 0.6 + power : 1),
-      );
-      c.stroke();
-    }
-    c.fillStyle = C("f");
-    c.beginPath();
-    c.ellipse(0.2, 0.06, 0.12, 0.13, 0.4, 0, TAU);
-    c.fill();
-    c.fillStyle = C("c");
-    c.beginPath();
-    c.moveTo(0.27, -0.02);
-    c.bezierCurveTo(0.26, -0.36, -0.12, -0.44, -0.3, -0.2);
-    c.bezierCurveTo(-0.46, 0.04, -0.3, 0.33, -0.04, 0.33);
-    c.bezierCurveTo(0.12, 0.33, 0.18, 0.2, 0.13, 0.08);
-    c.quadraticCurveTo(0.2, 0.04, 0.27, -0.02);
-    c.fill();
-    if (!flat) {
-      c.save();
-      c.clip();
-      c.strokeStyle = o.a;
-      c.lineWidth = 0.055;
-      for (let i = 0; i < 8; i++) {
-        const a = 1.9 + i * 0.52;
-        c.beginPath();
-        c.moveTo(-0.06 + Math.cos(a) * 0.17, 0.0 + Math.sin(a) * 0.17);
-        c.quadraticCurveTo(
-          -0.06 + Math.cos(a + 0.25) * 0.3,
-          Math.sin(a + 0.25) * 0.3,
-          -0.06 + Math.cos(a + 0.2) * 0.46,
-          Math.sin(a + 0.2) * 0.46,
-        );
-        c.stroke();
-      }
-      c.restore();
-      // a compass rose where the shell winds in
-      c.fillStyle = "#3f4f86";
-      for (let i = 0; i < 4; i++) {
-        c.save();
-        c.translate(-0.06, 0.0);
-        c.rotate((i * TAU) / 4 + Math.sin(t * 0.8) * 0.5);
-        c.beginPath();
-        c.moveTo(0, -0.12);
-        c.lineTo(0.028, 0);
-        c.lineTo(-0.028, 0);
-        c.fill();
-        c.restore();
-      }
-      c.fillStyle = "#d9b765";
-      c.beginPath();
-      c.arc(-0.06, 0, 0.022, 0, TAU);
-      c.fill();
-    }
-    eye(0.2, 0.035, 0.036);
+    drawNaut(c, k);
   } else if (f.form === "squid") {
-    const trail = pose ? 1 - 0.5 * Math.min(1, power) : 1;
-    if (pose) c.scale(1 + 0.07 * power, 1 - 0.09 * power);
-    c.strokeStyle = C("f");
-    c.lineWidth = 0.035;
-    for (let i = -2; i <= 2; i++) {
-      c.beginPath();
-      c.moveTo(0.12, i * 0.03);
-      c.quadraticCurveTo(
-        0.3,
-        (i * 0.05 + Math.sin(t * 3 + i) * 0.04) * trail,
-        0.44 + (i % 2 ? 0 : 0.05),
-        (i * 0.065 + Math.sin(t * 3 + i + 1) * 0.03) * trail,
-      );
-      c.stroke();
-    }
-    c.fillStyle = C("f");
-    c.beginPath();
-    c.moveTo(-0.5, 0);
-    c.quadraticCurveTo(-0.36, -0.24 - w * 0.05, -0.2, -0.09);
-    c.lineTo(-0.2, 0.09);
-    c.quadraticCurveTo(-0.36, 0.24 + w * 0.05, -0.5, 0);
-    c.fill();
-    c.fillStyle = C("c");
-    c.beginPath();
-    c.moveTo(-0.5, 0);
-    c.bezierCurveTo(-0.3, -0.16, 0.02, -0.15, 0.17, -0.08);
-    c.quadraticCurveTo(0.22, 0, 0.17, 0.08);
-    c.bezierCurveTo(0.02, 0.15, -0.3, 0.16, -0.5, 0);
-    c.fill();
-    if (!flat) {
-      c.fillStyle = o.a;
-      [
-        [-0.3, -0.02],
-        [-0.2, 0.04],
-        [-0.18, -0.06],
-        [-0.08, 0.0],
-        [-0.38, 0.02],
-        [-0.05, -0.075],
-      ].forEach((p) => {
-        c.beginPath();
-        c.arc(p[0], p[1], 0.013, 0, TAU);
-        c.fill();
-      });
-    }
-    eye(0.1, -0.02, 0.04);
+    drawSquid(c, k);
   } else if (f.form === "pony") {
-    c.lineWidth = 0.17;
-    c.strokeStyle = C("c");
-    c.beginPath();
-    c.moveTo(0.02, -0.2);
-    c.bezierCurveTo(-0.12, -0.05, 0.08, 0.08, 0.0, 0.22);
-    c.stroke();
-    c.lineWidth = 0.07;
-    c.beginPath();
-    c.moveTo(0.0, 0.2);
-    c.bezierCurveTo(-0.05, 0.42, 0.14, 0.46, 0.13, 0.36);
-    c.quadraticCurveTo(0.1, 0.3, 0.05, 0.35);
-    c.stroke();
-    c.fillStyle = C("f");
-    c.beginPath();
-    c.moveTo(-0.07, -0.05);
-    // The fin on its back does all the work, so it never rests.
-    const flutter = pose ? Math.sin(t * 21) * 0.5 : w;
-    c.quadraticCurveTo(-0.24, -0.03 + flutter * 0.05, -0.2, 0.1);
-    c.quadraticCurveTo(-0.1, 0.12, -0.06, 0.08);
-    c.fill();
-    c.beginPath();
-    c.moveTo(-0.06, -0.36);
-    c.lineTo(-0.1, -0.48);
-    c.lineTo(0, -0.42);
-    c.lineTo(0.05, -0.5);
-    c.lineTo(0.09, -0.38);
-    c.fill();
-    c.fillStyle = C("c");
-    c.beginPath();
-    c.ellipse(0.03, -0.32, 0.115, 0.095, 0.2, 0, TAU);
-    c.fill();
-    c.lineWidth = 0.055;
-    c.beginPath();
-    c.moveTo(0.1, -0.3);
-    c.lineTo(0.25, -0.26);
-    c.stroke();
-    if (!flat) {
-      c.strokeStyle = o.b;
-      c.lineWidth = 0.016;
-      for (let i = 0; i < 6; i++) {
-        const y = -0.12 + i * 0.06;
-        c.beginPath();
-        c.moveTo(-0.02, y);
-        c.lineTo(0.07, y + 0.01);
-        c.stroke();
-      }
-    }
-    eye(0.05, -0.33, 0.034);
+    drawPony(c, k);
   } else {
     const h = o.h,
+      lit = f.lit,
       fine = DRESSED[o.fine] || {},
       beat = Math.sin(t * 6),
       wag = beat * 0.09 * (pose ? 0.35 + 0.7 * power + 0.8 * pose.turn : 1);
@@ -608,6 +347,16 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.lineTo(x - nx * 0.02 + ny * 0.016, y - ny * 0.02 - nx * 0.016);
       }
       c.fill();
+      if (o.pins) {
+        // It is a pincushion: every prickle has a round head.
+        c.fillStyle = C("a");
+        c.beginPath();
+        for (const [x, y, nx, ny] of pricklesOf(f)) {
+          c.moveTo(x + nx * 0.055 + 0.013, y + ny * 0.055);
+          c.arc(x + nx * 0.055, y + ny * 0.055, 0.013, 0, TAU);
+        }
+        c.fill();
+      }
     }
     // body
     const nose = noseOf(o),
@@ -734,6 +483,63 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.stroke();
       }
       if (o.pat === "tiles") drawTiles(c, o);
+      if (o.pat === "buttons") {
+        // a cushion: a seam round it, and buttons sewn on with crosses
+        c.setLineDash([0.026, 0.02]);
+        c.beginPath();
+        c.moveTo(0.44, 0.045);
+        c.bezierCurveTo(0.25, h * 0.32, -0.05, h * 0.42, -0.3, 0.05);
+        thread(c, o.f, 0.011, 0.9);
+        c.setLineDash([]);
+        for (const [x, y, size, color] of [
+          [0.075, -0.125, 0.068, o.a],
+          [-0.095, -0.055, 0.054, "#d9705f"],
+          [0.02, -0.255, 0.042, "#5f9a94"],
+          [-0.2, -0.02, 0.034, o.a],
+        ]) {
+          c.fillStyle = lit ? o.a : color;
+          c.beginPath();
+          c.arc(x, y, size, 0, TAU);
+          c.fill();
+          c.beginPath();
+          c.arc(x, y, size * 0.74, 0, TAU);
+          thread(c, INK, size * 0.12, 0.25);
+          c.beginPath();
+          c.arc(x, y, size * 0.87, 3.4, 4.9);
+          thread(c, "#fff", size * 0.13, 0.55);
+          const n = size * 0.26;
+          c.beginPath();
+          c.moveTo(x - n, y - n);
+          c.lineTo(x + n, y + n);
+          c.moveTo(x + n, y - n);
+          c.lineTo(x - n, y + n);
+          thread(c, "#fff6dc", size * 0.17);
+        }
+      }
+      if (o.pat === "lantern") {
+        // the lamp at its tail end, in rings like a firefly's. It blinks.
+        const on = 0.55 + 0.45 * Math.sin(t * 1.9 + 1),
+          x = -0.2,
+          g = c.createRadialGradient(x, 0, 0, x, 0, 0.2);
+        g.addColorStop(0, o.a + "ff");
+        g.addColorStop(0.45, o.a + "c0");
+        g.addColorStop(1, o.a + "00");
+        c.fillStyle = g;
+        c.globalAlpha = whole * (0.45 + 0.55 * on);
+        c.fillRect(x - 0.2, -0.2, 0.4, 0.4);
+        c.globalAlpha = whole;
+        c.beginPath();
+        for (const at of [-0.25, -0.2, -0.15, -0.1]) {
+          c.moveTo(at, -0.2);
+          c.quadraticCurveTo(at + 0.03, 0, at, 0.2);
+        }
+        thread(c, o.c, 0.011, 0.75);
+        // and a line of light from its eye to there
+        c.beginPath();
+        c.moveTo(0.3, -h * 0.2);
+        c.quadraticCurveTo(0.08, -h * 0.42, -0.1, -0.02);
+        thread(c, o.a, 0.016, 0.8);
+      }
       if (o.pat === "penny") {
         c.beginPath();
         c.arc(-0.06, -h * 0.1, h * 0.42, 0, TAU);
@@ -885,7 +691,8 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.stroke();
         c.strokeStyle = "rgba(26,29,56,.6)";
         c.beginPath();
-        if (o.teeth) {
+        if (o.beak) drawBeak(c, k);
+        else if (o.teeth) {
           c.moveTo(nose - 0.02, 0.02);
           c.lineTo(0.3, 0.07);
           c.stroke();
@@ -937,6 +744,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
       );
     c.restore();
     if (fine.top) fine.top(c, k);
+    if (o.chime) drawChime(c, k);
     if (o.barb) {
       c.strokeStyle = C("f");
       c.lineWidth = 0.013;
@@ -1095,6 +903,7 @@ const ABOVE = {
   spike: 0.12,
   long: 0.11,
   petals: 0.23,
+  blossom: 0.14,
   ice: 0.17,
   sun: 0.07,
   moon: 0,

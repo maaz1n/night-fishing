@@ -610,4 +610,78 @@ const DORSALS = {
   },
 };
 
-export { backAt, drawFins, drawTail, fin, flank, noseOf, onCurve, outline };
+// The beak of a parrotfish, in two halves that open when it breathes. In place of a mouth
+function drawBeak(c, k) {
+  const { o, gulp } = k;
+  for (const m of [1, -1]) {
+    c.save();
+    c.translate(0.41, 0.02);
+    c.rotate(m * (0.02 + gulp * 0.16));
+    c.beginPath();
+    if (m < 0) {
+      c.moveTo(-0.004, 0.006);
+      c.quadraticCurveTo(0.0, -0.055, 0.05, -0.075);
+      c.bezierCurveTo(0.105, -0.06, 0.128, -0.01, 0.108, 0.034);
+      c.quadraticCurveTo(0.09, 0.006, -0.004, 0.006);
+    } else {
+      c.moveTo(-0.004, 0.006);
+      c.quadraticCurveTo(0.06, 0.0, 0.094, 0.016);
+      c.quadraticCurveTo(0.082, 0.062, 0.03, 0.062);
+      c.quadraticCurveTo(0.004, 0.05, -0.004, 0.006);
+    }
+    c.closePath();
+    c.fillStyle = o.a;
+    c.fill();
+    thread(c, INK, 0.007, 0.4);
+    c.restore();
+  }
+  c.beginPath();
+  c.moveTo(0.452, -0.03);
+  c.quadraticCurveTo(0.482, -0.032, 0.5, -0.008);
+  thread(c, "#fff", 0.011, 0.7);
+}
+// A small bell on a long whisker. It swings, and shines a little.
+function drawChime(c, k) {
+  const { o, C, flat, t, w } = k,
+    swing = Math.sin(t * 2.6) * 0.16 + w * 0.1,
+    x = 0.4 + swing * 0.06,
+    y = 0.135;
+  c.beginPath();
+  c.moveTo(0.44, 0.04);
+  c.bezierCurveTo(0.5, 0.075, 0.42, 0.09, x, y);
+  thread(c, C("f"), 0.013);
+  if (!flat) {
+    const g = c.createRadialGradient(x, y + 0.04, 0, x, y + 0.04, 0.11);
+    g.addColorStop(0, o.a + "90");
+    g.addColorStop(1, o.a + "00");
+    c.fillStyle = g;
+    c.fillRect(x - 0.11, y - 0.07, 0.22, 0.22);
+  }
+  c.save();
+  c.translate(x, y);
+  c.rotate(swing);
+  c.fillStyle = C("f");
+  c.beginPath();
+  c.arc(Math.sin(t * 2.6 - 0.6) * 0.008, 0.078, 0.012, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = C("a");
+  c.beginPath();
+  c.moveTo(0, -0.008);
+  c.bezierCurveTo(0.036, -0.004, 0.024, 0.04, 0.046, 0.068);
+  c.quadraticCurveTo(0, 0.08, -0.046, 0.068);
+  c.bezierCurveTo(-0.024, 0.04, -0.036, -0.004, 0, -0.008);
+  c.fill();
+  if (!flat) {
+    c.beginPath();
+    c.moveTo(-0.034, 0.054);
+    c.quadraticCurveTo(0, 0.064, 0.034, 0.054);
+    thread(c, o.f, 0.007, 0.8);
+    c.beginPath();
+    c.moveTo(-0.014, 0.012);
+    c.lineTo(-0.017, 0.038);
+    thread(c, "#fff", 0.008, 0.8);
+  }
+  c.restore();
+}
+
+export { backAt, drawBeak, drawChime, drawFins, drawTail, fin, flank, noseOf, onCurve, outline };
