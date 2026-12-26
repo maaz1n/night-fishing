@@ -214,7 +214,6 @@ function render() {
     G.hook * PPM +
     (G.nib > 0 ? Math.sin(G.nib * Math.PI) * 6 : 0) +
     (G.mode === "bite" ? 16 + Math.sin(t * 22) * 4 : 0);
-  G.nib = Math.max(0, G.nib - 0.06);
   if (G.hook > 0 && !G.snapped) {
     const rad = lampR(),
       hg = c.createRadialGradient(G.hk, hy, 2, G.hk, hy, rad);

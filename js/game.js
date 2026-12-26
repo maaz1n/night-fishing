@@ -404,6 +404,8 @@ function bringUp() {
 }
 function step(dt) {
   G.t += dt;
+  // before anything can return, so a nibble always dies away
+  G.nib = Math.max(0, G.nib - dt * 3.6);
   if (G.mode === "watch") {
     watchStep(dt);
     UI.tick(dt);

@@ -57,6 +57,20 @@ function tick(set) {
 }
 const rest = { tugT: 99, ph: null, ten: 0.6, hook: 8 };
 
+test("a nibble dies away in the same time on any screen", () => {
+  for (const mode of ["wait", "watch"])
+    for (const rate of [30, 60, 90, 120]) {
+      hook("bream");
+      if (mode === "watch") state.S.loc = 5; // only the ferry route has anything to watch
+      Object.assign(G, { mode, cur: null, fish: [], nib: 1, watch: 0 });
+      let time = 0;
+      while (G.nib > 0 && time < 1) {
+        game.step(1 / rate);
+        time += 1 / rate;
+      }
+      assert.ok(Math.abs(time - 1 / 3.6) <= 1 / rate, `${mode} at ${rate} a second took ${time}`);
+    }
+});
 test("the tail speeds up for a run and slows down after it, and never skips", () => {
   const o = hook("bream");
   o.p = 90; // long enough about for a skip to show
