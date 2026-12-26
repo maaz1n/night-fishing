@@ -65,6 +65,7 @@ Tap a swimming fish or select it in **Fish** to open a small sheet with its name
 - The fish stay the brightest things in the tank, and nothing is drawn in front of them. Scenery further off is hazier.
 - Things are placed by a share of the width and sized by the smaller side, so nothing stretches in fullscreen. In an exhibit several screens wide they grow a little to fill it.
 - Parts that stand still are painted once for each canvas and size. Only light, plants and specks are drawn every frame. Plants outside the part on the screen are skipped.
+- Ornaments are in `js/ornaments.js`, drawn with the same brushes and light. The parts that stand still are painted once for each size, like the scenery.
 - Ornaments stand on the sand at 27%, 50% and 74% of the width. Keep tall scenery on the floor away from those places.
 
 ## Tickets

@@ -2,7 +2,8 @@ import { S } from "./state.js";
 import { BY, WATERS, WXN, litOf } from "./data.js";
 import { $, fmt, calm, pick, tapGuard } from "./util.js";
 import { paintInto } from "./fish.js";
-import { paintTank, paintOrnament, fishAt } from "./aquarium-art.js";
+import { paintTank, fishAt } from "./aquarium-art.js";
+import { paintOrnament } from "./ornaments.js";
 import { newLife, dropFood, greet } from "./swim.js";
 import { remark, bubble, askTitle, askFrom, askLine, askGoal } from "./visitors.js";
 import { A } from "./audio.js";
@@ -1329,9 +1330,12 @@ export function museum(el, saveChanges, openSketch, start) {
         c = small.getContext("2d");
       c.fillStyle = WATERS[t.habitat].water[1];
       c.fillRect(0, 0, w, h);
-      c.scale(scale, scale);
-      const ground = small.clientHeight * 0.88;
-      paintOrnament(c, n, small.clientWidth / 2, ground, 0, () => 0.5, WATERS[t.habitat].water[2]);
+      c.fillStyle = WATERS[t.habitat].bed;
+      c.fillRect(0, h * 0.88, w, h);
+      // a little smaller than in the tank, to fit the tallest
+      c.translate(w / 2, h * 0.93);
+      c.scale(scale * 0.95, scale * 0.95);
+      paintOrnament(c, n, 0, WATERS[t.habitat], scale * 0.95);
     });
   }
   if (start === "requests") visitors();

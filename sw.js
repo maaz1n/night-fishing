@@ -25,6 +25,7 @@ const FILES = [
   "js/aquarium.js",
   "js/aquarium-art.js",
   "js/museum.js",
+  "js/ornaments.js",
   "js/audio.js",
   "js/backup.js",
   "js/data.js",
