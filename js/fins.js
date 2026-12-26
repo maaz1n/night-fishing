@@ -640,6 +640,109 @@ function drawBeak(c, k) {
   c.quadraticCurveTo(0.482, -0.032, 0.5, -0.008);
   thread(c, "#fff", 0.011, 0.7);
 }
+// The jaws of an old salmon, which hook towards each other. The lower one drops when it breathes.
+function drawKype(c, k) {
+  const { o, C, flat, gulp } = k,
+    top = backAt(o, 0.43),
+    low = edgeAt(o, 0.36, 1),
+    whole = c.globalAlpha,
+    // the same light and shade as on its body, carried on to the tip
+    tint = (color, alpha) => {
+      c.fillStyle = color;
+      c.globalAlpha = whole * alpha;
+      c.fill();
+      c.globalAlpha = whole;
+    };
+  c.save();
+  c.translate(0.385, 0.04);
+  c.rotate(gulp * 0.16);
+  c.translate(-0.385, -0.04);
+  c.beginPath();
+  c.moveTo(0.375, 0.036);
+  c.quadraticCurveTo(0.44, 0.05, 0.487, 0.042);
+  c.quadraticCurveTo(0.5, 0.036, 0.507, 0.014);
+  c.quadraticCurveTo(0.53, 0.05, 0.5, 0.074);
+  c.quadraticCurveTo(0.45, low - 0.006, 0.36, low);
+  c.closePath();
+  c.fillStyle = C("b");
+  c.fill();
+  if (!flat) {
+    c.beginPath();
+    c.moveTo(0.36, low * 0.86);
+    c.quadraticCurveTo(0.45, low * 0.86 - 0.006, 0.517, 0.05);
+    c.quadraticCurveTo(0.514, 0.064, 0.5, 0.074);
+    c.quadraticCurveTo(0.45, low - 0.006, 0.36, low);
+    tint(INK, 0.09);
+  }
+  c.restore();
+  c.beginPath();
+  c.moveTo(0.43, top);
+  c.bezierCurveTo(0.49, top * 0.6, 0.555, -0.02, 0.543, 0.052);
+  c.quadraticCurveTo(0.527, 0.022, 0.497, 0.026);
+  c.quadraticCurveTo(0.44, 0.04, 0.375, 0.036);
+  c.closePath();
+  c.fillStyle = C("c");
+  c.fill();
+  if (flat) return;
+  c.beginPath();
+  c.moveTo(0.43, top);
+  c.bezierCurveTo(0.49, top * 0.6, 0.555, -0.02, 0.543, 0.052);
+  c.bezierCurveTo(0.545, -0.005, 0.49, top * 0.42, 0.43, top * 0.84);
+  tint("#fff", 0.17);
+  c.beginPath();
+  c.moveTo(0.527, 0.027);
+  c.quadraticCurveTo(0.515, 0.023, 0.497, 0.026);
+  c.quadraticCurveTo(0.44, 0.04, 0.375, 0.036);
+  thread(c, INK, 0.012, 0.6);
+}
+// The northern lights along its side: curtains that hang in folds, green at the hem and violet
+// further up. They stir slowly.
+function drawCurtains(c, k) {
+  const { o, h, t, rays } = k;
+  for (const [from, to, y, rise, slow, alpha] of [
+    [0.15, -0.36, -0.52, 0.5, 0.5, 0.5],
+    [0.235, -0.36, -0.02, 0.85, 0.8, 1],
+  ]) {
+    const hem = (x) =>
+        h * (y + 0.13 * Math.sin(x * 21 + t * slow) + 0.05 * Math.sin(x * 47 - t * slow * 1.4)) +
+        // it closes in with the body towards the tail
+        Math.max(0, -0.12 - x) * -y * 0.1,
+      whole = c.globalAlpha,
+      n = 36,
+      at = (i) => from + ((to - from) * i) / n,
+      g = c.createLinearGradient(0, h * (y + 0.1), 0, h * (y - rise));
+    g.addColorStop(0, o.a + "d0");
+    g.addColorStop(0.35, o.a + "70");
+    g.addColorStop(0.7, o.f + "80");
+    g.addColorStop(1, o.f + "00");
+    c.globalAlpha = whole * alpha;
+    c.fillStyle = g;
+    c.beginPath();
+    for (let i = 0; i <= n; i++) c.lineTo(at(i), hem(at(i)));
+    c.lineTo(to, -h * 1.4);
+    // its near end leans back, along the gill
+    c.lineTo(from - 0.13, -h * 1.4);
+    c.quadraticCurveTo(from + 0.02, h * (y - 0.6), from, hem(from));
+    c.fill();
+    if (rays) {
+      c.beginPath();
+      for (let i = 2; i < n; i++) {
+        const x = at(i),
+          low = hem(x);
+        c.moveTo(x, low);
+        c.lineTo(x - 0.012, low - h * rise * (0.5 + 0.35 * Math.sin(i * 2.3 + t * slow)));
+      }
+      const fade = c.createLinearGradient(0, h * y, 0, h * (y - rise * 0.8));
+      fade.addColorStop(0, o.a + "b0");
+      fade.addColorStop(1, o.a + "00");
+      thread(c, fade, 0.0065);
+    }
+    c.beginPath();
+    for (let i = 0; i <= n; i++) c.lineTo(at(i), hem(at(i)));
+    thread(c, o.a, 0.02);
+    c.globalAlpha = whole;
+  }
+}
 // A small bell on a long whisker. It swings, and shines a little.
 function drawChime(c, k) {
   const { o, C, flat, t, w } = k,
@@ -684,4 +787,17 @@ function drawChime(c, k) {
   c.restore();
 }
 
-export { backAt, drawBeak, drawChime, drawFins, drawTail, fin, flank, noseOf, onCurve, outline };
+export {
+  backAt,
+  drawBeak,
+  drawChime,
+  drawCurtains,
+  drawFins,
+  drawKype,
+  drawTail,
+  fin,
+  flank,
+  noseOf,
+  onCurve,
+  outline,
+};

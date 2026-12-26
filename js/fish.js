@@ -5,7 +5,9 @@ import {
   backAt,
   drawBeak,
   drawChime,
+  drawCurtains,
   drawFins,
+  drawKype,
   drawTail,
   fin,
   flank,
@@ -324,17 +326,6 @@ function drawFish(c, f, L, t, mode, col, pose) {
     c.restore();
     // fins behind body
     c.fillStyle = C("f");
-    if (o.kype) {
-      // the hooked jaw of an old salmon
-      c.fillStyle = C("b");
-      c.beginPath();
-      c.moveTo(0.36, 0.03);
-      c.lineTo(0.38, 0.105);
-      c.quadraticCurveTo(0.49, 0.095, 0.535, -0.018);
-      c.quadraticCurveTo(0.505, 0.022, 0.46, 0.0);
-      c.fill();
-      c.fillStyle = C("f");
-    }
     if (fine.fins) fine.fins(c, k);
     else drawFins(c, k);
     if (see) c.restore();
@@ -435,6 +426,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
         c.quadraticCurveTo(0.02, -h * 0.42, -0.34, 0);
         c.stroke();
       }
+      if (o.pat === "aurora") drawCurtains(c, k);
       if (o.pat === "dots")
         for (let i = o.teeth ? 3 : 0; i < 11; i++) {
           c.beginPath();
@@ -705,7 +697,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
             c.lineTo(x - 0.01, 0.06 + i * 0.012);
             c.fill();
           }
-        } else {
+        } else if (!o.kype) {
           c.moveTo(nose - 0.015, 0.022);
           c.quadraticCurveTo(0.44, 0.05 + gulp * 0.045, 0.41, 0.035);
           if (gulp > 0.02) {
@@ -716,6 +708,7 @@ function drawFish(c, f, L, t, mode, col, pose) {
         }
       }
     }
+    if (o.kype) drawKype(c, k);
     // side fin: folded back at speed, paddling to keep still
     c.save();
     // A dial is easier to read with nothing in front of it.
