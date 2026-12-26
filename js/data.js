@@ -2018,6 +2018,8 @@ const DECOR = [
   { id: "midnight", slot: "paint", name: "Gilded hull", gift: true, text: "Five stars at the Night Museum." },
   { id: "cat", slot: "friend", name: "Harbour cat", cost: 80, text: "Supervises." },
   { id: "duck", slot: "friend", name: "Night duck", cost: 500, text: "Followed you home." },
+  { id: "frog", slot: "friend", name: "Marsh frog", cost: 900, text: "Hopes for rain." },
+  { id: "otter", slot: "friend", name: "Young otter", cost: 2400, text: "Has opinions about your catch." },
   { id: "rose", slot: "lamp", name: "Rose lantern", cost: 120, text: "A soft pink light." },
   { id: "mint", slot: "lamp", name: "Mint lantern", cost: 400, text: "Cool and green." },
   { id: "red", slot: "paint", name: "Barn red paint", cost: 150, text: "Two coats." },

@@ -6,6 +6,7 @@ import { save } from "./save.js";
 import { stock } from "./scene.js";
 import { previewBoat } from "./render.js";
 import { paintLantern } from "./boat-art.js";
+import { greeting, greet } from "./companion.js";
 import { known, forSale, lockedHint, unseen, useLure, tackleOpen, paintLure } from "./lures.js";
 
 const price = (k) => {
@@ -174,7 +175,7 @@ function boatMenu(items, choice) {
       <canvas aria-label="Boat with ${choice.name}"></canvas>
       ${on ? "" : "<span>Preview</span>"}
     </div>
-    <div class="boat-choice" aria-live="polite"><div><h3>${choice.name}</h3><p>${choice.text}</p></div>
+    <div class="boat-choice" aria-live="polite"><div><h3>${choice.name}</h3><p>${choice.text}${choice.slot === "friend" && choice.id && have ? " Tap to pat, out on the water." : ""}</p></div>
       ${on ? '<strong class="gear-state">Equipped</strong>' :
         `<button class="buy" data-equip
           aria-label="${have ? "Equip " + choice.name : "Buy and equip " + choice.name + " for " + fmt(choice.cost) + " coins"}"
@@ -196,7 +197,7 @@ function seen(l) {
 }
 // Choices belong to this visit only. Only an explicit purchase or equip action changes the save.
 function shop(B, refresh) {
-  let tab = "Upgrades", slot = "paint", choice, items, canvas, balance, wear, sel = lureBy(S.wear.bait || "");
+  let tab = "Upgrades", slot = "paint", choice, items, canvas, balance, wear, mate, at = 0, sel = lureBy(S.wear.bait || "");
   // "Put away" takes the place of the button that was just tapped, so the second half of a double tap
   // is not meant for it
   let ready = () => true;
@@ -225,7 +226,11 @@ function shop(B, refresh) {
     canvas = root.querySelector(".boat-preview canvas");
     if (canvas) {
       wear = { ...S.wear, [slot]: choice.id };
-      previewBoat(canvas, wear, calm ? 1 : G.t);
+      // a companion says hello the first time it is looked at
+      const id = slot === "friend" ? choice.id : null;
+      if ((mate?.id ?? null) !== id) mate = calm ? null : greeting(id);
+      at = G.t;
+      previewBoat(canvas, wear, calm ? 1 : G.t, mate?.pose);
     }
     if (focus) {
       const key = Object.keys(focus)[0];
@@ -305,7 +310,11 @@ function shop(B, refresh) {
   render();
   return () => {
     if (balance !== S.coins) render(); // a crab pot can pay while the sheet is open
-    if (canvas) previewBoat(canvas, wear, calm ? 1 : G.t);
+    if (canvas) {
+      if (mate) greet(mate, G.t - at);
+      at = G.t;
+      previewBoat(canvas, wear, calm ? 1 : G.t, mate?.pose);
+    }
     if (tab === "Tackle" && !calm) paintLures(root, sel, G.t);
   };
 }

@@ -181,6 +181,8 @@ const G = {
   recoil: 0,
   snapT: 0,
   told: false, // whether the fish has shown that a move is coming
+  mate: null, // the companion: its mood and how it sits
+  patting: false, // a finger is down on it
 };
 
 export { KEY, S, fresh, adopt, G, resetSave };

@@ -25,6 +25,8 @@ import { HANG, POOL, beam } from "./voyage.js";
 import { northern, LOW, rainClouds } from "./skies.js";
 import { passFar, passUnder, passSurface } from "./passing-art.js";
 import { heave } from "./passing.js";
+import { REST, drawCompanion } from "./companion-art.js";
+import { posed } from "./companion.js";
 import { auroraFar, auroraWall } from "./aurora.js";
 import { bayBed, bayFar } from "./bay.js";
 import { cityBed, cityFar } from "./city.js";
@@ -316,7 +318,7 @@ function render() {
   }
   // line & hook
   passSurface(c, sy, t);
-  const b = boat(c, sy - heave(), t);
+  const b = boat(c, sy - heave(), t, S.wear, US, undefined, posed());
   if (G.landing) swingIn(c, G.landing, b, sy, t);
   if (G.hook > 0) {
     const tn = G.mode === "reel" ? G.ten : 0.4;
@@ -512,6 +514,7 @@ function swingIn(c, q, b, sy, t) {
     // it thrashes, less and less
     rot = lerp(q.rot, hang, Math.min(1, u * 3)) + sway * 0.16 + Math.sin(q.t * 23) * 0.13 * (1 - u);
   q.x = x;
+  q.y = y - sy;
   c.save();
   c.globalAlpha = q.a;
   c.strokeStyle = "rgba(240,246,255,.75)";
@@ -857,7 +860,8 @@ function oar(c, st, col) {
   c.stroke();
   c.globalAlpha = 1;
 }
-function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
+// pose: how the companion sits. In a picture it is always at rest
+function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s, pose = REST) {
   const by = sy + Math.sin(t * 1.1) * 1.8,
     ro = Math.sin(t * 0.8) * 0.018 - G.vx * 0.35 + G.work * 0.03 + G.bend * 0.045;
   // the further the rod bends, the higher the angler lifts it
@@ -977,103 +981,7 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s) {
   c.arc(...put([33, -19], [62.5, -18]), 3.2, 0, TAU);
   c.fill();
   c.stroke();
-  // friend
-  if (wear.friend === "cat") {
-    c.fillStyle = "#e29a52";
-    c.strokeStyle = "#e29a52";
-    c.beginPath();
-    c.ellipse(49, -15, 8, 8.5, 0, 0, TAU);
-    c.fill();
-    c.beginPath();
-    c.arc(52, -26, 6, 0, TAU);
-    c.fill();
-    c.beginPath();
-    c.moveTo(47, -29);
-    c.lineTo(47.5, -36);
-    c.lineTo(52, -31);
-    c.lineTo(56.5, -36);
-    c.lineTo(57.5, -28);
-    c.fill();
-    c.lineWidth = 3;
-    c.beginPath();
-    c.moveTo(43, -11);
-    c.quadraticCurveTo(33, -12 + Math.sin(t * 1.3) * 3, 36, -21 + Math.sin(t * 1.3) * 3);
-    c.stroke();
-    c.fillStyle = "#1a1d38";
-    const bl = t % 4.7 < 0.15 ? 0.4 : 1.3;
-    c.beginPath();
-    c.ellipse(51, -27, 0.9, bl, 0, 0, TAU);
-    c.ellipse(55.5, -27, 0.9, bl, 0, 0, TAU);
-    c.fill();
-  }
-  if (wear.friend === "duck") {
-    c.fillStyle = "#e8edf5";
-    c.beginPath();
-    c.ellipse(48, -14, 10, 6.5, -0.1, 0, TAU);
-    c.fill();
-    c.beginPath();
-    c.moveTo(39, -15);
-    c.lineTo(34, -21);
-    c.lineTo(42, -19);
-    c.fill();
-    c.fillStyle = "#3f8f78";
-    c.beginPath();
-    c.arc(55, -23 + Math.sin(t * 1.7) * 0.8, 5, 0, TAU);
-    c.fill();
-    c.fillStyle = "#f0a94e";
-    c.beginPath();
-    c.moveTo(59, -24 + Math.sin(t * 1.7) * 0.8);
-    c.lineTo(66, -22);
-    c.lineTo(59, -20.5);
-    c.fill();
-    c.fillStyle = "#1a1d38";
-    c.beginPath();
-    c.arc(56.5, -24.5 + Math.sin(t * 1.7) * 0.8, 1, 0, TAU);
-    c.fill();
-  }
-  if (wear.friend === "owl") {
-    // it looks round when something rare is about
-    const rare = G.fish.some((o) => o.f.r > 1 || o.lit),
-      hx = rare ? 3.4 : Math.sin(t * 0.4) > 0.8 ? -2.6 : 0,
-      by2 = Math.sin(t * 1.2) * 0.4;
-    c.fillStyle = "#7a6a86";
-    c.beginPath();
-    c.ellipse(50, -18, 8.5, 11, 0, 0, TAU);
-    c.fill();
-    c.fillStyle = "#c9bcd0";
-    c.beginPath();
-    c.ellipse(51, -15, 5, 7.5, 0, 0, TAU);
-    c.fill();
-    c.fillStyle = "#7a6a86";
-    c.beginPath();
-    c.arc(50, -30 + by2, 8.2, 0, TAU);
-    c.fill();
-    c.beginPath();
-    c.moveTo(43, -33 + by2);
-    c.lineTo(43.5, -41 + by2);
-    c.lineTo(49, -37 + by2);
-    c.lineTo(51, -37 + by2);
-    c.lineTo(56.5, -41 + by2);
-    c.lineTo(57, -33 + by2);
-    c.fill();
-    const wink = t % 5.3 < 0.16;
-    for (const x of [-3.6, 3.6]) {
-      c.fillStyle = "#fff3cf";
-      c.beginPath();
-      c.arc(50 + x + hx * 0.5, -30.5 + by2, 3.4, 0, TAU);
-      c.fill();
-      c.fillStyle = "#1a1d38";
-      c.beginPath();
-      c.ellipse(50 + x + hx * 0.8, -30.5 + by2, 1.7, wink ? 0.4 : 1.9, 0, 0, TAU);
-      c.fill();
-    }
-    c.fillStyle = "#e0a04e";
-    c.beginPath();
-    c.moveTo(49 + hx * 0.7, -28.5 + by2);
-    c.lineTo(52 + hx * 0.7, -28.5 + by2);
-    c.lineTo(50.5 + hx * 0.7, -25 + by2);
-    c.fill();
-  }
+  drawCompanion(c, wear.friend, calm ? 1 : t, pose);
   // hull
   c.fillStyle = pt[0];
   c.beginPath();
@@ -1250,7 +1158,7 @@ function weather(c, sy, t, off) {
 }
 
 // Preview the same boat on the current water without changing the saved decorations.
-function previewBoat(canvas, wear, t) {
+function previewBoat(canvas, wear, t, pose) {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
   if (canvas.width !== Math.round(w * DPR) || canvas.height !== Math.round(h * DPR)) {
@@ -1281,7 +1189,7 @@ function previewBoat(canvas, wear, t) {
   c.drawImage(shore, -w * 0.25, 0, w * 1.5, y + 2);
   c.fillStyle = water.water[0];
   c.fillRect(0, y, w, h - y);
-  boat(c, y, t, wear, scale, w / 2);
+  boat(c, y, t, wear, scale, w / 2, pose);
   c.fillStyle = "#f9efcb66";
   for (let i = 0; i < 22; i++) {
     const x = (i * 61.7) % w, v = (i * 0.38) % 1;

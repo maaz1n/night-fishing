@@ -29,6 +29,7 @@ import {
 import { toast, UI } from "./ui.js";
 import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep, giveTicket } from "./voyage.js";
 import { passStep, rowPast } from "./passing.js";
+import { companionStep, react, pat, underCompanion } from "./companion.js";
 import { encounter, lureReach, peek } from "./lures.js";
 
 /* ---------- Rules ---------- */
@@ -44,14 +45,29 @@ function press() {
       G.hold = false;
       return takeBottle();
     }
-    G.mode = "lower";
-    G.grab = false;
-    G.snapped = false;
-    G.hook = 0.4;
-    G.wait = 0;
-    A.plop();
-    splash(G.hk, 3);
+    // a tap on the companion is a pat, and only a hold there lowers the line
+    if (underCompanion(G.px, G.py)) G.patting = true;
+    else castOff();
   } else if (G.mode === "bite") setHook();
+}
+function castOff() {
+  G.mode = "lower";
+  G.holdT = 0;
+  G.grab = false;
+  G.snapped = false;
+  G.hook = 0.4;
+  G.wait = 0;
+  A.plop();
+  splash(G.hk, 3);
+}
+const PAT_FOR = 0.25; // seconds, and after that it is a hold
+function patStep() {
+  if (!G.patting) return;
+  if (!G.hold || G.mode !== "idle" || UI.open || G.fading) G.patting = G.hold = false;
+  else if (G.holdT > PAT_FOR) {
+    G.patting = false;
+    castOff();
+  }
 }
 const TOP = 1.5;
 /* Each water is fished in its own way: reeds to search, stillness, currents, darkness */
@@ -325,7 +341,8 @@ function raiseOff() {
 }
 function release() {
   raiseOff();
-  G.hold = false;
+  if (G.patting && G.hold && G.mode === "idle") pat();
+  G.patting = G.hold = false;
   if (G.mode === "lower") {
     G.mode = "wait";
     G.hook = Math.max(G.hook, 1.6);
@@ -444,6 +461,7 @@ function step(dt) {
   passStep(dt);
   // line
   if (G.hold) G.holdT += dt;
+  patStep();
   const m = G.mode,
     nibbling = G.cur && G.nibLeft > 0 && G.cur.at;
   if (m === "lower" || (m === "wait" && G.hold && G.holdT > 0.14 && !nibbling)) {
@@ -629,6 +647,7 @@ function step(dt) {
   }
   landingStep(dt);
   rodStep(dt);
+  companionStep(dt);
   if (m !== "cross") stock(false);
   if (G.fish.length > popN() + 3 && Math.random() < dt) {
     const i = G.fish.findIndex(
@@ -1410,6 +1429,7 @@ function lose(why) {
   }
   UI.sayT = 3;
   S.away = (S.away || 0) + 1;
+  react("lost");
 }
 function splash(x, n) {
   for (let i = 0; i < n * 4; i++)
@@ -1454,6 +1474,7 @@ function land() {
   G.cool = 0.45;
   G.ink = G.shut = 0;
   wet(x, 30 + f.px);
+  react("catch");
   if (f.relic) return swing(landRelic(f));
   const cm = Math.round(lerp(f.c0, f.c1, o.q)),
     steady = G.zoneT > 0 ? G.zone / G.zoneT : 0,
