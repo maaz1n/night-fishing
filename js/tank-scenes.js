@@ -2151,6 +2151,67 @@ const bloom = (c, x, y, r, open, turn) => {
     );
   c.restore();
 };
+// A small moonflower that seeded itself, with its foot at x, y. `light` is how brightly it shines.
+const seedling = (c, u, x, y, tall, r, lean, open, light) => {
+  curve(c, "#3f7a72", 1.1 * u, x, y, x, y - tall * 0.6 * u, x + lean, y - tall * u);
+  for (const to of [0.5, Math.PI - 0.5]) {
+    c.save();
+    c.translate(x + lean * 0.12, y - tall * 0.34 * u);
+    c.rotate(-to);
+    petal(c, 8 * u, 1.8 * u, "#4c8877", "#d8f4e430");
+    c.restore();
+  }
+  glow(c, x + lean, y - tall * u, 17 * u, "#ffc4e0", light);
+  bloom(c, x + lean, y - tall * u, r * u, open, Math.PI + lean / (14 * u));
+};
+// A garden urn on its side at 0, 0, spilling what it grew
+const urn = (c, stone) => {
+  oval(c, 0, 0.6, 24, 3.4, veil(DARK, 0.36));
+  c.rotate(0.14);
+  form(
+    c,
+    fade(
+      c,
+      0,
+      -20,
+      0,
+      2,
+      [0, blend(stone, LIGHT, 0.22)],
+      [0.45, stone],
+      [1, blend(stone, DARK, 0.5)],
+    ),
+    () => {
+      c.moveTo(-15, -19);
+      c.quadraticCurveTo(-9, -16, -4, -19);
+      c.quadraticCurveTo(9, -22, 14, -12);
+      c.lineTo(20, -12);
+      c.lineTo(22, -17);
+      c.lineTo(25, -17);
+      c.lineTo(25, -1);
+      c.lineTo(22, -1);
+      c.lineTo(20, -7);
+      c.lineTo(14, -7);
+      c.quadraticCurveTo(9, 2, -4, 0);
+      c.quadraticCurveTo(-9, -3, -15, 0);
+    },
+    () => {
+      for (let k = 0; k < 6; k++)
+        curve(c, veil(DARK, 0.2), 0.6, -9, -17 + k * 3, 3, -21 + k * 4.6, 14, -11 + k * 0.6);
+      line(c, veil(DARK, 0.3), 1, [-10, -20], [-10, 2]);
+      line(c, veil(LIGHT, 0.2), 0.7, [-11.2, -20], [-11.2, 2]);
+      line(c, veil(DARK, 0.36), 0.7, [4, -20], [6, -14], [3, -10], [7, -5]);
+    },
+  );
+  oval(c, -15, -9.5, 3.4, 9.6, blend(stone, LIGHT, 0.1));
+  oval(c, -15.4, -9.5, 2.4, 7.9, blend(stone, DARK, 0.66));
+  for (let k = 0; k < 11; k++) {
+    c.save();
+    c.translate(-17 - k * 0.8, -6 + k * 0.55);
+    c.rotate(Math.PI - 0.7 + k * 0.17);
+    petal(c, 8 + (k % 3) * 2, 2, k % 2 ? "#4c8877" : "#3b7070", veil(LIGHT, 0.16));
+    c.restore();
+  }
+};
 const VINES = [
   [0.07, 1, [0.2, 0.47, 0.72]],
   [0.93, -1, [0.12, 0.36, 0.62]],
@@ -2375,16 +2436,7 @@ const bay = {
         y = ground(w, h, x) + 4 * u,
         lean = (Math.sin(t * 0.5 + k * 1.4) * 2 + (k % 2 ? 3 : -3)) * u,
         open = 0.45 + 0.4 * Math.sin(t * 0.17 + k * 1.7);
-      curve(c, "#3f7a72", 1.1 * u, x, y, x, y - tall * 0.6 * u, x + lean, y - tall * u);
-      for (const to of [0.5, Math.PI - 0.5]) {
-        c.save();
-        c.translate(x + lean * 0.12, y - tall * 0.34 * u);
-        c.rotate(-to);
-        petal(c, 8 * u, 1.8 * u, "#4c8877", "#d8f4e430");
-        c.restore();
-      }
-      glow(c, x + lean, y - tall * u, 17 * u, "#ffc4e0", 0.12 + 0.2 * open);
-      bloom(c, x + lean, y - tall * u, r * u, open, Math.PI + lean / (14 * u));
+      seedling(c, u, x, y, tall, r, lean, open, 0.12 + 0.2 * open);
     });
   },
   floor(c, s) {
@@ -2406,53 +2458,7 @@ const bay = {
     stones(c, s, 16, "#b9a6dc");
     // a garden urn on its side, spilling what it grew
     const stone = blend(water.bed, "#c0b4dc", 0.42);
-    stand(c, s, 0.635, 7, 0, () => {
-      oval(c, 0, 0.6, 24, 3.4, veil(DARK, 0.36));
-      c.rotate(0.14);
-      form(
-        c,
-        fade(
-          c,
-          0,
-          -20,
-          0,
-          2,
-          [0, blend(stone, LIGHT, 0.22)],
-          [0.45, stone],
-          [1, blend(stone, DARK, 0.5)],
-        ),
-        () => {
-          c.moveTo(-15, -19);
-          c.quadraticCurveTo(-9, -16, -4, -19);
-          c.quadraticCurveTo(9, -22, 14, -12);
-          c.lineTo(20, -12);
-          c.lineTo(22, -17);
-          c.lineTo(25, -17);
-          c.lineTo(25, -1);
-          c.lineTo(22, -1);
-          c.lineTo(20, -7);
-          c.lineTo(14, -7);
-          c.quadraticCurveTo(9, 2, -4, 0);
-          c.quadraticCurveTo(-9, -3, -15, 0);
-        },
-        () => {
-          for (let k = 0; k < 6; k++)
-            curve(c, veil(DARK, 0.2), 0.6, -9, -17 + k * 3, 3, -21 + k * 4.6, 14, -11 + k * 0.6);
-          line(c, veil(DARK, 0.3), 1, [-10, -20], [-10, 2]);
-          line(c, veil(LIGHT, 0.2), 0.7, [-11.2, -20], [-11.2, 2]);
-          line(c, veil(DARK, 0.36), 0.7, [4, -20], [6, -14], [3, -10], [7, -5]);
-        },
-      );
-      oval(c, -15, -9.5, 3.4, 9.6, blend(stone, LIGHT, 0.1));
-      oval(c, -15.4, -9.5, 2.4, 7.9, blend(stone, DARK, 0.66));
-      for (let k = 0; k < 11; k++) {
-        c.save();
-        c.translate(-17 - k * 0.8, -6 + k * 0.55);
-        c.rotate(Math.PI - 0.7 + k * 0.17);
-        petal(c, 8 + (k % 3) * 2, 2, k % 2 ? "#4c8877" : "#3b7070", veil(LIGHT, 0.16));
-        c.restore();
-      }
-    });
+    stand(c, s, 0.635, 7, 0, () => urn(c, stone));
     // two flagstones of the old path
     for (const [q, turn] of [
       [0.47, 0.03],
@@ -3479,6 +3485,7 @@ const SCENES = { cove, marsh, lake, reef, deep, bay, city, sound };
 export {
   anchor,
   barrel,
+  bloom,
   bones,
   brain,
   chain,
@@ -3491,16 +3498,19 @@ export {
   iceLump,
   log,
   milfoil,
+  petal,
   pine,
   plume,
   root,
   scallop,
   seaPen,
+  seedling,
   stack,
   starfish,
   table,
   tubes,
   tubeWorm,
+  urn,
   vent,
   whelk,
 };

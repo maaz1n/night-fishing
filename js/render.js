@@ -25,6 +25,7 @@ import { HANG, POOL, beam } from "./voyage.js";
 import { passFar, passUnder, passSurface } from "./passing-art.js";
 import { heave } from "./passing.js";
 import { auroraFar, auroraWall } from "./aurora.js";
+import { bayBed, bayFar } from "./bay.js";
 import { coveBed, coveFar } from "./cove.js";
 import { deepFar, deepWall } from "./deep.js";
 import { lakeFar, lakeBed } from "./lake.js";
@@ -202,6 +203,7 @@ function render() {
     streams(c, sy, t, off);
   }
   if (S.loc === 4) deepFar(c, sy, t, off);
+  if (S.loc === 5) bayFar(c, sy, t, off);
   if (S.loc === 7) auroraFar(c, sy, t, off);
   if (S.loc >= CH2) wayBack(c, sy, t);
   // drifting motes
@@ -224,6 +226,7 @@ function render() {
   else if (S.loc === 2) lakeBed(c, sy, t, off);
   else if (S.loc === 3) reefWall(c, sy, t, off);
   else if (S.loc === 4) deepWall(c, sy, t, off);
+  else if (S.loc === 5) bayBed(c, sy, t, off);
   else if (S.loc === 7) auroraWall(c, sy, t, off);
   else bed(c, w, sy, t, off);
   hanging(c, sy, t);
