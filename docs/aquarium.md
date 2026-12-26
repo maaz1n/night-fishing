@@ -30,6 +30,7 @@ For lists of five or more fish, search by species or nickname and sort by catch 
 - **Upgrades** groups new exhibits under **Tanks** and museum improvements under **Facilities**. **Decorate** holds scenery, ornaments and the premium frame.
 - **Requests** puts claimable rewards first. Completed standing requests are folded away. Introductory hints are remembered in the save.
 - Visitors talk only in fullscreen, in a speech bubble over the head of somebody in view. The bubble follows them as the tank is panned. The gallery stays quiet.
+- They talk about a fish that is in view too, and with two or more people there somebody may answer. When one of the two is a child, the child speaks first. Nothing comes round again during a visit until the other lines have been used.
 - Favourites get a heart, are mentioned more by visitors and are never moved by **Arrange**.
 - Tap the water name and count to see the eight kinds in the closest set. Outlines mark missing species. Tap a species to open the sketchbook. The sketchbook says what is on display and where.
 - An exhibit suggests the one change that would help it most: scenery, a fish in the holding tanks, or the kinds missing from a set.
@@ -99,6 +100,8 @@ The museum remembers the most different species ever on public display at once. 
 From two stars, two more visitors are always at the door. Their requests use species already sketched, need at least one fish kept after they asked, and never expire. Meeting one brings the next. Every third offers an extra place in an exhibit, up to three each, and every third an ornament until all four have been given. **Ask somebody else** changes the request and keeps the present. Both sorts count towards stars. Bea only asks once she and Ansel have written together.
 
 One request shows on the water, under the name of the place, and opens **Requests** when the line is in. A reward waiting at the museum comes first, then a request that a fish from this water would bring closer, then any other with the name of a water to try. It gives up its place to a drifting bottle. The catch card says when a fish would help with a request and which exhibit to keep it in. A kind that is already in the exhibit does not count as help, unless nothing there is newly caught. The rules are in `helps` and `wanted` in `js/aquarium.js`, and the words in `js/visitors.js`.
+
+The two people at the door are never the same person, and each asks and says thank you in their own words. `people` in `js/visitors.js` has a line for each person and kind of request. What is said at the glass is in `js/small-talk.js`. A new kind of fish needs an entry in `ABOUT` there: one remark and one exchange, both true wherever the fish is and whatever it is doing.
 
 | Stars | Species | Lifetime visitors | Requests | Unlock |
 | --- | ---: | ---: | ---: | --- |

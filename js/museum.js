@@ -2,11 +2,12 @@ import { S } from "./state.js";
 import { BY, WATERS, WXN, litOf } from "./data.js";
 import { $, fmt, calm, pick, tapGuard } from "./util.js";
 import { paintInto } from "./fish.js";
-import { paintTank, fishAt } from "./aquarium-art.js";
+import { isChild, paintTank, fishAt } from "./aquarium-art.js";
 import { CARD_ICON, showPostcard, tankPostcard } from "./postcard.js";
 import { paintOrnament } from "./ornaments.js";
 import { newLife, dropFood, greet } from "./swim.js";
-import { remark, bubble, askTitle, askFrom, askLine, askGoal } from "./visitors.js";
+import { bubble, askTitle, askFrom, askLine, askGoal, askThanks } from "./visitors.js";
+import { reading, smallTalk } from "./small-talk.js";
 import { A } from "./audio.js";
 import {
   newStars,
@@ -431,7 +432,8 @@ export function chooseTank(el, p, finish, back) {
 export function museum(el, saveChanges, openSketch, start) {
   const a = S.aquarium;
   const lists = new Map(),
-    lives = new Map();
+    lives = new Map(),
+    said = []; // at the glass, during this visit
   settle();
   let actions,
     btn,
@@ -475,48 +477,68 @@ export function museum(el, saveChanges, openSketch, start) {
     const n = stats(i).visitors;
     return n ? Math.max(1, Math.min(5, Math.round(Math.sqrt(n) / 2.4))) : 0;
   };
-  // In fullscreen somebody at the glass says something, then it is quiet for a while. The bubble
-  // stays over their head as they sway or the tank is panned.
+  // In fullscreen somebody at the glass says something, perhaps somebody else answers, and then it
+  // is quiet for a while. The bubble stays over whoever is talking as they sway or the tank is panned.
   function chatter(i, box) {
     const life = lifeOf(i);
-    let who = -1,
+    let lines = [], // still to be said, by whom
+      who = -1,
       speaking = false,
       next = 0;
-    return (time) => {
+    // Somebody close to the glass and on the screen
+    const here = (v, seen, stay = 0.5, edge = 0) =>
+      v && v.stay >= stay && v.x >= edge && v.x <= seen - edge;
+    function start(swimmers, left, seen) {
+      const near = life.visitors.flatMap((v, j) => (here(v, seen, 1, 24) ? [j] : []));
+      // With nobody in view, the next one to be seen speaks.
+      if (!near.length || !swimmers.length) return;
+      // They talk about a fish that is in view as well.
+      const fish = swimmers.filter((s) => s.x > left && s.x < left + seen).map((s) => s.p),
+        known = fish.filter((p) => p.name || p.fav),
+        p = pick(known.length && Math.random() < 0.6 ? known : fish);
+      lines = smallTalk(p, near.map(isChild), said, {
+        alone: swimmers.length === 1,
+        school: fish.filter((q) => q.id === p.id).length,
+        supper: life.food.length > 0,
+      }).map(({ by, text }) => ({ who: near[by], text }));
+    }
+    function say({ who: j, text }, time) {
+      who = j;
+      box.textContent = text;
+      // Wrapped text would leave the bubble wider than its words.
+      const range = document.createRange();
+      range.selectNodeContents(box);
+      box.style.width = "";
+      box.style.width = Math.ceil(range.getBoundingClientRect().width) + "px";
+      speaking = true;
+      next = time + reading(text);
+    }
+    return (time, swimmers, left) => {
       const seen = box.parentElement.clientWidth;
       next ||= time + 2;
       if (speaking) {
-        const v = life.visitors[who];
-        if (time >= next || !v || v.stay < 0.5 || v.x < 0 || v.x > seen) {
+        const gone = !here(life.visitors[who], seen);
+        if (time >= next || gone) {
           speaking = false;
-          next = time + 7;
+          if (gone) lines = [];
+          // An answer comes as soon as the first bubble has faded.
+          next = time + (lines.length ? 0.7 : 7);
         }
       } else if (time >= next) {
-        const fish = residents(i),
-          near = life.visitors.flatMap((v, j) =>
-            v.stay === 1 && v.x > 24 && v.x < seen - 24 ? [j] : [],
-          );
-        // With nobody in view, the next one to be seen speaks.
-        if (fish.length && near.length) {
-          const known = fish.filter((p) => p.name || p.fav),
-            p = pick(known.length && Math.random() < 0.6 ? known : fish);
-          who = pick(near);
-          box.innerHTML = remark(p, escapeName(p.name));
-          // Wrapped text would leave the bubble wider than its words.
-          const text = document.createRange();
-          text.selectNodeContents(box);
-          box.style.width = "";
-          box.style.width = Math.ceil(text.getBoundingClientRect().width) + "px";
-          speaking = true;
+        if (!lines.length) start(swimmers, left, seen);
+        const line = lines.shift();
+        if (line && here(life.visitors[line.who], seen)) say(line, time);
+        else if (line) {
+          lines = [];
           next = time + 7;
         }
       }
       box.classList.toggle("on", speaking);
       const v = life.visitors[who];
       if (!v) return;
-      const { left, tail } = bubble(v.x, box.offsetWidth, seen);
+      const { left: x, tail } = bubble(v.x, box.offsetWidth, seen);
       box.style.setProperty("--tail", tail + "px");
-      box.style.transform = `translate(${left}px, calc(${v.top - 14}px - 100%))`;
+      box.style.transform = `translate(${x}px, calc(${v.top - 14}px - 100%))`;
     };
   }
 
@@ -612,7 +634,7 @@ export function museum(el, saveChanges, openSketch, start) {
     const paint = (time) => {
       const view = pan ? { left: pan.scrollLeft } : { screen: fullWidth() };
       swimmers = paintTank(cv, a.tanks[i], residents(i), time, { life, people, wide, ...view });
-      talk?.(time);
+      talk?.(time, swimmers, view.left);
       return swimmers;
     };
     return Object.assign(paint, { picture });
@@ -991,7 +1013,7 @@ export function museum(el, saveChanges, openSketch, start) {
                   saveChanges();
                   A.coin();
                   visitors(
-                    `${askFrom(ask)} left ${fmt(ask.pay)} coins${ask.gift === "place" ? ". One exhibit has an extra place" : gift ? " and brought " + gift + " for your tanks" : ""}.`,
+                    `“${askThanks(ask)}” ${askFrom(ask)} left ${fmt(ask.pay)} coins${ask.gift === "place" ? ". One exhibit has an extra place" : gift ? " and brought " + gift + " for your tanks" : ""}.`,
                   );
                 })
               : btn(

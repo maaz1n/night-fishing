@@ -570,7 +570,8 @@ export function claim(n) {
 const unclaimed = () =>
   GIFTS.filter((n) => !m().gifts.includes(n) && !m().asks.some((q) => q.gift === n));
 const roomToGrow = () => Object.values(m().tanks).some((t) => (t.extra || 0) < MAX_EXTRA);
-function nextAsk(gift) {
+// `k` is the one it takes the place of.
+function nextAsk(gift, k) {
   const a = m();
   if (gift === undefined) {
     // Every third brings something for the tanks and every third an extra place.
@@ -584,6 +585,7 @@ function nextAsk(gift) {
     room: Math.max(...Object.keys(a.tanks).map((i) => capacity(+i))),
     after: a.serial,
     avoid: a.asks.map((q) => q.t).concat(a.lastAsk || []),
+    beside: a.asks.find((_, j) => j !== k)?.who,
   });
   a.lastAsk = ask.t;
   return { ...ask, gift };
@@ -636,7 +638,7 @@ export function claimAsk(k) {
     if (grow) grow.extra = (grow.extra || 0) + 1;
   } else if (ask.gift && !a.gifts.includes(ask.gift)) a.gifts.push(ask.gift);
   a.asked++;
-  a.asks[k] = nextAsk();
+  a.asks[k] = nextAsk(undefined, k);
   reputation();
   return true;
 }
@@ -644,7 +646,7 @@ export function claimAsk(k) {
 export function passAsk(k) {
   const a = m();
   if (!a.asks[k]) return false;
-  a.asks[k] = nextAsk(a.asks[k].gift);
+  a.asks[k] = nextAsk(a.asks[k].gift, k);
   return true;
 }
 export const ornamentsOwned = () =>

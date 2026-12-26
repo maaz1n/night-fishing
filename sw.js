@@ -71,6 +71,7 @@ const FILES = [
   "js/turn.js",
   "js/ui.js",
   "js/util.js",
+  "js/small-talk.js",
   "js/visitors.js",
   "js/voyage-art.js",
   "js/voyage.js",

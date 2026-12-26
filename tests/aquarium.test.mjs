@@ -735,6 +735,7 @@ test("two requests stay open, need a new catch, pay once and bring presents", ()
   for (let n = 0; n < 200; n++) {
     const asks = openAsks();
     assert.equal(asks.length, 2);
+    assert.notEqual(asks[0].who, asks[1].who);
     const ask = asks[n % 2];
     kinds.add(ask.t);
     for (const text of [askTitle(ask), askLine(ask), askGoal(ask), askFrom(ask)])

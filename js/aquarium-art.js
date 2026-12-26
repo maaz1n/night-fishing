@@ -6,12 +6,14 @@ import { ground, paintScene, sceneOf } from "./tank-scenes.js";
 import { drawTurning } from "./turn.js";
 
 const FIREFLIES = 8;
+// Every third visitor is a child.
+export const isChild = (j) => j % 3 === 1;
 // Visitors on this side of the glass. They come close, stay a while and wander off. `x` is across
 // the screen, `top` is the top of the head or hat, and `stay` is 1 for somebody right at the glass.
 export function atTheGlass(people, w, h, seen, left, t) {
   return Array.from({ length: people }, (_, j) => {
     const own = rng(70 + j),
-      size = Math.min(h * 0.2, seen * 0.17) * (j % 3 === 1 ? 0.66 : 0.9 + own() * 0.15),
+      size = Math.min(h * 0.2, seen * 0.17) * (isChild(j) ? 0.66 : 0.9 + own() * 0.15),
       stay = calm ? 1 : Math.max(0, Math.min(1, 1.1 + 1.5 * Math.sin(t * 0.07 + j * 2.1 + 1))),
       x = w * standing(j) - left + Math.sin(t * 0.19 + j * 2) * 5,
       y = h + size * (1.05 - stay) + Math.sin(t * 0.8 + j) * 0.8;
