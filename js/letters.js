@@ -1,7 +1,6 @@
-import { BY, WATERS } from "./data.js";
+import { WATERS } from "./data.js";
 import { S } from "./state.js";
-import { TAU, seenIn, reunited } from "./util.js";
-import { drawFish } from "./fish.js";
+import { seenIn, reunited } from "./util.js";
 
 /* ---------- Letters ---------- */
 // Bea's bottles, three for each water. The last one is for whoever finds the boat.
@@ -266,7 +265,7 @@ Bea`,
 const NOTES = [
   {
     t: "A personal question",
-    pic: "seal",
+    pic: "hung",
     x: `To the person in the small boat,
 
 Thank you for the fish sketches you've been sending to the Night Museum. I've hung them by the window, where the light is kind to them.
@@ -300,7 +299,7 @@ A., Night Keeper`,
 const ENDS = [
   {
     t: "By the window",
-    pic: "seal",
+    pic: "label",
     x: `To the person in the small boat,
 
 Your parcel came. I read Bea's letters standing up, still in my coat. Then I sat on the museum floor and read them all again.
@@ -438,7 +437,7 @@ Ansel`,
   {
     t: "A complaint",
     from: "b",
-    pic: "card",
+    pic: "complaint",
     hint: "after two kinds from Sunken City",
     when: () => seenIn(6) >= 2,
     x: `Dear you,
@@ -483,7 +482,7 @@ Ansel`,
   {
     t: "No passengers",
     from: "b",
-    pic: "two",
+    pic: "scarf",
     hint: "when you reach Aurora Sound",
     when: () => S.open > 7,
     x: `Dear you,
@@ -580,217 +579,4 @@ const nextLetter = () =>
       : S.letters < LETTERS.length && ((S.letters / 3) | 0) < S.open
         ? "L" + S.letters
         : null;
-function doodle(cv, k) {
-  const r = Math.min(devicePixelRatio || 1, 3),
-    w = cv.clientWidth || 300,
-    h = cv.clientHeight || 110;
-  cv.width = w * r;
-  cv.height = h * r;
-  const c = cv.getContext("2d");
-  c.scale(r, r);
-  c.translate(w / 2, h / 2);
-  c.strokeStyle = "#3b4a78";
-  c.fillStyle = "#3b4a78";
-  c.lineWidth = 2.2;
-  c.lineCap = c.lineJoin = "round";
-  const P = (...a) => {
-      c.beginPath();
-      a.forEach((p, i) =>
-        i ? (p.length > 2 ? c.quadraticCurveTo(...p) : c.lineTo(...p)) : c.moveTo(...p),
-      );
-      c.stroke();
-    },
-    O = (x, y, q, f) => {
-      c.beginPath();
-      c.arc(x, y, q, 0, TAU);
-      f ? c.fill() : c.stroke();
-    },
-    wv = (y, a, b) => {
-      c.beginPath();
-      for (let x = a; x <= b; x += 4)
-        x === a
-          ? c.moveTo(x, y + Math.sin(x * 0.16) * 2.4)
-          : c.lineTo(x, y + Math.sin(x * 0.16) * 2.4);
-      c.stroke();
-    };
-  const bt = (x, y, s, n) => {
-    c.save();
-    c.translate(x, y);
-    c.scale(s, s);
-    P([-44, -6], [0, 2, 44, -8], [36, 14, 24, 14], [-28, 14], [-40, 12, -44, -6]);
-    for (let i = 0; i < n; i++) {
-      const px = n > 1 ? -12 + i * 24 : 12;
-      O(px, -26, 6);
-      P([px - 8, -3], [px - 7, -19, px, -19], [px + 7, -19, px + 8, -3]);
-    }
-    P([-34, -6], [-34, -38], [-27, -38]);
-    c.strokeRect(-31, -36, 8, 11);
-    c.restore();
-  };
-  if (k.startsWith("fish:")) {
-    const f = BY[k.slice(5)],
-      L = Math.min(170, 96 / ((f.o.h || 0.3) * 2.3 + 0.12));
-    c.globalAlpha = 0.9;
-    S.sp[f.id] ? drawFish(c, f, L, 0.3, "paper") : drawFish(c, f, L, 0.3, "flat", "#8a9cbb");
-  } else if (k === "boat") {
-    bt(0, 8, 1.15, 1);
-    wv(26, -110, 110);
-  } else if (k === "two") {
-    bt(0, 8, 1.15, 2);
-    wv(26, -110, 110);
-    O(84, -30, 11);
-  } else if (k === "reflection" || k === "twin") {
-    O(0, -28, 15);
-    wv(-2, -100, 100);
-    O(0, 28, 17);
-    O(6, 24, 2.4, 1);
-    if (k === "twin") {
-      for (let i = 0; i < 5; i++)
-        P([-70 + i * 32, -44 + (i % 2) * 9], [-79 + i * 32, -37 + (i % 2) * 9]);
-    }
-  } else if (k === "ticket" || k === "card") {
-    c.save();
-    c.rotate(-0.05);
-    c.strokeRect(-68, -36, 136, 72);
-    if (k === "ticket") {
-      c.setLineDash([4, 5]);
-      P([36, -36], [36, 36]);
-      c.setLineDash([]);
-      for (let i = 0; i < 3; i++) P([-54, -18 + i * 14], [-4 - i * 12, -18 + i * 14]);
-      c.translate(6, 20);
-      P([-10, 0], [0, -9, 14, 0], [0, 9, -10, 0], [-19, -7], [-17, 5], [-10, 0]);
-    } else {
-      for (let i = 0; i < 4; i++) P([-54, -22 + i * 12], [30 - i * 13, -22 + i * 12]);
-      P([-54, 26], [24, 26]);
-      c.lineWidth = 1.3;
-      P([-58, 29], [-10, 22], [30, 27]);
-    }
-    c.restore();
-  } else if (k === "ferry" || k === "nine" || k === "windows") {
-    const n = k === "nine" ? 9 : 8;
-    if (k === "ferry") {
-      P([-92, 14], [92, 14], [78, 36], [-78, 36], [-92, 14]);
-      c.strokeRect(-74, -14, 148, 28);
-      c.strokeRect(-20, -30, 40, 16);
-      P([24, -14], [24, -44], [38, -44], [38, -14]);
-      wv(42, -110, 110);
-    } else P([-100, 20], [100, 20]);
-    for (let i = 0; i < n; i++) {
-      const last = n === 9 && i === 8,
-        x =
-          k === "ferry" ? -68 + i * 17.8 : n === 9 ? -98 + i * 20 + (last ? 20 : 0) : -86 + i * 22,
-        y = k === "ferry" ? -8 : last ? -14 : -8,
-        s = k === "ferry" ? 11 : 14;
-      c.strokeRect(x, y, s, s + 2);
-      P([x + s / 2, y], [x + s / 2, y + s + 2]);
-      if (last) P([x - 2, y - 12], [x + 6, y - 22, x + 14, y - 12], [x + 7, y - 13]);
-    }
-    if (k === "windows")
-      for (let i = 0; i < 7; i++) {
-        const x = -68 + i * 22;
-        P([x, 28], [x + 4, 34], [x + 8, 28]);
-      }
-  } else if (k === "steps") {
-    P(
-      [-100, -34],
-      [-60, -34],
-      [-60, -16],
-      [-26, -16],
-      [-26, 2],
-      [8, 2],
-      [8, 20],
-      [42, 20],
-      [42, 40],
-      [100, 40],
-    );
-    P([62, 40], [62, -30], [92, -30]);
-    P([80, -30], [80, -22]);
-    P([68, 0], [73, -4, 73, -12], [74, -22, 80, -22], [86, -22, 87, -12], [87, -4, 92, 0], [68, 0]);
-    O(80, 4, 3, 1);
-    wv(-44, -40, 100);
-  } else if (k === "clock") {
-    O(-46, 0, 36);
-    for (let i = 0; i < 12; i++)
-      O(-46 + Math.sin(i * 0.5236) * 29, -Math.cos(i * 0.5236) * 29, 1.6, 1);
-    P([-46, 0], [-54, -17]);
-    P([-46, 0], [-23, -13]);
-    for (let i = 0; i < 4; i++) {
-      P([14, -27 + i * 18], [54, -27 + i * 18]);
-      P(
-        [70, -27 + i * 18],
-        [84, -32 + i * 18, 94, -27 + i * 18],
-        [84, -21 + i * 18, 70, -27 + i * 18],
-        [63, -32 + i * 18],
-      );
-    }
-  } else if (k === "lampoff") {
-    c.strokeRect(-15, -16, 30, 38);
-    P([-20, 22], [20, 22]);
-    P([-18, -16], [-10, -27], [10, -27], [18, -16]);
-    P([-9, -27], [0, -46, 9, -27]);
-    P([0, 12], [1, 6, -2, 2]);
-    P([-2, -4], [6, -9, 0, -14]);
-    wv(40, -104, 104);
-    for (const x of [-92, -72, -52, 52, 72, 92]) c.strokeRect(x - 5, 22, 9, 10);
-  } else if (k === "crossing") {
-    bt(-46, -26, 0.62, 1);
-    bt(44, -26, 0.62, 2);
-    wv(-14, -112, 112);
-    P([62, 26], [30, 10, 6, 2], [4, 18, -26, 26], [4, 34, 6, 50], [30, 42, 62, 26]);
-    O(47, 23, 1.8, 1);
-    P([-26, 26], [-46, 28, -58, 22]);
-    for (let i = 0; i < 4; i++) c.strokeRect(-106 + i * 13, 8 + (i % 2) * 3, 7, 8);
-    for (let i = 0; i < 4; i++) c.strokeRect(-110 + i * 13, 32 + (i % 2) * 3, 7, 8);
-  } else if (k === "lamp") {
-    c.strokeRect(-15, -20, 30, 42);
-    P([-20, 22], [20, 22]);
-    P([-18, -20], [-10, -31], [10, -31], [18, -20]);
-    P([-9, -31], [0, -50, 9, -31]);
-    P([0, 12], [-9, 2, 0, -11], [9, 2, 0, 12]);
-    for (let i = 0; i < 8; i++) {
-      const a = (i * TAU) / 8 + 0.39;
-      P([Math.cos(a) * 40, Math.sin(a) * 34], [Math.cos(a) * 50, Math.sin(a) * 42]);
-    }
-  } else if (k === "bag") {
-    P([-44, -42], [-48, 44], [46, 46], [43, -40], [20, -45, 0, -41], [-22, -37, -44, -42]);
-    O(0, 16, 17);
-    O(6, 12, 2.4, 1);
-    wv(-8, -34, 34);
-    for (let i = 0; i < 7; i++)
-      P([-30 + i * 10, -32 + (i % 3) * 5], [-36 + i * 10, -26 + (i % 3) * 5]);
-  } else if (k === "flag") {
-    P([-46, -46], [-46, 48]);
-    P(
-      [-46, -42],
-      [-10, -52, 20, -40],
-      [40, -32, 58, -38],
-      [54, -10, 58, 14],
-      [40, 20, 20, 12],
-      [-10, 2, -46, 10],
-    );
-    O(4, -28, 8);
-    O(4, -6, 8);
-    c.lineWidth = 1.3;
-    P([-30, -17], [36, -15]);
-  } else if (k === "waves") {
-    for (let i = 0; i < 4; i++) wv(-30 + i * 18, -100 + i * 18, 100 - i * 18);
-    P([0, -52], [0, 38]);
-    O(0, 43, 4, 1);
-  } else if (k === "window") {
-    P([-54, 46], [-54, -12], [0, -48], [54, -12], [54, 46]);
-    O(0, 6, 21);
-    P([-21, 6], [21, 6]);
-    P([0, -15], [0, 27]);
-    P([30, -29], [30, -44], [40, -44], [40, -22]);
-    P([35, -48], [30, -55, 38, -58]);
-    P([-54, 46], [54, 46]);
-  } else if (k === "seal") {
-    O(0, 0, 34);
-    O(0, 0, 28);
-    wv(3, -24, 24);
-    O(0, -11, 7);
-    O(0, 16, 7);
-  }
-}
-
-export { ITEM, NOTE_AT, FERRY, ferryN, routeReady, routeHint, found, unread, canSend, nextLetter, doodle };
+export { ITEM, NOTE_AT, FERRY, ferryN, routeReady, routeHint, found, unread, canSend, nextLetter };

@@ -51,6 +51,89 @@ function paintSky(c, loc, W, SURF, US, r) {
   });
   return mx;
 }
+// The old willow in the marsh, about 110 wide and 104 tall. fall: how far each of its nine curtains
+// hangs, from 0 to 1
+function willow(c, x, base, fall, hill) {
+  const far = mix(hill[0], hill[1], 0.12),
+    near = mix(hill[0], hill[1], 0.42),
+    lit = mix(hill[0], "#a9d8b4", 0.2),
+    r = rng(23);
+  c.save();
+  c.translate(x, base);
+  // a curtain of thin branches, hanging from u, v and swung a little outward
+  const curtain = (u, v, wide, long, color) => {
+    const n = Math.round(wide / 2.1);
+    c.strokeStyle = color;
+    for (let i = 0; i <= n; i++) {
+      const k = i / n - 0.5,
+        a = u + k * wide,
+        l = long * (1 - k * k * 1.5) * (0.78 + r() * 0.3),
+        out = (u * 0.1 + k * 5) * (l / 60);
+      c.lineWidth = 1.9;
+      c.beginPath();
+      // no two begin at the same height
+      c.moveTo(a, v + ((i * 5) % 7) - 3 + k * k * 14);
+      c.quadraticCurveTo(a + out * 1.3, v + l * 0.45, a + out, v + l * 0.8);
+      c.stroke();
+      c.lineWidth = 1.1;
+      c.beginPath();
+      c.moveTo(a + out, v + l * 0.78);
+      c.lineTo(a + out * 0.9, v + l);
+      c.stroke();
+    }
+  };
+  const mound = (u, v, rx, ry, color) => {
+    c.fillStyle = color;
+    c.beginPath();
+    c.ellipse(u, v, rx, ry, u * 0.016, 0, TAU);
+    c.fill();
+  };
+  c.lineCap = "round";
+  // the curtains on the far side
+  curtain(-30, -72, 15, 44 + fall[0] * 12, far);
+  curtain(-3, -80, 12, 36 + fall[1] * 10, far);
+  curtain(28, -70, 15, 42 + fall[2] * 12, far);
+  // the trunk leans, then forks
+  c.fillStyle = near;
+  c.beginPath();
+  c.moveTo(-9, 0);
+  c.quadraticCurveTo(-3, -8, -4, -24);
+  c.quadraticCurveTo(-6, -42, -24, -66);
+  c.lineTo(-19, -69);
+  c.quadraticCurveTo(-5, -54, 0, -45);
+  c.quadraticCurveTo(4, -60, 3, -80);
+  c.lineTo(8, -80);
+  c.quadraticCurveTo(10, -62, 6, -46);
+  c.quadraticCurveTo(14, -58, 27, -66);
+  c.lineTo(30, -62);
+  c.quadraticCurveTo(12, -46, 7, -28);
+  c.quadraticCurveTo(6, -10, 13, 0);
+  c.fill();
+  // the crown, a scatter of leafy tufts with the moon on top of them
+  const tufts = [
+    [-45, -66, 9, 6],
+    [-35, -76, 11, 7],
+    [-22, -85, 12, 8],
+    [-7, -93, 12, 8],
+    [8, -96, 11, 7],
+    [22, -87, 12, 8],
+    [35, -78, 11, 7],
+    [46, -68, 9, 6],
+    [-12, -80, 13, 8],
+    [12, -83, 13, 8],
+  ];
+  for (const [u, v, rx, ry] of tufts) mound(u, v, rx, ry, lit);
+  for (const [u, v, rx, ry] of tufts) mound(u - 0.6, v + 1.6, rx, ry, far);
+  // and the near ones, which leave the trunk in sight
+  curtain(-49, -66, 8, 46 + fall[3] * 14, near);
+  curtain(-36, -75, 9, 30 + fall[4] * 14, near);
+  curtain(-20, -84, 9, 22 + fall[5] * 12, near);
+  curtain(1, -92, 7, 16 + fall[6] * 8, near);
+  curtain(20, -86, 9, 26 + fall[7] * 14, near);
+  curtain(35, -76, 8, 32 + fall[8] * 14, near);
+  curtain(49, -67, 8, 47 + fall[0] * 14, near);
+  c.restore();
+}
 // The land, from a quarter of a view off to the left to the same on the right
 function paintShore(c, loc, W, SURF, r) {
   const w = WATERS[loc];
@@ -151,16 +234,13 @@ function paintShore(c, loc, W, SURF, r) {
   }
   if (loc === 1) {
     ridge(w.hill[0], 22, 8, 0.02);
-    c.fillStyle = w.hill[0];
-    c.beginPath();
-    c.ellipse(W * 0.14, base - 64, 52, 34, 0, 0, TAU);
-    c.fill();
-    c.fillRect(W * 0.14 - 4, base - 60, 8, 60);
-    for (let i = 0; i < 9; i++) {
-      c.beginPath();
-      c.ellipse(W * 0.14 - 48 + i * 12, base - 44, 4, 24 + r() * 14, 0, 0, TAU);
-      c.fill();
-    }
+    willow(
+      c,
+      W * 0.14,
+      base,
+      Array.from({ length: 9 }, () => r()),
+      w.hill,
+    );
     ridge(w.hill[1], 7, 3, 0.05);
     c.strokeStyle = w.hill[1];
     c.lineCap = "round";
