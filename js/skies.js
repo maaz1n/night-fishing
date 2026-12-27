@@ -1,5 +1,5 @@
 import { WATERS } from "./data.js";
-import { TAU, calm, lerp, mix, rng } from "./util.js";
+import { TAU, calm, clamp, lerp, mix, rng } from "./util.js";
 import { boat } from "./render.js";
 
 /* ---------- The sky and the land over each water ---------- */
@@ -16,8 +16,8 @@ function paintSky(c, loc, W, SURF, US, r) {
   g.addColorStop(1, w.sky[2]);
   c.fillStyle = g;
   c.fillRect(0, 0, W, SURF + 4);
-  // painted cloud strokes
-  for (let i = 0; i < 7; i++) {
+  // painted cloud strokes. Ember Reef has clouds of its own, in front of the moon
+  for (let i = 0; i < 7 && loc !== 3; i++) {
     c.globalAlpha = 0.07;
     c.fillStyle = "#fff";
     c.beginPath();
@@ -49,7 +49,209 @@ function paintSky(c, loc, W, SURF, US, r) {
     c.arc(mx + p[0] * mr, my + p[1] * mr, p[2] * mr, 0, TAU);
     c.fill();
   });
+  if (loc === 3) emberClouds(c, W, SURF);
   return mx;
+}
+/* ----- the clouds over Ember Reef ----- */
+const clear = (color, a) => mix(color, color, 0).replace("rgb", "rgba").replace(")", `,${a})`);
+// A heap of cloud with its foot lost in the haze, and a lit edge on the side of the moon
+function heap(c, x, y, long, high, foot, [lit, body, shade], seed) {
+  const r = rng(seed),
+    n = Math.max(6, Math.round(long / 13)),
+    puffs = [],
+    // every puff, moved and sized by a part of itself
+    trace = (dx, dy, wide, tall) => {
+      c.beginPath();
+      for (const [u, v, q] of puffs) {
+        c.moveTo(u + q * (dx + wide), v + q * dy);
+        c.ellipse(u + q * dx, v + q * dy, q * wide, q * tall, 0, 0, TAU);
+      }
+    };
+  for (let i = 0; i <= n; i++) {
+    const t = i / n,
+      up = Math.sin(Math.PI * (0.06 + t * 0.88)) ** 1.25 * (0.6 + r() * 0.5),
+      // never so small that it stands apart from the next
+      q = Math.max(high * (0.2 + 0.2 * up + r() * 0.07), (long / n) * 1.15),
+      u = (t * 2 - 1) * long;
+    puffs.push([x + u, y - up * high * 0.72, q]);
+    if (up > 0.5) puffs.push([x + u * 0.9 + (r() - 0.5) * 8, y - up * high * 0.3, q * 1.35]);
+  }
+  const edge = c.createLinearGradient(0, y - high, 0, y + foot),
+    fill = c.createLinearGradient(0, y - high * 0.9, 0, y + foot);
+  edge.addColorStop(0, lit);
+  edge.addColorStop(0.55, clear(lit, 0.9));
+  edge.addColorStop(1, clear(lit, 0));
+  fill.addColorStop(0, body);
+  fill.addColorStop(0.6, clear(shade, 0.8));
+  fill.addColorStop(1, clear(shade, 0));
+  c.save();
+  trace(0, 0, 1.12, 1);
+  c.rect(x - long * 0.96, y - high * 0.12, long * 1.92, high * 0.2);
+  c.clip();
+  c.fillStyle = edge;
+  c.fillRect(x - long * 2, y - high * 2, long * 4, high * 2 + foot);
+  // the shaded part is the same shape, a little down and away from the light
+  trace(-0.2, 0.3, 1.08, 0.98);
+  c.fillStyle = fill;
+  c.fill();
+  c.restore();
+}
+// A thin cloud high up: level beneath, a few soft swells on top, and nothing at either end
+function wisp(c, x, y, long, high, light, dark, a, seed) {
+  const r = rng(seed),
+    turn = r() * TAU,
+    f = 5 + r() * 3,
+    g = c.createLinearGradient(0, y - high, 0, y + high * 0.25);
+  g.addColorStop(0, clear(dark, a));
+  g.addColorStop(1, clear(light, a));
+  c.fillStyle = g;
+  c.beginPath();
+  c.moveTo(x - long, y);
+  for (let i = 1; i < 40; i++) {
+    const t = i / 40,
+      swell = 0.62 + 0.24 * Math.sin(t * f + turn) + 0.16 * Math.sin(t * f * 2.3 + turn * 2);
+    c.lineTo(x + (t * 2 - 1) * long, y - high * Math.sin(Math.PI * t) ** 0.9 * swell);
+  }
+  c.lineTo(x + long, y);
+  c.quadraticCurveTo(x, y + high * 0.42, x - long, y);
+  c.fill();
+}
+function emberClouds(c, W, SURF) {
+  const k = SURF / 350,
+    far = ["#cb8099", "#ac648f", "#d9868c"],
+    near = ["#dd949d", "#97528c", "#cb777f"];
+  for (const [x, y, long, high, foot, colors, seed] of [
+    [0.02, 0.8, 0.2, 62, 26, far, 2],
+    [0.5, 0.84, 0.17, 36, 26, far, 9],
+    [1, 0.8, 0.2, 56, 26, far, 6],
+    [0.27, 0.86, 0.21, 58, 24, near, 4],
+    [0.76, 0.87, 0.2, 50, 24, near, 12],
+    [0.55, 0.9, 0.12, 22, 24, near, 5],
+  ])
+    heap(c, x * W, y * SURF, long * W, high * k, foot * k, colors, seed);
+  // one of these crosses the foot of the moon
+  wisp(c, W * 0.72, SURF * 0.45, W * 0.27, 9 * k, "#e7a9b0", "#8c5a94", 0.55, 3);
+  wisp(c, W * 0.2, SURF * 0.5, W * 0.24, 7 * k, "#c98aa8", "#7c4c8e", 0.4, 6);
+}
+/* ----- the palms of Ember Reef ----- */
+// Each leaf: which way it grows in half turns, how long it is, and how far its tip drops
+const LEAVES = [
+  [-1.13, 0.86, 0.42],
+  [0.13, 0.86, 0.42],
+  [-0.99, 1, 0.42],
+  [-0.01, 1, 0.42],
+  [-0.84, 1, 0.3],
+  [-0.16, 1, 0.3],
+  [-0.68, 0.84, 0.2],
+  [-0.33, 0.84, 0.2],
+  [-0.52, 0.62, 0.1],
+];
+// A point on a curve from a to b, pulled towards m
+const bent = (a, m, b, t) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * m + t * t * b;
+// An arching leaf, smooth above and cut into fingers below
+function frond(c, x, y, a, long, fall) {
+  const mx = x + Math.cos(a) * long * 0.55,
+    my = y + Math.sin(a) * long * 0.62,
+    ex = x + Math.cos(a) * long,
+    ey = y + (Math.sin(a) * 0.55 + fall) * long,
+    side = Math.cos(a) < 0 ? -1 : 1,
+    // where the rib is, and which way it is heading
+    rib = (t) => [
+      bent(x, mx, ex, t),
+      bent(y, my, ey, t),
+      Math.atan2((1 - t) * (my - y) + t * (ey - my), (1 - t) * (mx - x) + t * (ex - mx)),
+    ];
+  c.beginPath();
+  c.moveTo(x, y);
+  for (let i = 1; i <= 14; i++) {
+    const [u, v, q] = rib(i / 14),
+      w = long * 0.05 * Math.sin((Math.PI * i) / 14) * side;
+    c.lineTo(u + Math.sin(q) * w, v - Math.cos(q) * w);
+  }
+  for (let i = 8; i >= 0; i--) {
+    const t = (i + 0.4) / 9,
+      [u, v, q] = rib(t),
+      [u2, v2] = rib(t - 0.03),
+      deep = long * 0.24 * Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.1)),
+      dx = Math.cos(q + side * 1.05) * deep,
+      dy = Math.sin(q + side * 1.05) * deep;
+    c.lineTo(u + dx, v + dy);
+    c.lineTo(u2 + dx * 0.22, v2 + dy * 0.22);
+  }
+  c.fill();
+}
+// h: how tall. l: how far it leans. long: the length of its leaves
+function palm(c, x, y, h, l, long, seed) {
+  const r = rng(seed),
+    u = x + l,
+    v = y - h,
+    // the trunk narrows as it climbs
+    side = (t, way) =>
+      c.lineTo(
+        bent(x, x + l * 0.12, u, t) + way * lerp(4.2, 1.9, clamp(t * 1.5, 0, 1) ** 0.6),
+        bent(y, y - h * 0.55, v, t),
+      );
+  c.beginPath();
+  for (let i = 0; i <= 18; i++) side(i / 18, -1);
+  for (let i = 18; i >= 0; i--) side(i / 18, 1);
+  c.fill();
+  for (const [a, size, fall] of LEAVES)
+    frond(
+      c,
+      u,
+      v,
+      (a + (r() - 0.5) * 0.07) * Math.PI,
+      long * size * (0.94 + r() * 0.12),
+      fall + r() * 0.12,
+    );
+  // coconuts
+  for (const [dx, dy] of [
+    [-3, 3],
+    [2.6, 3.4],
+    [0, 5],
+  ]) {
+    c.beginPath();
+    c.arc(u + dx, v + dy, 2.5, 0, TAU);
+    c.fill();
+  }
+}
+function emberReef(c, W, w, base, ridge) {
+  ridge(w.hill[0], 10, 6, 0.012);
+  c.fillStyle = w.hill[1];
+  const isle = (x, wide, high) => {
+    c.beginPath();
+    c.moveTo(x - wide, base);
+    c.bezierCurveTo(
+      x - wide * 0.62,
+      base - high * 0.5,
+      x - wide * 0.5,
+      base - high,
+      x - wide * 0.05,
+      base - high,
+    );
+    c.bezierCurveTo(
+      x + wide * 0.45,
+      base - high,
+      x + wide * 0.55,
+      base - high * 0.35,
+      x + wide,
+      base,
+    );
+    c.fill();
+  };
+  isle(W * 0.08, 96, 21);
+  palm(c, W * 0.03, base - 17, 56, -14, 33, 5);
+  // shorter on a postcard, where there is less sky for it
+  palm(c, W * 0.07, base - 18, Math.min(84, base * 0.6), 20, 38, 8);
+  palm(c, W * 0.135, base - 16, 46, 11, 28, 3);
+  isle(W * 0.95, 76, 16);
+  palm(c, W * 0.93, base - 13, 66, -18, 35, 11);
+  palm(c, W * 0.98, base - 13, 43, 9, 28, 2);
+  // one more on each side, for when the boat rows that way
+  isle(W * -0.16, 40, 10);
+  palm(c, W * -0.16, base - 6, 58, 12, 33, 4);
+  isle(W * 1.18, 40, 10);
+  palm(c, W * 1.18, base - 6, 62, -10, 34, 6);
 }
 // The old willow in the marsh, about 110 wide and 104 tall. fall: how far each of its nine curtains
 // hangs, from 0 to 1
@@ -299,45 +501,7 @@ function paintShore(c, loc, W, SURF, r) {
       c.fill();
     }
   }
-  if (loc === 3) {
-    ridge(w.hill[0], 10, 6, 0.012);
-    const palm = (x, y, h, l) => {
-      c.strokeStyle = c.fillStyle = w.hill[1];
-      c.lineWidth = 4;
-      c.beginPath();
-      c.moveTo(x, y);
-      c.quadraticCurveTo(x + l * 0.2, y - h * 0.5, x + l, y - h);
-      c.stroke();
-      for (let a = 0; a < 7; a++) {
-        const an = Math.PI * (1.05 + a * 0.15),
-          R1 = 26 + (a % 2) * 6,
-          ex = x + l + Math.cos(an) * R1,
-          ey = y - h + Math.sin(an) * R1 * 0.55 + 10;
-        c.lineWidth = 4;
-        c.beginPath();
-        c.moveTo(x + l, y - h);
-        c.quadraticCurveTo(
-          x + l + Math.cos(an) * R1 * 0.6,
-          y - h + Math.sin(an) * R1 * 0.8 - 4,
-          ex,
-          ey,
-        );
-        c.stroke();
-      }
-    };
-    c.fillStyle = w.hill[1];
-    c.beginPath();
-    c.ellipse(W * 0.1, base, 84, 20, 0, 0, TAU);
-    c.fill();
-    palm(W * 0.08, base - 14, 74, 16);
-    palm(W * 0.15, base - 12, 54, -12);
-    palm(W * 0.04, base - 12, 50, -10);
-    c.beginPath();
-    c.ellipse(W * 0.93, base, 66, 15, 0, 0, TAU);
-    c.fill();
-    palm(W * 0.92, base - 10, 60, -16);
-    palm(W * 0.97, base - 8, 44, 8);
-  }
+  if (loc === 3) emberReef(c, W, w, base, ridge);
   if (loc === 4) {
     c.globalAlpha = 0.55;
     for (let i = 0; i < 8; i++) {
