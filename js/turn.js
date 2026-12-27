@@ -1,5 +1,6 @@
 import { clamp } from "./util.js";
 import { coil, drawFish, halo } from "./fish.js";
+import { shine } from "./moonlight.js";
 import { flank } from "./fins.js";
 import { POT } from "./finery.js";
 import { ORB } from "./legends.js";
@@ -341,6 +342,8 @@ export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null
     c.drawImage(dark.canvas, 0, 0, W, H, -w / 2, -h / 2, w, h);
     c.globalAlpha = shade.over;
   }
+  // Moonlight falls on it from above, whichever way it faces.
+  if (f.lit) return shine(c, sheet.canvas, W, H, w, h, L);
   // The light around it stays as it is. Only the fish goes round.
   halo(c, f, L);
   c.drawImage(sheet.canvas, 0, 0, W, H, -w / 2, -h / 2, w, h);

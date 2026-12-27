@@ -1,3 +1,5 @@
+import { pearly } from "./moonlight.js";
+
 /* ---------- Data ---------- */
 const PPM = 30; // pixels per metre
 /* slope: how deep it is, from the shore (0) to as far out as the boat can row (1), and a little
@@ -1949,10 +1951,7 @@ const LIT = {},
       note: MOON_NOTES[f.id] || f.note,
       o: {
         ...f.o,
-        c: tone(f.o.c, "#eef3ff", 0.74),
-        b: "#ffffff",
-        f: tone(f.o.f, "#b4c6f7", 0.72),
-        a: tone(f.o.a || f.o.c, "#f6e3a8", 0.7),
+        ...pearly(f.o),
         glow: 1,
       },
     });

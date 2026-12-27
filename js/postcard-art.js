@@ -109,14 +109,6 @@ function night(c, w, h, { f, weather }) {
   c.save();
   c.translate(fx, fy);
   c.scale(way, 1);
-  if (f.lit) {
-    c.globalAlpha = 0.45;
-    const q = c.createRadialGradient(0, 0, 3, 0, 0, L * 0.72);
-    q.addColorStop(0, "rgba(232,240,255,.95)");
-    q.addColorStop(1, "rgba(232,240,255,0)");
-    c.fillStyle = q;
-    c.fillRect(-L, -L, L * 2, L * 2);
-  }
   c.globalAlpha = 1;
   drawFish(c, f, L, 0.3, "color", null, { power: 0.5, turn: 0, gulp: 0.3, blink: 0 });
   c.restore();

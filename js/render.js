@@ -253,14 +253,6 @@ function render() {
           : z,
       );
     }
-    if (o.lit) {
-      c.globalAlpha = (0.3 + 0.12 * Math.sin(t * 2.2)) * o.a;
-      const q = c.createRadialGradient(0, 0, 3, 0, 0, L * 0.85);
-      q.addColorStop(0, "#dfe8ff");
-      q.addColorStop(1, "rgba(200,215,255,0)");
-      c.fillStyle = q;
-      c.fillRect(-L, -L, L * 2, L * 2);
-    }
     if (o.legend) {
       c.globalAlpha = 0.35 + 0.15 * Math.sin(t * 2);
       const q = c.createRadialGradient(0, 0, 4, 0, 0, L * 0.8);

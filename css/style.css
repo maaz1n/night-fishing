@@ -931,31 +931,14 @@ button:focus-visible {
 .books {
   margin: -6px 0 14px;
 }
-/* Moonlit fish are too pale for the paper, so theirs is night blue. Outlines sink into it. */
-.night {
-  display: block;
-  margin-bottom: 7px;
-  background: radial-gradient(ellipse at 34% 0, #34457f, var(--night) 78%);
-  border-radius: 7px 11px 6px 9px;
-}
-/* Pictures side by side stay level when one label is longer */
-.fishb:has(.night) {
+/* In the Moonlit Sketchbook, pictures side by side stay level when one label is longer */
+.fishb:has([data-pale]) {
   display: flex;
   flex-direction: column;
 }
-.fishb > .night {
-  align-self: stretch;
-}
-.night.big canvas {
-  display: block;
-  width: 100%;
-  height: 190px;
-}
-.blank .night canvas {
-  opacity: 0.24;
-}
-.sketched .night canvas {
-  opacity: 0.68;
+/* fainter until its ordinary sketch is drawn */
+.blank:not(.sketched) [data-pale] {
+  opacity: 0.5;
 }
 .fishb .fresh {
   display: inline-block;

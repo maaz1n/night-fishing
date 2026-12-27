@@ -796,7 +796,7 @@ const UI = {
       n = paleSeen(L),
       entry = (f) => {
         const e = S.sp[f.id],
-          art = `<i class="night"><canvas data-pale="${f.id}" aria-hidden="true"></canvas></i>`;
+          art = `<canvas data-pale="${f.id}" aria-hidden="true"></canvas>`;
         if (e?.m)
           return `<button class="fishb" data-f="${f.id}">${art}<b>${f.name}</b><span>${e.mw === 0 ? '<strong class="fresh">New</strong> ' : ""}Caught ${times(e.m)}${paleHome(f.id) ? " · On display" : ""}</span></button>`;
         return `<div class="fishb blank${e ? " sketched" : ""}">${art}<b>${e ? f.name : "Not yet seen"}</b><span>${e ? (f.hid ? `Comes to the ${lureFor(f).name.toLowerCase()}` : `${f.d0} to ${f.d1} m`) : "Sketch it first"}</span></div>`;
@@ -841,7 +841,7 @@ const UI = {
       e = S.sp[f.id],
       own = this.paleBack === "one";
     $("sh").textContent = f.name;
-    B.innerHTML = `<i class="night big"><canvas></canvas></i><p class="letter" style="margin:14px 0">${f.note}</p><div class="row"><h3>Lives at</h3><p>${WATERS[f.w].name}, ${f.d0} to ${f.d1} m</p></div>${f.hid ? `<div class="row"><h3>Comes to</h3><p>${lureFor(f).name}</p></div>` : ""}<div class="row"><h3>${mark("moonlit", true)}Caught moonlit</h3><p>${times(e.m)}</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${paleHome(f.id) || "Not on display"}</p></div>` : ""}<button class="wide alt" style="margin-top:18px">${own ? `Back to ${BY[f.id].name}` : "Back to Moonlit Sketchbook"}</button>`;
+    B.innerHTML = `<canvas style="width:100%;height:190px;display:block"></canvas><p class="letter" style="margin:8px 0 14px">${f.note}</p><div class="row"><h3>Lives at</h3><p>${WATERS[f.w].name}, ${f.d0} to ${f.d1} m</p></div>${f.hid ? `<div class="row"><h3>Comes to</h3><p>${lureFor(f).name}</p></div>` : ""}<div class="row"><h3>${mark("moonlit", true)}Caught moonlit</h3><p>${times(e.m)}</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${paleHome(f.id) || "Not on display"}</p></div>` : ""}<button class="wide alt" style="margin-top:18px">${own ? `Back to ${BY[f.id].name}` : "Back to Moonlit Sketchbook"}</button>`;
     this.paintBook(B);
     pageBack(B.querySelector(".wide"), () => {
       A.tap();

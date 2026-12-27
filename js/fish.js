@@ -1,4 +1,5 @@
 import { clamp, lerp, mix, TAU, rng, R, calm } from "./util.js";
+import { drawPearl } from "./moonlight.js";
 import { drawRelic } from "./relics.js";
 import { drawEel, drawJelly, drawTurtle } from "./creatures.js";
 import {
@@ -20,9 +21,9 @@ import { LEGENDS, drawFerry } from "./legends.js";
 import { drawCrab, drawFlounder, drawNaut, drawOcto, drawPony, drawSquid } from "./oddities.js";
 
 /* ---------- Drawing fish ---------- */
-// The light around a fish that glows
+// The light around a fish that glows. A moonlit one has its own, in moonlight.js.
 function halo(c, f, L) {
-  if (!f.o.glow) return;
+  if (!f.o.glow || f.lit) return;
   c.save();
   c.scale(L, L);
   c.globalCompositeOperation = "lighter";
@@ -164,6 +165,10 @@ function drawPlain(c, { o, h, lit, off, vary, count }, gill) {
 // 0 to 1: power (how hard it swims, a little over 1 in a dart), turn (how fast it is turning
 // round), blink and gulp (how far the eyes are shut and the mouth is open).
 function drawFish(c, f, L, t, mode, col, pose) {
+  if (f.lit && mode !== "flat") drawPearl(c, drawKind, f, L, t, pose, mode === "color");
+  else drawKind(c, f, L, t, mode, col, pose);
+}
+function drawKind(c, f, L, t, mode, col, pose) {
   const o = f.o,
     flat = mode === "flat",
     C = (k) => (flat ? col : o[k] || o.c),
@@ -1182,7 +1187,7 @@ function paintInto(cv, f, known, scale = 1, t = 0.3, pose) {
     c.translate(3, 4);
     drawFish(c, f, L, t, "flat", "#1d2a4f", pose);
     c.restore();
-    drawFish(c, f, L, t, "paper", null, pose);
+    drawFish(c, f, L, t, f.lit ? "color" : "paper", null, pose);
   } else drawFish(c, f, L, t, "flat", "#a9bccb", pose);
 }
 // A moving fish needs a little more room than a still one.
