@@ -27,12 +27,13 @@ export function atTheGlass(people, w, h, seen, left, t) {
 // A tank can be several screens wide. Then the canvas is a window onto it, `left` from its left end.
 // Given the width of a whole `screen`, the canvas shows the same tank from end to end, zoomed out.
 // With `near` as well it is not zoomed out, so the canvas can take in more than the screen does.
+// `frame` is whether to paint a premium frame around the canvas.
 export function paintTank(
   canvas,
   tank,
   fish,
   time,
-  { life = newLife(), people = 0, wide = 1, left = 0, screen = 0, near = false } = {},
+  { life = newLife(), people = 0, wide = 1, left = 0, screen = 0, near = false, frame = true } = {},
 ) {
   const box = canvas.getBoundingClientRect();
   if (!box.width || !box.height) return [];
@@ -122,7 +123,7 @@ export function paintTank(
     c.restore();
   }
   c.restore();
-  if (tank.premium) {
+  if (tank.premium && frame) {
     c.save();
     c.setTransform(pixels, 0, 0, pixels, 0, 0);
     c.strokeStyle = "#e7c584";

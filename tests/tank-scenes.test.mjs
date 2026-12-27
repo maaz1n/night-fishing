@@ -143,3 +143,36 @@ test("the gallery shows the same tank as fullscreen, zoomed out", async () => {
   assert.ok(fishAt([first], first.x + 24 / zoom, first.y, zoom));
   assert.ok(!fishAt([first], first.x + 30 / zoom, first.y, zoom));
 });
+
+test("fullscreen can paint more than the screen without moving anything or framing it", async () => {
+  globalThis.devicePixelRatio = 2;
+  const { paintTank } = await import("../js/aquarium-art.js");
+  const { newLife } = await import("../js/swim.js");
+  const on = (width) =>
+    Object.assign(canvas(), { getBoundingClientRect: () => ({ width, height: 844 }) });
+  const tank = { habitat: 0, decor: [1], premium: true },
+    fish = [{ id: "perch", uid: 1, grade: 1, personality: "Curious" }],
+    view = { life: newLife(), wide: 2.5, people: 3 },
+    paint = (cv, more) => {
+      const [{ x, y, length }] = paintTank(cv, tank, fish, 0, { ...view, ...more });
+      // where the visitors stand along the tank
+      const stand = view.life.visitors.map((v) => v.x + more.left);
+      return [x, y, length, ...stand].map((n) => Math.round(n * 1e6) / 1e6);
+    };
+  assert.deepEqual(
+    paint(on(780), { left: 100, screen: 390, near: true, frame: false }),
+    paint(on(390), { left: 295 }),
+  );
+  // The frame belongs to the screen, so it is not on a canvas that scrolls.
+  const strokes = (frame) => {
+    const cv = on(780), c = cv.getContext();
+    let gold = 0;
+    cv.getContext = () => new Proxy(c, {
+      get: (o, k) => o[k],
+      set: (o, k, v) => ((gold += v === "#e7c584"), (o[k] = v), true),
+    });
+    paint(cv, { left: 100, screen: 390, near: true, frame });
+    return gold;
+  };
+  assert.deepEqual([strokes(true), strokes(false)], [1, 0]);
+});

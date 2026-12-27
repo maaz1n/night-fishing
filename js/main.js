@@ -281,7 +281,8 @@ function loop(n) {
   if (dt <= 0) return;
   step(dt);
   fadeStep(dt);
-  render();
+  // A tank in fullscreen hides the lake.
+  if (UI.open !== "museum" || !document.querySelector(".watching")) render();
   if (!drawn) {
     drawn = true;
     cv.classList.add("on");

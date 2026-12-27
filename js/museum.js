@@ -1,6 +1,6 @@
 import { S } from "./state.js";
 import { BY, WATERS, WXN, litOf } from "./data.js";
-import { $, fmt, calm, pick, tapGuard } from "./util.js";
+import { $, clamp, fmt, calm, pick, tapGuard } from "./util.js";
 import { paintInto } from "./fish.js";
 import { dress, lookOf } from "./looks.js";
 import { isChild, paintTank, fishAt } from "./aquarium-art.js";
@@ -486,7 +486,8 @@ export function museum(el, saveChanges, openSketch, start) {
   // is quiet for a while. The bubble stays over whoever is talking as they sway or the tank is panned.
   function chatter(i, box) {
     const life = lifeOf(i);
-    let lines = [], // still to be said, by whom
+    let people = [], // as they are on the screen
+      lines = [], // still to be said, by whom
       who = -1,
       speaking = false,
       next = 0;
@@ -494,7 +495,7 @@ export function museum(el, saveChanges, openSketch, start) {
     const here = (v, seen, stay = 0.5, edge = 0) =>
       v && v.stay >= stay && v.x >= edge && v.x <= seen - edge;
     function start(swimmers, left, seen) {
-      const near = life.visitors.flatMap((v, j) => (here(v, seen, 1, 24) ? [j] : []));
+      const near = people.flatMap((v, j) => (here(v, seen, 1, 24) ? [j] : []));
       // With nobody in view, the next one to be seen speaks.
       if (!near.length || !swimmers.length) return;
       // They talk about a fish that is in view as well.
@@ -518,11 +519,13 @@ export function museum(el, saveChanges, openSketch, start) {
       speaking = true;
       next = time + reading(text);
     }
-    return (time, swimmers, left) => {
+    // `from` is where the painting starts, and `left` where the screen does.
+    return (time, swimmers, left, from) => {
       const seen = box.parentElement.clientWidth;
+      people = life.visitors.map((v) => ({ ...v, x: v.x + from - left }));
       next ||= time + 2;
       if (speaking) {
-        const gone = !here(life.visitors[who], seen);
+        const gone = !here(people[who], seen);
         if (time >= next || gone) {
           speaking = false;
           if (gone) lines = [];
@@ -532,14 +535,14 @@ export function museum(el, saveChanges, openSketch, start) {
       } else if (time >= next) {
         if (!lines.length) start(swimmers, left, seen);
         const line = lines.shift();
-        if (line && here(life.visitors[line.who], seen)) say(line, time);
+        if (line && here(people[line.who], seen)) say(line, time);
         else if (line) {
           lines = [];
           next = time + 7;
         }
       }
       box.classList.toggle("on", speaking);
-      const v = life.visitors[who];
+      const v = people[who];
       if (!v) return;
       const { left: x, tail } = bubble(v.x, box.offsetWidth, seen);
       box.style.setProperty("--tail", tail + "px");
@@ -596,20 +599,24 @@ export function museum(el, saveChanges, openSketch, start) {
   // How wide a tank is on the screen in fullscreen
   const fullWidth = () => $("stage").clientWidth;
   // The gallery and fullscreen share the same swimming fish and tap targets. In fullscreen `pan` is
-  // the strip that scrolls a wide tank past the canvas. The gallery shows the whole tank zoomed out.
+  // the strip that a wide tank scrolls along. The gallery shows the whole tank zoomed out.
+  // The canvas in `pan` is two screens wide and scrolls with the strip, so the browser can slide it
+  // along by itself however long a painting takes. Each painting moves it back under the screen.
   function liveTank(cv, i, pan = null) {
     const life = lifeOf(i),
       wide = screens(i),
       talk = pan && chatter(i, el.querySelector(".says")),
       people = Math.round((crowd(i) * (1 + wide)) / 2.5);
-    let swimmers = [];
+    let swimmers = [],
+      from = 0, // where the canvas is along the tank
+      last = 0; // how far it was scrolled at the last painting
     life.pick = 0;
     cv.onclick = (e) => {
       if (at !== i) return;
       const box = cv.getBoundingClientRect(),
-        across = (pan ? box.width : fullWidth()) * wide,
+        across = fullWidth() * wide,
         zoom = pan ? 1 : box.width / across,
-        x = (e.clientX - box.left) / zoom + (pan?.scrollLeft || 0),
+        x = (e.clientX - box.left) / zoom + from,
         y = (e.clientY - box.top) / zoom,
         p = fishAt(swimmers, x, y, zoom);
       if (p) {
@@ -637,12 +644,34 @@ export function museum(el, saveChanges, openSketch, start) {
       return shot;
     };
     const paint = (time) => {
-      const view = pan ? { left: pan.scrollLeft } : { screen: fullWidth() };
-      swimmers = paintTank(cv, a.tanks[i], residents(i), time, { life, people, wide, ...view });
-      talk?.(time, swimmers, view.left);
+      const screen = fullWidth(),
+        view = { life, people, wide, screen };
+      if (pan) {
+        // Half a screen to spare on both sides, and more on the side it is moving toward
+        const left = pan.scrollLeft,
+          ahead = clamp((left - last) * 2, -screen / 4, screen / 4);
+        from = clamp(Math.round(left + ahead - screen / 2), 0, screen * (wide - 2));
+        last = left;
+        cv.style.transform = `translateX(${from}px)`;
+        Object.assign(view, { left: from, near: true, frame: false });
+      }
+      swimmers = paintTank(cv, a.tanks[i], residents(i), time, view);
+      talk?.(time, swimmers, pan.scrollLeft, from);
       return swimmers;
     };
-    return Object.assign(paint, { picture });
+    // The canvas is already moving with the strip. Paint only if its end is about to show.
+    const scrolled = (time) => {
+      const screen = fullWidth(),
+        left = pan.scrollLeft,
+        spare = screen / 5;
+      if (
+        from > Math.max(0, left - spare) ||
+        from + screen * 2 < Math.min(screen * wide, left + screen + spare)
+      )
+        paint(time);
+      else talk(time, swimmers, left, from);
+    };
+    return Object.assign(paint, { picture, scrolled });
   }
 
   function visit(i) {
@@ -1082,6 +1111,7 @@ export function museum(el, saveChanges, openSketch, start) {
     show(
       `<div class="tank watching"><div class="pan" tabindex="0" role="group" aria-label="${tankName(i)}, scroll sideways to look around">` +
         `<div style="--wide:${screens(i)}"><canvas role="img" aria-label="${tankName(i)}"></canvas></div></div>` +
+        (a.tanks[i].premium ? '<div class="gilt"></div>' : "") +
         '<div class="says" aria-hidden="true"></div>' +
         btn("‹ Back", () => home(), "over") +
         btn(CARD_ICON, postcard, "over to-postcard", false, 'aria-label="Make a postcard"') +
@@ -1114,7 +1144,7 @@ export function museum(el, saveChanges, openSketch, start) {
       if (!pan.isConnected) return;
       left.classList.toggle("end", pan.scrollLeft < 2);
       right.classList.toggle("end", pan.scrollLeft > pan.scrollWidth - pan.clientWidth - 2);
-      paint(performance.now() / 1000);
+      paint.scrolled(performance.now() / 1000);
     };
     pan.onscroll = moved;
     moved();

@@ -26,6 +26,7 @@ For lists of five or more fish, search by species or nickname and sort by catch 
 - Swipe between live tanks or tap the dots. The star beside a tank’s name puts it first. Tap the museum rating for progress toward the next star, or either hourly income for a ticket breakdown.
 - Tap the water to feed the current tank. The fullscreen icon enlarges it and keeps fish and water taps active.
 - In fullscreen every exhibit is wider than the screen, from two and a half screens for the Little Tank to four and a half for the largest, so fish swim in and out of view. Swipe, drag, use the arrows at the sides or the arrow keys to look around. It opens where most of the fish are.
+- In fullscreen the canvas is two screens wide and scrolls along with the tank, so the browser can slide it smoothly by itself while the next picture is being painted. Never tie the picture to the scroll position: a pan would then be only as smooth as the painting. The lake is not drawn while a tank covers it.
 - The gallery shows the same tank from end to end, zoomed out. Fish, scenery and visitors keep their places and proportions when it opens.
 - **Upgrades** groups new exhibits under **Tanks** and museum improvements under **Facilities**. **Decorate** holds scenery, ornaments and the premium frame.
 - **Requests** puts claimable rewards first. Completed standing requests are folded away. Introductory hints are remembered in the save.

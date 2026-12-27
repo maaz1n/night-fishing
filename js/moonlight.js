@@ -86,16 +86,20 @@ const PEARL = [
 // Half the room a fish is drawn in, across and down, for a length of one
 const WIDE = 0.86,
   TALL = 0.66;
-// How many dots of the screen a length of one takes, the way it is being drawn
+// How many dots of the screen a length of one takes, across and down, the way it is being drawn
 const dotsOf = (c) => {
   const m = c.getTransform();
-  return Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d));
+  return [Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)];
 };
 // Kept between fish: the picture, its outline, a copy of the picture, the light on its edge and the
-// light around it
+// light around it. Then the picture and its copy again, for one that is still to be bent. Its dots
+// are read back, which is slow from the graphics card, so those two are kept off it.
+const BENT = 5;
 const sheets = [];
 function sheet(i, w, h) {
-  const c = (sheets[i] ||= document.createElement("canvas").getContext("2d")),
+  const c = (sheets[i] ||= document
+      .createElement("canvas")
+      .getContext("2d", { willReadFrequently: i >= BENT })),
     { canvas } = c;
   if (canvas.width < w || canvas.height < h) {
     canvas.width = Math.max(canvas.width, w);
@@ -154,10 +158,12 @@ export function solidOf(picture, w, h) {
 // Draws a moonlit fish. `draw` is what draws its kind. Without `light` it has only its colors, for a
 // picture that is still to be bent.
 export function drawPearl(c, draw, f, L, t, pose, light) {
-  const k = Math.max(8, Math.ceil(L * dotsOf(c))), // dots to a length of one
-    w = Math.ceil(WIDE * k) * 2,
+  const dots = dotsOf(c),
+    // Dots to a length of one, across and down. One still to be bent has more across.
+    [kx, k] = (light ? dots.fill(Math.max(...dots)) : dots).map((n) => Math.max(8, Math.ceil(L * n))),
+    w = Math.ceil(WIDE * kx) * 2,
     h = Math.ceil(TALL * k) * 2,
-    [side, shape, copy] = [0, 1, 2].map((i) => sheet(i, w, h)),
+    [side, copy] = (light ? [0, 2] : [BENT, BENT + 1]).map((i) => sheet(i, w, h)),
     lay = (to, from, how, alpha = 1) => {
       to.globalCompositeOperation = how;
       to.globalAlpha = alpha;
@@ -166,6 +172,7 @@ export function drawPearl(c, draw, f, L, t, pose, light) {
   const kind = (to, mode) => {
     to.save();
     to.translate(w / 2, h / 2);
+    to.scale(kx / k, 1);
     draw(to, f, k, t, mode, "#fff", pose);
     to.restore();
   };
@@ -177,28 +184,28 @@ export function drawPearl(c, draw, f, L, t, pose, light) {
     lay(copy, side, "copy");
     copy.globalCompositeOperation = "source-in";
     copy.fillStyle = light;
-    copy.fillRect(0, 0, w, h);
+    copy.save();
+    copy.translate(w / 2, h / 2);
+    copy.scale(kx, k);
+    copy.fillRect(-1, -1, 2, 2);
+    copy.restore();
     lay(side, copy, "soft-light", alpha);
   };
   // the colors in a pearl, which slide along it as it swims
   const at = Math.sin(t * 0.9) * 0.16,
-    pearl = side.createLinearGradient(
-      w / 2 + (at - 0.6) * k,
-      h / 2 + 0.25 * k,
-      w / 2 + (at + 0.55) * k,
-      h / 2 - 0.25 * k,
-    );
+    pearl = side.createLinearGradient(at - 0.6, 0.25, at + 0.55, -0.25);
   for (const [x, color] of PEARL) pearl.addColorStop(x, color);
   shone(pearl, 0.75);
-  const above = side.createLinearGradient(0, h / 2 - 0.3 * k, 0, h / 2 + 0.2 * k);
+  const above = side.createLinearGradient(0, -0.3, 0, 0.2);
   above.addColorStop(0, "#fff");
   above.addColorStop(1, "rgba(255,255,255,0)");
   shone(above, 0.12);
-  const long = (w / k) * L,
+  const long = (w / kx) * L,
     high = (h / k) * L;
   if (!light) return c.drawImage(side.canvas, 0, 0, w, h, -long / 2, -high / 2, long, high);
   // Its outline is the plain shape, for a body that can be seen through, and whatever solid sticks out
   // of that.
+  const shape = sheet(1, w, h);
   kind(shape, "flat");
   shape.globalCompositeOperation = "source-over";
   shape.drawImage(solidOf(side.canvas, w, h), 0, 0, w, h, 0, 0, w, h);
