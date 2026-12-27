@@ -17,7 +17,7 @@ function canvas() {
           for (const n of args) if (typeof n === "number") assert.ok(Number.isFinite(n), `${String(k)}(${args})`);
           if (k === "save") saved.push({ ...o });
           if (k === "restore") Object.assign(o, saved.pop());
-          if (k === "drawImage") picture.drawn.push([args[0], o.globalAlpha]);
+          if (k === "drawImage") picture.drawn.push([args[0], o.globalAlpha, o.globalCompositeOperation]);
           return { addColorStop: (at, color) => assert.ok(at >= 0 && at <= 1 && !/NaN/.test(color)) };
         };
       },
@@ -45,13 +45,18 @@ const lightness = (color) => {
   return (r * 0.3 + g * 0.59 + b * 0.11) / 255;
 };
 
-test("every kind is pale by moonlight, and keeps its shape", () => {
+test("every kind is light and rich in color by moonlight, and keeps its shape", () => {
   for (const f of KINDS) {
     const { o } = litOf(f);
     for (const k of ["c", "b", "f", "a"]) assert.match(o[k], /^#[\da-f]{6}$/, `${f.id} ${k}`);
-    assert.ok(Math.abs(lightness(o.c) - 0.87) < 0.02, `${f.id} ${o.c}`);
+    assert.ok(lightness(o.c) > 0.68 && lightness(o.c) < 0.82, `${f.id} ${o.c}`);
+    for (const k of ["c", "f"]) {
+      const v = [1, 3, 5].map((i) => parseInt(o[k].slice(i, i + 2), 16));
+      assert.ok(Math.max(...v) - Math.min(...v) > 70, `${f.id} ${k} ${o[k]} is gray`);
+    }
     // its fins and markings can be told from its side
-    assert.ok(lightness(o.f) < lightness(o.c) - 0.1, f.id);
+    const apart = [1, 3, 5].map((i) => Math.abs(parseInt(o.f.slice(i, i + 2), 16) - parseInt(o.c.slice(i, i + 2), 16)));
+    assert.ok(Math.max(...apart) > 40, `${f.id} ${o.f} on ${o.c}`);
     assert.ok(Math.abs(lightness(o.a) - lightness(o.c)) > 0.08, f.id);
     for (const k of Object.keys(f.o)) if (!["c", "b", "f", "a", "glow"].includes(k)) assert.deepEqual(o[k], f.o[k]);
   }
@@ -71,6 +76,24 @@ test("every kind can be drawn by moonlight and leaves the canvas as it was", () 
         // still to be bent
         assert.equal(picture.drawn.length, { color: 3, paper: 1, flat: 0 }[mode], `${f.id} ${mode}`);
       }
+});
+
+test("nothing that sticks out of its plain shape is cut off", () => {
+  // Its picture may only be kept in by itself, never by the plain shape, which has no beak, eyes on
+  // stalks or light from a lamp.
+  const made = [], { createElement } = document;
+  document.createElement = () => (made.push(canvas()), made.at(-1));
+  try {
+    for (const mode of ["color", "paper"]) {
+      const picture = canvas();
+      drawFish(picture.getContext(), litOf(FISH.find((f) => f.o.beak)), 80, 0.3, mode);
+      const side = picture.drawn[mode === "color" ? 1 : 0][0];
+      assert.ok(side.drawn.length);
+      for (const [, , how] of side.drawn) assert.notEqual(how, "destination-in", mode);
+    }
+  } finally {
+    document.createElement = createElement;
+  }
 });
 
 test("the light on a moonlit fish fades with it", () => {

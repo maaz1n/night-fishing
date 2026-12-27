@@ -1073,7 +1073,7 @@ function drawTiles(c, { o, lit, vary, count }) {
   c.restore();
 }
 // A light on a stalk. The Lamplighter's is a small lantern.
-function drawLure(c, { o, C, flat, w, h }) {
+function drawLure(c, { o, C, flat, lit, w, h }) {
   const lamp = o.lure > 1,
     x = lamp ? 0.455 : 0.48,
     y = -h * 0.5 + w * 0.02 - (lamp ? 0.1 : 0.02),
@@ -1087,9 +1087,11 @@ function drawLure(c, { o, C, flat, w, h }) {
   if (!flat) {
     // soft to its edge, so it looks the same in the water and on paper
     const g = c.createRadialGradient(x, mid, 0, x, mid, 0.11);
-    g.addColorStop(0, o.a + "d0");
-    g.addColorStop(0.4, o.a + "60");
-    g.addColorStop(1, o.a + "00");
+    // The markings of a moonlit one are too dark to glow.
+    const shine = lit ? o.b : o.a;
+    g.addColorStop(0, shine + "d0");
+    g.addColorStop(0.4, shine + "60");
+    g.addColorStop(1, shine + "00");
     c.fillStyle = g;
     c.fillRect(x - 0.11, mid - 0.11, 0.22, 0.22);
   }
@@ -1164,6 +1166,8 @@ function fitFish(f, w, h, scale = 1) {
     y: f.form === "turtle" ? L * (f.o.bell ? 0.02 : -0.02) : 0,
   };
 }
+// A moonlit fish is drawn a little smaller, so that the light around it is not cut off.
+const GLOW_ROOM = 0.88;
 function paintInto(cv, f, known, scale = 1, t = 0.3, pose) {
   const r = Math.min(devicePixelRatio || 1, 3),
     w = cv.clientWidth || 150,
@@ -1179,7 +1183,7 @@ function paintInto(cv, f, known, scale = 1, t = 0.3, pose) {
   c.clearRect(0, 0, W, H);
   c.scale(r, r);
   c.translate(w / 2, h / 2);
-  const { L, x, y } = fitFish(f, w, h, scale);
+  const { L, x, y } = fitFish(f, w, h, f.lit ? scale * GLOW_ROOM : scale);
   c.translate(x, y);
   if (known) {
     c.save();

@@ -25,7 +25,7 @@ Moonlit sketches have a book of their own, at the top of Sketches once Glass Lak
 - It is another view of `m` in the save, so older saves have it filled in already. `mw` is 0 until the player opens that fish's moonlit sketch, then 1. Older ones have no `mw` and are not marked new.
 - The book opens at the first new sketch. A dot marks each water with unread sketches. Looking through a water leaves these marks in place until the individual sketches have been opened.
 - Each moonlit fish has a note of its own. The arrow in the header and the button at the foot of the page both return to where the player left off.
-- A moonlit fish looks like pearl. Its kind's own colors are made pale, the colors inside a pearl slide along it as it swims, light falls on whatever faces up, and a soft glow follows its outline. It is all worked out from the ordinary fish in `js/moonlight.js`, so a new kind needs nothing extra. `BRIGHT` and `REACH` there set how strong the glow is and how far it goes. It is the same in the water, the tanks, the sketchbook and on postcards.
+- A moonlit fish looks like pearl. Its kind's own colors are made lighter and richer, the colors inside a pearl slide along it as it swims, light falls on whatever faces up, and a soft glow follows its outline. It is all worked out from the ordinary fish in `js/moonlight.js`, so a new kind needs nothing extra. `BRIGHT` and `REACH` there set how strong the glow is and how far it goes. It is the same in the water, the tanks, the sketchbook and on postcards.
 - The Moonlit mark stays in the main sketchbook, because it counts toward finishing a water. The fish's page there leads to the moonlit sketch.
 
 It is `UI.moonlit` and `UI.pale` in `js/ui.js`, and its counts are in `js/mastery.js`.

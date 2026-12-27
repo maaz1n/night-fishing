@@ -738,7 +738,7 @@ function drawCurtains(c, k) {
 }
 // A small bell on a long whisker. It swings, and shines a little.
 function drawChime(c, k) {
-  const { o, C, flat, t, w } = k,
+  const { o, C, flat, lit, t, w } = k,
     swing = Math.sin(t * 2.6) * 0.16 + w * 0.1,
     x = 0.4 + swing * 0.06,
     y = 0.135;
@@ -748,8 +748,10 @@ function drawChime(c, k) {
   thread(c, C("f"), 0.013);
   if (!flat) {
     const g = c.createRadialGradient(x, y + 0.04, 0, x, y + 0.04, 0.11);
-    g.addColorStop(0, o.a + "90");
-    g.addColorStop(1, o.a + "00");
+    // The markings of a moonlit one are too dark to glow.
+    const shine = lit ? o.b : o.a;
+    g.addColorStop(0, shine + "90");
+    g.addColorStop(1, shine + "00");
     c.fillStyle = g;
     c.fillRect(x - 0.11, y - 0.07, 0.22, 0.22);
   }
