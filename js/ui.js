@@ -1,6 +1,6 @@
 import { shop, canUpgrade } from "./gear.js";
 import { unseen, hiddenIn, hiddenFound, lureFor, hiddenPrize, useLure, owned as lureOwned, paintLure } from "./lures.js";
-import { museum, catchNote, catchActions, chooseTank, firstTime } from "./museum.js";
+import { museum, posterNote, catchNote, catchActions, chooseTank, firstTime } from "./museum.js";
 import { HOLD, keep, specimen, unlocked, tankName, newStars, claimable, wanted } from "./aquarium.js";
 import { askShort, askWhere } from "./visitors.js";
 import {
@@ -546,7 +546,7 @@ const UI = {
       </dl>
       ${first ? `<p class="lead">The Night Museum paid you <b class="earned">${total} coins</b>.</p>` : ""}
       ${extra ? `<p class="extra">${extra[0].toUpperCase() + extra.slice(1)}</p>` : ""}
-      ${catchNote(p, save)}${catchActions(p)}
+      ${posterNote(e.star)}${catchNote(p, save)}${catchActions(p)}
       <button class="to-postcard" aria-label="Make a postcard">${CARD_ICON}Postcard</button>`;
     C.scrollTop = 0;
     C.classList.add("on");

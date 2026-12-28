@@ -1,4 +1,4 @@
-import { settle } from "./aquarium.js";
+import { settle, putUp } from "./aquarium.js";
 import { PPM, WATERS, CH2, FISH, RV, styleOf, leapsOf, POT, LEVELS, grip, sense, lightRadius } from "./data.js";
 import { S, G } from "./state.js";
 import { save, applyPending } from "./save.js";
@@ -1547,8 +1547,9 @@ function land() {
     G.note = "M" + S.mus;
     S.mus++;
   } else if (ferryN() > mail) G.note = "F" + mail;
+  const star = putUp(f.id);
   save();
-  const card = { f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew, trophy, clean, cleanNew };
+  const card = { star, f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew, trophy, clean, cleanNew };
   swing(() => {
     A.win(f.r);
     buzz(f.r > 1 ? [60, 60, 60, 60, 140] : 70);

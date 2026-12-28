@@ -27,6 +27,7 @@ const fresh = () => ({
     asked: 0,
     askTurn: 0,
     gifts: [],
+    posters: {}, // for each kind with a sketch pinned up, when it comes down
   },
   earned: 0,
   caught: 0,
@@ -88,6 +89,8 @@ function adopt(o) {
   // Exhibits used to hold a single ornament.
   for (const t of Object.values(S.aquarium.tanks))
     if (!Array.isArray(t.decor)) t.decor = t.decor ? [t.decor] : [];
+  // Until posters came, every fish drew a full crowd. The time away before then is still paid so.
+  if (o.aquarium && !o.aquarium.posters) S.aquarium.unposted = true;
   if (!("ticket" in o) && S.sent > 2) S.ticket = "route";
   // Keep every ticket and letter earned under the old five-sketch rule.
   // These players can still see the new scene the first time they use the technique.

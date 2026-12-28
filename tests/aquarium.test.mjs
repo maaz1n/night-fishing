@@ -24,6 +24,11 @@ const {
   storagePrice,
   move,
   stats,
+  shown,
+  shownChange,
+  putUp,
+  posterLeft,
+  postersUp,
   feed,
   settle,
   collect,
@@ -61,7 +66,7 @@ const {
 } = await import("../js/aquarium.js");
 
 const { askTitle, askLine, askGoal, askFrom } = await import("../js/visitors.js");
-const { chooseTank, museum } = await import("../js/museum.js");
+const { chooseTank, museum, posterNote } = await import("../js/museum.js");
 
 let time;
 const close = (n, expected) => assert.ok(Math.abs(n - expected) < 1e-7, `${n} != ${expected}`);
@@ -133,9 +138,9 @@ test("three different public species open requests immediately, including in old
   move(goby, 0);
   assert.equal(S.aquarium.visitors, 0);
   assert.equal(S.aquarium.rank, 2);
-  close(rate(), 18);
+  close(rate(), 3.6);
   keep(caught("master"), 0, goby.uid);
-  close(rate(), 72);
+  close(rate(), 14.4);
   assert.ok(ready(2));
   move(S.aquarium.fish[0], null);
   const old = structuredClone(S);
@@ -159,7 +164,7 @@ test("buy and keep uses the quoted holding upgrade once and never releases a res
   assert.equal(S.coins, 368);
   assert.equal(legend.tank, HOLD);
   assert.deepEqual(S.aquarium.fish.slice(0, 3), original);
-  close(rate(), 18);
+  close(rate(), 3.6);
   S.coins = 6000;
   assert.ok(!buyStorageAndKeep(caught("goby"), 900));
   for (const price of [900, 5000]) {
@@ -278,25 +283,25 @@ test("residents of full tanks trade places at the old rates, and none are lost",
 test("feeding expires precisely, caps apply once and collections preserve fractions", () => {
   const p = caught("perch");
   keep(p, 0);
-  close(rate(), 4.6);
+  close(rate(), 0.92);
   assert.ok(feed(0));
   assert.ok(!feed(0));
-  close(rate(), 5.06);
+  close(rate(), 1.012);
   pass(12);
-  close(S.aquarium.till, 5.06 + 7 * 4.6);
-  close(S.aquarium.today, 1.265 + 7 * 2.3);
+  close(S.aquarium.till, 1.012 + 7 * 0.92);
+  close(S.aquarium.today, 0.253 + 7 * 0.46);
   close(p.earned, S.aquarium.till);
   close(p.visitors, S.aquarium.visitors);
   const before = S.coins;
-  assert.equal(collect(), 37);
+  assert.equal(collect(), 7);
   assert.equal(collect(), 0);
-  assert.equal(S.coins, before + 37);
-  assert.equal(S.earned, 37);
-  close(S.aquarium.till, 0.26);
+  assert.equal(S.coins, before + 7);
+  assert.equal(S.earned, 7);
+  close(S.aquarium.till, 0.452);
   assert.ok(upgrade("care"));
   assert.equal(offlineHours(), 12);
   pass(30);
-  close(S.aquarium.till, 0.26 + 12 * 4.6);
+  close(S.aquarium.till, 0.452 + 12 * 0.92);
   close(S.aquarium.today, 0);
 });
 
@@ -304,19 +309,19 @@ test("income is settled at old rates before every edit, without clock rollback d
   keep(caught("perch"), 0);
   time += 2 * HOUR;
   upgrade("tickets");
-  close(S.aquarium.till, 9.2);
+  close(S.aquarium.till, 1.84);
   close(ticket(), 3);
   time += HOUR;
   upgrade("ads");
-  close(S.aquarium.till, 16.1);
-  close(rate(), 2 * 1.15 * 3 * 1.2);
+  close(S.aquarium.till, 3.22);
+  close(rate(), 0.2 * 2 * 1.15 * 3 * 1.2);
   pass(-1);
   pass(1);
-  close(S.aquarium.till, 16.1);
+  close(S.aquarium.till, 3.22);
   time += HOUR;
   move(S.aquarium.fish[0], null);
   pass(10);
-  close(S.aquarium.till, 16.1 + 2 * 1.15 * 3 * 1.2);
+  close(S.aquarium.till, 3.22 + 0.2 * 2 * 1.15 * 3 * 1.2);
 });
 
 test("a corrected clock restarts tickets and keeps the feeding time that was left", () => {
@@ -329,7 +334,7 @@ test("a corrected clock restarts tickets and keeps the feeding time that was lef
   close(S.aquarium.till, till);
   close(S.aquarium.tanks[0].fed - time, HOUR);
   pass(1);
-  close(S.aquarium.till, till + 2 * 1.15 * 1.1 * 2);
+  close(S.aquarium.till, till + 0.2 * 2 * 1.15 * 1.1 * 2);
 });
 
 test("each new star is announced once, also after a reload", () => {
@@ -409,7 +414,7 @@ test("all seven requests are achievable and paid once, with permanent ranks and 
   for (const f of FISH.slice(24, 40)) keep(caught(f.id), 7);
   // two hidden kinds, for the request that waits for them
   for (const id of ["guppy", "mirror"]) keep(caught(id), 4);
-  pass(8);
+  for (let day = 0; day < 5; day++) pass(8);
   assert.equal(S.aquarium.rank, 2);
   assert.ok(!promote(0));
   assert.ok(upgrade("shop"));
@@ -449,7 +454,7 @@ function seeded(seed) {
 test("a newcomer keeps the bonuses of a complete set", () => {
   museumOf([[], [], waterOf(1)]);
   upgrade("space");
-  close(rate(), 190);
+  close(rate(), 0.2 * 190);
   for (const id of ["sprat", "master", "gran"]) {
     const before = rate(),
       p = caught(id),
@@ -486,7 +491,7 @@ test("a real collection earns more than the same legends in every tank", () => {
   museumOf([[], [], ...[0, 1, 2, 3, 4, 5].map(waterOf)]);
   for (let i = 2; i < 8; i++) scenery(i, i - 2);
   const collection = rate();
-  close(collection, 6 * 190);
+  close(collection, 0.2 * 6 * 190);
   S.aquarium.fish = [];
   for (let i = 2; i < 8; i++) for (const id of legends) keep(caught(id), i);
   assert.ok(rate() < collection, `${rate()} < ${collection}`);
@@ -579,16 +584,16 @@ test("a card previews the selection and one press replaces exactly that resident
   const { html, grid, preview, release } = picker(fish);
   assert.match(html, /Back to catch.*Replace which fish.*Change in coins\/h/s);
   assert.match(html, />Release and replace<\/button>.*Add 4 holding spaces/s);
-  assert.match(grid.innerHTML, /Silver Sprat.*↑ 30 more.*Dusk Mackerel.*↑ 29 more/s);
+  assert.match(grid.innerHTML, /Silver Sprat.*↑ 6 more.*Dusk Mackerel.*↑ 5\.8 more/s);
   assert.doesNotMatch(grid.innerHTML, /Best for income/);
-  assert.match(preview.innerHTML, /28 → 58 coins\/h.*↑ 30 more coins\/h/s);
+  assert.match(preview.innerHTML, /5\.6 → 11\.6 coins\/h.*↑ 6 more coins\/h/s);
   assert.equal(grid.buttons[0]["aria-pressed"], "true");
   release.onclick();
   now = 500;
   grid.buttons[2].onclick();
   assert.equal(grid.buttons[0]["aria-pressed"], "false");
   assert.equal(grid.buttons[2]["aria-pressed"], "true");
-  assert.match(preview.innerHTML, /28 → 57 coins\/h.*↑ 29 more coins\/h/s);
+  assert.match(preview.innerHTML, /5\.6 → 11\.4 coins\/h.*↑ 5\.8 more coins\/h/s);
   assert.equal(fish.uid, undefined);
   const [first, sprat] = residents(0);
   release.onclick();
@@ -618,12 +623,12 @@ test("losses and unchanged income match the displayed totals even while fed", ()
   feed(0);
   const fish = caught("sprat");
   const { grid, preview } = picker(fish);
-  assert.match(grid.innerHTML, /Silver Sprat.*No change.*Dusk Mackerel.*↓ 2 fewer/s);
-  assert.match(preview.innerHTML, /28 → 28 coins\/h.*No income change/s);
-  // 27.75 to 26.4 rounds to 28 to 26, even though the exact loss is only 1.35.
+  assert.match(grid.innerHTML, /Silver Sprat.*No change.*Dusk Mackerel.*↓ 0\.3 fewer/s);
+  assert.match(preview.innerHTML, /5\.6 → 5\.6 coins\/h.*No income change/s);
+  // 5.55 to 5.28 rounds to 5.6 to 5.3, even though the exact loss is only 0.27.
   grid.buttons[1].onclick();
-  assert.match(preview.innerHTML, /28 → 26 coins\/h.*↓ 2 fewer coins\/h/s);
-  assert.match(preview.innerHTML, /before feeding bonuses/);
+  assert.match(preview.innerHTML, /5\.6 → 5\.3 coins\/h.*↓ 0\.3 fewer coins\/h/s);
+  assert.match(preview.innerHTML, /before food and posters/);
   upgrade("hold");
   assert.match(picker(fish).html, /Choose a home.*Off display · No income change/s);
 });
@@ -711,12 +716,12 @@ test("arranging reports the change in the rate on screen, whichever tanks are fe
       museumOf(homes);
       const lasting = arrange().gain;
       for (const i of fed) assert.ok(feed(i));
-      const before = Math.round(rate()),
+      const before = rate(),
         plan = arrange();
       close(plan.gain, lasting);
       assert.ok(plan.gain > 0);
       assert.ok(settleInto(plan.homes));
-      assert.equal(plan.liveGain, Math.round(rate()) - before);
+      assert.equal(plan.liveGain, shownChange(before, rate()));
       if (!fed.length) assert.ok(plan.liveGain >= 0);
       signs.add(Math.sign(plan.liveGain));
     }
@@ -819,4 +824,105 @@ test("feeding everyone, three ornaments and older saves with one", () => {
   assert.equal(S.aquarium.asked, 0);
   settle();
   assert.ok(owned(0));
+});
+
+test("a sketch of a kind on display brings that kind a crowd, for four hours at a time up to twelve", () => {
+  museumOf([["perch", "goby"]]);
+  assert.equal(putUp("carp"), null, "not here");
+  assert.equal(postersUp(), 0);
+  const [perch, goby] = S.aquarium.fish,
+    each = 2 * 1.5; // full appeal with variety, the same water and the scenery
+  close(rate(), 0.2 * 2 * each * 2);
+  assert.equal(putUp("perch"), perch);
+  assert.equal(posterLeft("perch"), 4 * HOUR);
+  close(rate(), (2 + 0.2) * each * 2);
+  // The crowd leaves after four hours, wherever the museum was last looked at
+  pass(1);
+  pass(5);
+  close(perch.visitors, each * (2 * 4 + 0.2 * 2));
+  close(goby.visitors, each * 0.2 * 6);
+  close(S.aquarium.till, (perch.visitors + goby.visitors) * 2);
+  close(S.aquarium.visitors, perch.visitors + goby.visitors);
+  assert.equal(postersUp(), 0);
+  for (const h of [4, 8, 12, 12]) {
+    putUp("perch");
+    assert.equal(posterLeft("perch"), h * HOUR);
+  }
+});
+
+test("food and posters overlap for as long as both last, and today starts at midnight", () => {
+  keep(caught("perch"), 0);
+  feed(0);
+  putUp("perch");
+  close(rate(), 2 * 2 * 1.15 * 1.1 * 2);
+  pass(8);
+  close(S.aquarium.visitors, 2.3 * (2 * 1.1 + 2 * 3 + 0.2 * 4));
+  close(S.aquarium.today, 2.3 * (2 * 1.1 * 0.5 + 2 * 3 + 0.2 * 4));
+});
+
+test("a poster needs its kind on display before the catch, and keeps while fish are moved", () => {
+  upgrade("hold");
+  assert.equal(putUp("perch"), null);
+  const p = caught("perch");
+  keep(p, HOLD);
+  assert.equal(putUp("perch"), null, "in holding");
+  move(p, 0);
+  assert.equal(posterLeft("perch"), 0, "nothing for only moving in");
+  putUp("perch");
+  move(p, HOLD);
+  assert.equal(postersUp(), 0);
+  assert.equal(rate(), 0);
+  move(p, 0);
+  assert.equal(postersUp(), 1);
+  S.sp = {};
+  assert.equal(putUp("perch"), null, "the museum is not open yet");
+});
+
+test("people ask for a favourite, then one with a name, then the most appealing", () => {
+  museumOf([["perch", "perch"], ["perch"]]);
+  const [a, b, c] = S.aquarium.fish;
+  c.lit = true;
+  assert.equal(putUp("perch"), c);
+  b.name = "Biscuit <3";
+  assert.equal(putUp("perch"), b);
+  assert.match(posterNote(b), /asking for <b>Biscuit &lt;3<\/b>.*for 8 h\./);
+  a.fav = true;
+  assert.equal(putUp("perch"), a);
+  assert.equal(posterNote(null), "");
+});
+
+test("comparisons and advice leave posters out", () => {
+  museumOf([["perch"], [], waterOf(1).slice(0, 6)]);
+  scenery(2, 4);
+  const [p] = residents(0),
+    plain = [forecast([[p, 1]]), advice(2)];
+  putUp("perch");
+  putUp("carp");
+  assert.deepEqual([forecast([[p, 1]]), advice(2)], plain);
+});
+
+test("time away before there were posters is paid in full, once", () => {
+  keep(caught("perch"), 0);
+  const old = structuredClone(S);
+  delete old.aquarium.posters;
+  time += 3 * HOUR;
+  assert.ok(adopt(old));
+  settle();
+  close(S.aquarium.till, 3 * 4.6);
+  assert.ok(adopt(JSON.parse(JSON.stringify(S))));
+  pass(1);
+  close(S.aquarium.till, 3 * 4.6 + 0.92);
+});
+
+test("a corrected clock keeps the time a poster had left", () => {
+  keep(caught("perch"), 0);
+  time += 30 * 24 * HOUR;
+  putUp("perch");
+  pass(-30 * 24);
+  assert.equal(posterLeft("perch"), 4 * HOUR);
+});
+
+test("small amounts keep a decimal", () => {
+  assert.deepEqual([0.92, 99.94, 100.4, -0.04].map(shown), [0.9, 99.9, 100, -0]);
+  assert.equal(shownChange(0.1, 0.4), 0.3);
 });

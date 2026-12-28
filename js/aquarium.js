@@ -240,14 +240,40 @@ export function values(all = m().fish, tanks = m().tanks) {
 }
 const FED = 0.1;
 const perPoint = () => 1 + 0.2 * level("ads");
+// The museum pins up each sketch it buys. While a kind has a poster up, people come to see the ones
+// on display. Without one, only the regulars do. Both are shares of what a fish is worth.
+const REGULARS = 0.2,
+  CROWD = 2;
+export const POSTER_HOURS = 4;
+export const POSTER_LIMIT = 12;
+export const posterLeft = (id, now = Date.now()) => Math.max(0, (m().posters[id] || 0) - now);
+const draw = (id, now) => (posterLeft(id, now) ? CROWD : REGULARS);
+export const postersUp = () =>
+  new Set(allShown().map((p) => p.id).filter((id) => posterLeft(id))).size;
+// Puts up a sketch just made, if its kind is on display. Returns the resident people will ask for:
+// a favourite, then one with a name, then the one with the most appeal.
+export function putUp(id) {
+  settle();
+  const kin = unlocked() ? allShown().filter((p) => p.id === id) : [];
+  if (!kin.length) return null;
+  const now = Date.now();
+  m().posters[id] =
+    now + Math.min(POSTER_LIMIT * HOUR, posterLeft(id, now) + POSTER_HOURS * HOUR);
+  return kin.sort((a, b) => !!b.fav - !!a.fav || !!b.name - !!a.name || best(a, b))[0];
+}
+// An hourly amount as players see it. Small ones keep a decimal, so that one fish still counts.
+export const shown = (n) => (Math.abs(n) < 100 ? Math.round(n * 10) / 10 : Math.round(n));
+export const shownChange = (before, after) => shown(shown(after) - shown(before));
 export function stats(i, now = Date.now(), worth = values()) {
   const fish = residents(i),
     counts = new Map();
   let points = 0,
-    base = 0;
+    base = 0,
+    drawn = 0;
   for (const p of fish) {
     const v = worth.get(p);
     points += v.worth;
+    drawn += v.worth * draw(p.id, now);
     base += appeal(p) / v.copy;
     for (const [name, percent] of v.bonuses) {
       const entry = counts.get(name) || [name, percent, 0];
@@ -256,14 +282,12 @@ export function stats(i, now = Date.now(), worth = values()) {
     }
   }
   const fed = m().tanks[i].fed > now,
-    hourly = points * perPoint(),
-    visitors = hourly * (fed ? 1 + FED : 1);
+    visitors = drawn * perPoint() * (fed ? 1 + FED : 1);
   return {
     fish,
     base,
     points,
     fed,
-    hourly,
     visitors,
     rate: visitors * ticket(),
     bonuses: [...counts.values()],
@@ -272,11 +296,11 @@ export function stats(i, now = Date.now(), worth = values()) {
 export function rate(all = m().fish, tanks = m().tanks, now = Date.now()) {
   let points = 0;
   for (const [p, v] of values(all, tanks))
-    points += v.worth * (tanks[p.tank].fed > now ? 1 + FED : 1);
+    points += v.worth * draw(p.id, now) * (tanks[p.tank].fed > now ? 1 + FED : 1);
   return points * perPoint() * ticket();
 }
 
-// What income would become after some moves, leaving out food, which soon wears off.
+// What income would become after some moves, leaving out food and posters, which soon wear off.
 // Each change is [fish, tank], or [fish, null] for a release. A new catch works the same way.
 const kindsFrom = (fish, i, w) =>
   kinds(fish.filter((p) => p.tank === i && BY[p.id].w === w && !BY[p.id].hid));
@@ -308,12 +332,7 @@ export function bestHome(p) {
   const [first, second] = availableHomes(p);
   if (!first || first.i === HOLD) return;
   // A difference smaller than the displayed precision looks like a tie.
-  if (
-    second &&
-    second.i !== HOLD &&
-    Math.round(first.change.after) === Math.round(second.change.after)
-  )
-    return;
+  if (second && second.i !== HOLD && shown(first.change.gain) === shown(second.change.gain)) return;
   return first;
 }
 
@@ -363,7 +382,7 @@ export function advice(i) {
           });
   }
   options.sort((x, y) => y.gain - x.gain);
-  if (options[0]?.gain >= 1) return options[0];
+  if (options[0]?.gain >= REGULARS) return options[0];
   const { water, count } = setOf(i);
   return count >= 4 && count < 8 && capacity(i) >= 8
     ? { kind: "set", w: water, left: 8 - count }
@@ -438,13 +457,12 @@ export function arrange(limit = 80) {
         } else [p.tank, q.tank] = [q.tank, p.tank];
       }
   }
-  // Keep temporary feeding out of the search, but compare the two displayed rates
+  // Keep food and posters out of the search, but compare the two displayed rates
   // at the same instant so the receipt matches the change players see.
-  const at = Date.now(),
-    displayed = (fish) => Math.round(rate(fish, a.tanks, at));
+  const at = Date.now();
   return {
     gain: now - before,
-    liveGain: displayed(layout) - displayed(a.fish),
+    liveGain: shownChange(rate(a.fish, a.tanks, at), rate(layout, a.tanks, at)),
     homes: new Map(layout.map((p) => [p.uid, p.tank])),
   };
 }
@@ -463,7 +481,7 @@ export function settleInto(homes) {
 }
 
 // Account for the old layout before moving a fish or changing a price.
-// Fractions stay in the till. Each fish gets its proportional share of visits.
+// Fractions stay in the till. Each fish counts the visitors who came for it.
 export function settle(now = Date.now()) {
   const a = m();
   // Older museums may already have displayed three kinds under the old visitor rule.
@@ -473,32 +491,38 @@ export function settle(now = Date.now()) {
   const ahead = a.last - now;
   if (ahead > offlineHours() * HOUR) {
     for (const t of Object.values(a.tanks)) t.fed -= ahead;
+    for (const id in a.posters) a.posters[id] -= ahead;
     a.last = now;
   }
   if (now <= a.last) return;
-  const from = a.last;
+  const from = a.last,
+    // Time from before there were posters is paid as it was then: in full.
+    regulars = a.unposted ? 1 : REGULARS;
   a.last = now;
+  delete a.unposted;
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   if (from < midnight) a.today = 0;
   if (!from || !a.fish.length) return;
   const end = Math.min(now, from + offlineHours() * HOUR),
     worth = values();
-  for (const [i, t] of Object.entries(a.tanks)) {
-    const { fish, points, hourly } = stats(+i, from, worth);
-    if (!points) continue;
-    const visitsSince = (start) => {
-      const fed = Math.max(0, Math.min(t.fed, end) - start);
-      return (hourly * (Math.max(0, end - start) + fed * FED)) / HOUR;
-    };
-    const visits = visitsSince(from);
+  for (const p of allShown()) {
+    const { fed } = a.tanks[p.tank],
+      poster = a.posters[p.id] || 0,
+      // Hours from the start until something wears off, with the extra visits food brings
+      hours = (start, until) =>
+        (Math.max(0, Math.min(until, end) - start) +
+          Math.max(0, Math.min(until, fed, end) - start) * FED) /
+        HOUR,
+      visitsSince = (start) =>
+        worth.get(p).worth *
+        perPoint() *
+        (regulars * hours(start, end) + (CROWD - regulars) * hours(start, poster)),
+      visits = visitsSince(from);
     a.today += visitsSince(Math.max(from, midnight));
     a.visitors += visits;
     a.till += visits * ticket();
-    for (const p of fish) {
-      const v = (visits * worth.get(p).worth) / points;
-      p.visitors += v;
-      p.earned += v * ticket();
-    }
+    p.visitors += visits;
+    p.earned += visits * ticket();
   }
   reputation();
 }

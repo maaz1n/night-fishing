@@ -44,6 +44,12 @@ import {
   room,
   stats,
   rate,
+  shown,
+  shownChange,
+  POSTER_HOURS,
+  POSTER_LIMIT,
+  posterLeft,
+  postersUp,
   forecast,
   availableHomes,
   bestHome,
@@ -95,24 +101,33 @@ function paintMinis(el) {
     );
   });
 }
+const hourly = (n) => shown(n).toLocaleString("en-US");
+// How long a poster has left
+function remaining(ms) {
+  const min = Math.ceil(ms / 60000),
+    h = Math.floor(min / 60);
+  return [h && `${h} h`, min % 60 && `${min % 60} min`].filter(Boolean).join(" ");
+}
+// Food and posters wear off, so comparisons leave them out.
+const passing = () =>
+  postersUp() > 0 || Object.values(S.aquarium.tanks).some((t) => t.fed > Date.now());
 // What a change does to the whole museum's income
 const setNote = (set) => (set === null ? "" : ` · Completes ${WATERS[set].name}`);
 function effect({ gain, set }) {
-  const coins = Math.round(gain);
+  const coins = shown(gain);
   const text = coins
-    ? `<b class="${coins > 0 ? "gain" : "loss"}">${coins > 0 ? "+" : "−"}${fmt(Math.abs(coins))} coins/h</b>`
+    ? `<b class="${coins > 0 ? "gain" : "loss"}">${coins > 0 ? "+" : "−"}${hourly(Math.abs(coins))} coins/h</b>`
     : "Same income";
   return text + setNote(set);
 }
 
 // Subtract the two numbers players see, so the picker and confirmation always agree.
-const hourlyChange = ({ before, after }) => Math.round(after) - Math.round(before);
 function incomeChange(change, compact = false) {
-  const coins = hourlyChange(change);
+  const coins = shownChange(change.before, change.after);
   const amount = Math.abs(coins);
   const unit = compact ? "" : amount === 1 ? " coin/h" : " coins/h";
   const label = coins
-    ? `<b class="${coins > 0 ? "gain" : "loss"}">${coins > 0 ? "↑" : "↓"} ${fmt(amount)} ${coins > 0 ? "more" : "fewer"}${unit}</b>`
+    ? `<b class="${coins > 0 ? "gain" : "loss"}">${coins > 0 ? "↑" : "↓"} ${hourly(amount)} ${coins > 0 ? "more" : "fewer"}${unit}</b>`
     : compact
       ? "No change"
       : "No income change";
@@ -278,6 +293,11 @@ export function firstTime(key, saveChanges) {
   return true;
 }
 
+// The resident a new sketch brings people to see
+export const posterNote = (p) =>
+  p
+    ? `<p class="wish">Your poster has people asking for <b>${name(p)}</b>. A bigger crowd for ${remaining(posterLeft(p.id))}.</p>`
+    : "";
 export function catchNote(p, saveChanges) {
   if (!unlocked()) return lead(`Sketch ${3 - discovered()} more species to open the aquarium.`);
   const f = BY[p.id],
@@ -290,7 +310,7 @@ export function catchNote(p, saveChanges) {
     S.aquarium.serial || !firstTime("opening", saveChanges)
       ? ""
       : '<p class="new">The aquarium is open</p>' +
-        lead("Keep a fish to welcome visitors. You’re paid either way.");
+        lead("Keep a fish to welcome visitors. You’re paid either way.<br>Catch its kind again and your sketch brings it a crowd.");
   if (same.length) lines.push(`Best one you keep: ${same[0].cm} cm, ${appeal(same[0])} appeal`);
   if (desk) lines.push(`Size range: ${f.c0}–${f.c1} cm`);
   if (desk >= 2) lines.push(`Prefers ${WATERS[f.w].name} scenery`);
@@ -319,9 +339,8 @@ export function catchActions(p) {
     ${quick}</div>`;
 }
 function incomePreview(change) {
-  const fed = Object.values(S.aquarium.tanks).some((tank) => tank.fed > Date.now());
-  return `<small>Museum income${fed ? " before feeding bonuses" : ""}</small>
-    <strong>${fmt(change.before)} → ${fmt(change.after)} coins/h</strong>
+  return `<small>Museum income${passing() ? " before food and posters" : ""}</small>
+    <strong>${hourly(change.before)} → ${hourly(change.after)} coins/h</strong>
     ${incomeChange(change)}`;
 }
 
@@ -432,6 +451,8 @@ export function chooseTank(el, p, finish, back) {
   });
   el.querySelector(".picker-back").focus({ preventScroll: true });
 }
+
+const posterRule = `Catch a kind you have on display and its poster goes up for ${POSTER_HOURS} hours. More catches keep it up for as long as ${POSTER_LIMIT}. Fish without a poster draw a smaller crowd.`;
 
 // `openSketch` shows a species in the sketchbook. Start at an exhibit, HOLD or "requests".
 export function museum(el, saveChanges, openSketch, start) {
@@ -778,6 +799,7 @@ export function museum(el, saveChanges, openSketch, start) {
         "buy alt",
       ) +
       "</div>";
+    const newcomer = !a.hints.includes("gallery");
     if (!a.fish.length) html += intro("welcome", "Keep your next catch here to welcome visitors.");
     else
       html += intro(
@@ -874,10 +896,14 @@ export function museum(el, saveChanges, openSketch, start) {
     };
     update = () => {
       if (rank !== a.rank && !el.querySelector("dialog")) return home();
-      $("visits").textContent = fmt(Math.floor(a.today)) + " visitors today";
-      $("income").textContent = fmt(rate()) + " coins/h";
+      const posters = postersUp();
+      $("visits").textContent =
+        fmt(Math.floor(a.today)) +
+        " visitors today" +
+        (posters ? ` · ${posters} ${posters === 1 ? "poster" : "posters"} up` : "");
+      $("income").textContent = hourly(rate()) + " coins/h";
       const current = stats(at);
-      $("tankRate").textContent = fmt(current.rate) + " coins/h" + (current.fed ? " · Fed" : "");
+      $("tankRate").textContent = hourly(current.rate) + " coins/h" + (current.fed ? " · Fed" : "");
       collectButton.disabled = a.till < 1;
       collectButton.textContent = "Collect " + fmt(Math.floor(a.till));
       if (feedButton) {
@@ -887,18 +913,29 @@ export function museum(el, saveChanges, openSketch, start) {
     };
     summary();
     scene(performance.now() / 1000);
+    // Once somebody lives here, and not together with the first hint
+    if (canFeed && !newcomer && firstTime("posters", saveChanges)) keeperNote();
+  }
+  function keeperNote() {
+    panel(
+      "A note from the keeper",
+      (b) =>
+        `<p class="letter">I have started pinning your sketches up around the harbour. People see one and come in asking for that very fish.\n\nIt is quieter when there is nothing new on the wall. Your regulars still come.\n\nA., Night Keeper</p>` +
+        lead(posterRule) +
+        b("Back to the museum", () => el.querySelector("dialog").close(), "wide"),
+    );
   }
   function organise() {
     const plan = arrange();
-    if (plan.gain < 0.5) return home("Everyone is already in a good place.");
+    if (plan.gain < 0.1) return home("Everyone is already in a good place.");
     const old = settleInto(plan.homes);
     if (!old) return home("The museum has changed. Try again.");
     saveChanges();
     A.win(1);
     let receipt = `Rearranged · ${effect({ gain: plan.liveGain, set: null })} now`;
-    // Leaving a fed tank can cancel out the gain for now, so say what it is without food.
-    if (plan.liveGain <= 0 && Object.values(a.tanks).some((t) => t.fed > Date.now()))
-      receipt += `<br>${effect({ gain: plan.gain, set: null })} once feeding wears off`;
+    // Food and posters can cancel out the gain for now, so say what it is without them.
+    if (plan.liveGain <= 0 && passing())
+      receipt += `<br>${effect({ gain: plan.gain, set: null })} once food and posters wear off`;
     home(receipt, () => {
       const done = settleInto(old);
       saveChanges();
@@ -1160,12 +1197,12 @@ export function museum(el, saveChanges, openSketch, start) {
         row(
           "Night Museum",
           `${ticket().toFixed(2)} coins per visitor · Up to ${offlineHours()} hours away`,
-          `<b>${fmt(rate())} coins/h</b>`,
+          `<b>${hourly(rate())} coins/h</b>`,
         ) +
         row(
           tankName(i),
-          `${fmt(current.visitors)} visitors/h`,
-          `<b>${fmt(current.rate)} coins/h</b>`,
+          `${hourly(current.visitors)} visitors/h`,
+          `<b>${hourly(current.rate)} coins/h</b>`,
         ) +
         lead(
           `${current.base.toFixed(1)} points` +
@@ -1177,9 +1214,10 @@ export function museum(el, saveChanges, openSketch, start) {
               .join("") +
             (left > 0 ? `<br>Fed · 10% more visitors for ${left} min` : ""),
         ) +
+        lead(posterRule) +
         "<details><summary>How appeal works</summary>" +
         lead(
-          "Common fish are worth 2 points, uncommon 5, rare 12 and legends 20. Moonlit fish are worth double, and trophies half as much again. Each point brings one visitor an hour.",
+          "Common fish are worth 2 points, uncommon 5, rare 12 and legends 20. Moonlit fish are worth double, and trophies half as much again. Ten points bring two visitors an hour, or twenty while a poster is up.",
         ) +
         lead(
           "Bonuses go only to the fish that qualify. A second fish of the same kind anywhere in the museum earns half, a third a third. Small schooling fish earn in full up to three.",
@@ -1271,6 +1309,15 @@ export function museum(el, saveChanges, openSketch, start) {
     el.scrollTop = scroll;
   }
 
+  const posterState = (p) => {
+    if (p.tank === HOLD) return "";
+    const left = posterLeft(p.id);
+    return lead(
+      left
+        ? `Poster up · A bigger crowd for ${remaining(left)}`
+        : "No poster up. Catch another of its kind to bring a crowd.",
+    );
+  };
   function resident(p) {
     panel(
       name(p),
@@ -1290,6 +1337,7 @@ export function museum(el, saveChanges, openSketch, start) {
           `aria-label="Favourite" aria-pressed="${!!p.fav}"`,
         ) +
         "</div>" +
+        posterState(p) +
         '<div class="museum-nav">' +
         b("Rename", () => rename(p), "buy alt") +
         b("Move", () => relocate(p), "buy alt") +
@@ -1446,7 +1494,8 @@ export function museum(el, saveChanges, openSketch, start) {
     reset("Decorate");
     const t = a.tanks[i],
       owned = ornamentsOwned(),
-      before = rate();
+      lasting = () => rate(undefined, undefined, Infinity),
+      before = lasting();
     const choice = (attr, n, label, on, act) =>
       btn(
         `<canvas></canvas><b>${label}</b>`,
@@ -1472,7 +1521,7 @@ export function museum(el, saveChanges, openSketch, start) {
         WATERS.slice(0, S.open)
           .map((w, n) =>
             choice("water", n, w.name, t.habitat === n, () => {
-              if (scenery(i, n)) redo(effect({ gain: rate() - before, set: null }));
+              if (scenery(i, n)) redo(effect({ gain: lasting() - before, set: null }));
             }),
           )
           .join("") +

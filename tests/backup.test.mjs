@@ -60,6 +60,7 @@ function played() {
   s.aquarium.tanks[1] = { habitat: 1, fed: 0, decor: [1, 9] };
   s.aquarium.serial = 2;
   s.aquarium.lastAsk = "one";
+  s.aquarium.posters = { sprat: Date.now() + 1e6 };
   s.aquarium.fish = [0, 1].map((tank) =>
     Object.assign(specimen(BY.sprat, 9, 0.6, "rain"), { uid: tank + 1, tank, name: `Zoë <3 "Bo"` }),
   );
@@ -122,6 +123,8 @@ test("files that are damaged, unsafe or something else are refused", () => {
     (s) => (s.aquarium.fish[0].tank = 6),
     (s) => (s.aquarium.fish[0].personality = html),
     (s) => (s.aquarium.tanks = []),
+    (s) => (s.aquarium.posters = { kraken: 1 }),
+    (s) => (s.aquarium.posters = { sprat: "soon" }),
     (s) => (s.wear.lamp = html),
     (s) => (s.play[html] = 1),
   ])

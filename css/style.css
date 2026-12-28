@@ -2304,6 +2304,9 @@ div.lrow {
   color: var(--ink);
   margin-top: 4px;
 }
+.museum-panel .letter + .lead {
+  margin-top: 14px;
+}
 .more {
   width: 100%;
   min-height: 44px;

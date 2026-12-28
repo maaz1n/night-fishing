@@ -6,7 +6,7 @@ The museum buys a sketch of every catch as it lands, so **Release fish** and **K
 
 When one exhibit with space offers the highest increase in coins per hour, the catch card offers **Keep in [tank name]**. The shortcut never replaces a fish or sends one to holding. **Choose another tank** opens the full picker. With just one tank, **Replace…** appears only if a resident of the same species can be replaced. If the top exhibits tie at the displayed precision or all exhibits are full, **Keep in aquarium** opens the picker directly.
 
-The sketch, payment, study and story credit are already recorded. **‹ Catch** returns to the catch card. The picker puts the highest hourly income first, preferring an open space on a tie. Replacements are grouped by tank and sorted by income, with the best replacement first. The first resident is selected initially. Tap a card to compare the museum’s hourly income before and after replacement and see whether the catch completes a set. The comparison excludes temporary feeding bonuses. **Release and replace** permanently releases the selected resident immediately without another prompt. A fish keeps its size, name, personality, moonlight, catch date, weather and lifetime statistics when moved. Holding tanks earn nothing and do not count toward requests or reputation.
+The sketch, payment, study and story credit are already recorded. **‹ Catch** returns to the catch card. The picker puts the highest hourly income first, preferring an open space on a tie. Replacements are grouped by tank and sorted by income, with the best replacement first. The first resident is selected initially. Tap a card to compare the museum’s hourly income before and after replacement and see whether the catch completes a set. The comparison leaves out food and posters, which wear off. **Release and replace** permanently releases the selected resident immediately without another prompt. A fish keeps its size, name, personality, moonlight, catch date, weather and lifetime statistics when moved. Holding tanks earn nothing and do not count toward requests or reputation.
 
 When all destinations are full, open **Add 4 holding spaces** to see the price and your balance. **Buy & keep** purchases the next holding tank upgrade and puts the catch in one of its four new spaces. The three levels cost 150, 900 and 5,000 coins, the same as in the museum shop. All existing residents stay where they are.
 
@@ -16,7 +16,7 @@ Buy holding space under **Museum → Upgrades → Facilities** or when keeping a
 
 - From **Holding**, tap **Put on display** under a fish. Exhibits with room come first. Tap **Move** beside its new home.
 - From an exhibit with room, tap **Add fish from holding** and choose a fish to move it straight in. This button appears when you have fish in holding.
-- For a full tank, tap **Swap…** and choose a fish to trade places. Review both destinations and the change in museum income before feeding bonuses. **Swap fish** confirms the trade. Both fish stay in the museum. Suggested swaps use the same confirmation.
+- For a full tank, tap **Swap…** and choose a fish to trade places. Review both destinations and the change in museum income before food and posters. **Swap fish** confirms the trade. Both fish stay in the museum. Suggested swaps use the same confirmation.
 - To move a fish into holding, tap it in the water or in **Fish**, then choose **Move** and the holding tanks. The same sheet offers a favourite heart, **Rename** and **More details**, including catch history, lifetime earnings and a confirmed release option.
 
 For lists of five or more fish, search by species or nickname and sort by catch order, name, appeal, length or quality. When adding, replacing or swapping fish, you can also sort by the best change to income. Each tank remembers its search, sort and page during a museum visit.
@@ -36,7 +36,7 @@ For lists of five or more fish, search by species or nickname and sort by catch 
 - Tap the water name and count to see the eight kinds in the closest set. Outlines mark missing species. Tap a species to open the sketchbook. The sketchbook says what is on display and where.
 - An exhibit suggests the one change that would help it most: scenery, a fish in the holding tanks, or the kinds missing from a set.
 - Up to three ornaments fit in an exhibit, and only change how it looks. A fourth replaces the oldest.
-- The third level of the research desk opens **Arrange**, which improves income without counting temporary feeding bonuses. The receipt shows the change in the displayed hourly rate, including feeding. If feeding makes that rate stay level or drop, it also shows the gain once feeding wears off. Arrange never releases a fish and can be undone until you leave the page.
+- The third level of the research desk opens **Arrange**, which improves income without counting food or posters. The receipt shows the change in the displayed hourly rate, including both. If they make that rate stay level or drop, it also shows the gain once they wear off. Arrange never releases a fish and can be undone until you leave the page.
 
 ## Swimming
 
@@ -83,7 +83,7 @@ Each resident keeps the shade and markings it had in the water, from `look` in t
 
 ## Tickets
 
-One point of appeal attracts one visitor per hour. Admission starts at two coins. The till keeps fractional coins between collections. The crab pot runs separately.
+One point of appeal attracts one visitor every five hours, or two an hour while its kind has a [poster](#posters) up. Admission starts at two coins. The till keeps fractional coins between collections. The crab pot runs separately.
 
 - Common, uncommon, rare and legendary fish contribute 2, 5, 12 and 20 points.
 - Quality uses the position in the species' size range before rounding to centimetres. Fine starts at 50%, Exceptional at 80% and Trophy at 95%. Trophies earn 1.5 times the appeal and moonlit fish earn double. Both can apply.
@@ -92,9 +92,21 @@ One point of appeal attracts one visitor per hour. Admission starts at two coins
 - Because of these two rules, one more fish on display never lowers the museum's income.
 - Food gives 10% more visitors for one hour. There is no penalty for skipping it, and **Feed all** feeds every exhibit. Lighting adds 15% per level and a premium frame adds 25%. Advertising increases visitor numbers by 20% per level.
 - Each ticket booth level adds one coin to admission. Each gift shop level adds 25% of admission to the total earned per visitor.
-- Returning after a break credits up to eight hours, plus four per caretaker level. The feeding bonus applies only for the portion of that time when food was active. If the device clock was more than that far ahead and has been corrected, tickets start again from the corrected time.
+- Returning after a break credits up to eight hours, plus four per caretaker level. Food and posters count only for the part of that time when they were active. If the device clock was more than that far ahead and has been corrected, tickets start again from the corrected time.
 
-Three different ordinary common fish from Lantern Cove in matching scenery earn 18 coins per hour before upgrades. Replacing one with an ordinary Harbour Master brings that to 72 coins per hour.
+Three different ordinary common fish from Lantern Cove in matching scenery earn 3.6 coins per hour before upgrades, or 36 with a poster up for each. Replacing one with an ordinary Harbour Master brings that to 14.4 or 144 coins per hour. Amounts under 100 show one decimal, so that a single fish still makes a visible difference.
+
+## Posters
+
+The museum pins up the sketches it buys, and people come to see the fish on them. Posters are there to make fishing the way to earn, and the museum something to come home to. Before them a full museum earned more during one night away than hours of fishing.
+
+- Catching a kind that is on display puts its poster up for four hours. Each further catch adds four, up to twelve from now. Releasing the catch or keeping it makes no difference.
+- The kind has to be on display before the catch, so taking a resident's place never earns a crowd. There is never a reason to replace a fish with another of its kind for a poster.
+- A poster counts for every fish of its kind on display. They draw twice their full worth, and a fifth of it without one. `CROWD` and `REGULARS` in `js/aquarium.js` set these.
+- The time runs on while the player is away and while the fish is in holding.
+- The catch card names the resident people ask for: a favourite, then one with a name, then the one with the most appeal. A resident's placard says how long its poster has left, and the museum how many are up.
+- The keeper explains posters in a note, once, on a visit after the first hints.
+- `posters` in the save has the time each one comes down. In a save from before there were any, the time away until then is paid in full.
 
 ## Reputation
 

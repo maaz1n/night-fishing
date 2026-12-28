@@ -321,3 +321,22 @@ test("every sort of request reads well in a label", () => {
   }
   assert.equal(sorts.size, 9);
 });
+
+test("a catch puts up a poster only for a fish that was already on display", () => {
+  const cards = [], real = UI.card;
+  UI.card = (e) => cards.push(e);
+  for (const id of ["perch", "goby", "sprat"]) page(BY[id]);
+  try {
+    land(BY.perch, 0.4);
+    const p = aquarium.specimen(BY.perch, 20, 0.4, "clear");
+    assert.ok(aquarium.keep(p, 0));
+    assert.equal(aquarium.postersUp(), 0, "nothing for the fish just kept");
+    land(BY.goby, 0.4);
+    assert.equal(aquarium.postersUp(), 0);
+    land(litOf(BY.perch), 0.4);
+    assert.deepEqual(cards.map((e) => e.star), [null, null, p]);
+    assert.ok(saved.aquarium.posters.perch > Date.now());
+  } finally {
+    UI.card = real;
+  }
+});
