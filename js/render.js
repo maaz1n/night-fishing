@@ -237,9 +237,14 @@ function render() {
       c.restore();
       continue;
     }
-    if (o.f.id === "gotaway" && !(o.seen > 0.98)) {
-      c.scale(o.st === "hooked" || o.head === undefined ? o.dir : Math.cos(o.head), 1);
-      drawVeteran(c, L, DPR, o, (q, mode, color) => drawFish(q, own, L, o.beat ?? o.p, mode, color, o.pose));
+    if (o.f.id === "gotaway") {
+      const T = o.beat ?? o.p,
+        head = o.head ?? (o.dir > 0 ? 0 : Math.PI);
+      drawVeteran(
+        c, L, DPR, o,
+        (q, l, mode, color) => drawFish(q, own, l, T, mode, color, o.pose),
+        (q, paint) => drawTurning(q, own, L, T, o.pose, head, o.tail ?? head, DPR, { over: 1, paint }),
+      );
       c.restore();
       continue;
     }
@@ -433,8 +438,7 @@ function render() {
     if (G.mode === "reel") {
       const gx = clamp(ex, 70, W - 70),
         gy = clamp(hy, 170, H - 150);
-      // out of the way of a face that has come to look at you
-      if (!G.part?.look) gauge(c, gx, gy);
+      gauge(c, gx, gy);
       inkCloud(c, gx, gy, t);
     }
   }

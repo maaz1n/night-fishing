@@ -29,6 +29,7 @@ import {
   setWx,
 } from "./scene.js";
 import { roam, glide, carry, facing, gather, gone, lost, notice, heedless, stalk, startle, foot } from "./roam.js";
+import { noseAt } from "./turn.js";
 import { toast, UI } from "./ui.js";
 import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep, giveTicket } from "./voyage.js";
 import { passStep, rowPast } from "./passing.js";
@@ -646,10 +647,13 @@ function step(dt) {
         k = G.ph,
         // before a move it starts to turn the way the move will take it
         want = lerp(bearing(o, k), k ? 0 : bearing(o, nextMove()), brewing() * 0.45);
-      o.rot += (want - o.rot) * Math.min(1, dt * (k === "leap" ? 16 : k === "twist" ? 12 : 6));
+      // one that is turning round on the line is level when it faces us
+      const face = o.round ? Math.cos(o.head) : o.dir;
+      if (o.round) o.rot = face < 0 ? -o.round * face : want * face;
+      else o.rot += (want - o.rot) * Math.min(1, dt * (k === "leap" ? 16 : k === "twist" ? 12 : 6));
       const ca = Math.cos(o.rot),
         sa = Math.sin(o.rot),
-        mx = a * L * o.dir,
+        mx = a * L * (o.round ? 2 * noseAt(o.f.form, o.head, o.tail) : face),
         my = b * L;
       o.x = G.hk + (G.jx || 0) - (mx * ca - my * sa);
       o.d = G.hook - G.air - (mx * sa + my * ca) / PPM;
@@ -924,7 +928,7 @@ function liven(o, dt) {
     // what only the myths have: a lit lantern, and a mouth with something in it
     if (o.f.myth) Object.assign(o.pose, { lamp: true, gape: o.gape, held: o.held });
     if (o.f.id === "gotaway")
-      Object.assign(o.pose, { hooks: o.hooks, glint: true, blink: Math.max(o.lids, (on && G.part?.blink) || 0) });
+      Object.assign(o.pose, { hooks: o.hooks, glint: true });
   }
   // tails keep time with the speed
   const pace = Math.abs(o.vx ?? o.v) / (o.v || 20);
@@ -937,8 +941,6 @@ function liven(o, dt) {
 function bearing(o, k) {
   const t = G.t,
     vert = hangs(o.f);
-  // it hangs level while it looks at you
-  if (G.part?.look && !k) return -0.12 * o.dir;
   if (k === "leap") {
     // nose up out of the water, over the top, and in head first
     const u = G.leap ? clamp((LEAP - G.phT - RISE) / AIR, 0, 1) : 0;

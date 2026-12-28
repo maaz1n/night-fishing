@@ -218,6 +218,9 @@ export function bend(form, head, tail, n, step) {
   return { x, z, angle };
 }
 
+// How far its nose is to the right of its middle, for a length of one
+export const noseAt = (form, head, tail) => bend(form, head, tail, 34, 0.04).x[29];
+
 // Paint what the glass shows of a picture W by H once it is wrapped and bent. Both are RGBA.
 export function wrap(from, to, W, H, scale, { body, out }, { x, z, angle }, sway) {
   const depth = new Float32Array(W),
@@ -289,8 +292,11 @@ export const turning = (head, tail) => Math.max(Math.sin(head), Math.sin(tail)) 
 
 // Draw a fish whose head and tail point where they do. `dots` is how many there are to a pixel.
 // In dark water it is a shape in one color with some of its own showing: `shade` has that color
-// (col) and how solid the shape (under) and the fish (over) are.
+// (col) and how solid the shape (under) and the fish (over) are. One that is painted some other way brings
+// its own `paint`, which is given a canvas and a length.
 export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null) {
+  const paint = shade?.paint || ((q, l, mode) => drawFish(q, f, l, t, mode, null, pose)),
+    under = shade?.under || 0;
   if (!turning(head, tail) || f.form === "ray") {
     c.save();
     if (f.form === "ray") {
@@ -299,12 +305,12 @@ export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null
         sin = Math.sin(head);
       c.transform(cos, sin * PLATE, -sin / PLATE, cos, 0, 0);
     } else if (Math.cos(head) < 0) c.scale(-1, 1);
-    if (shade) {
-      c.globalAlpha = shade.under;
+    if (under) {
+      c.globalAlpha = under;
       drawFish(c, f, L, t, "flat", shade.col, pose);
-      c.globalAlpha = shade.over;
     }
-    drawFish(c, f, L, t, "color", null, pose);
+    if (shade) c.globalAlpha = shade.over;
+    paint(c, L, "color");
     c.restore();
     return;
   }
@@ -316,7 +322,7 @@ export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null
   side.setTransform(1, 0, 0, 1, 0, 0);
   side.clearRect(0, 0, W, H);
   side.setTransform(FINE, 0, 0, 1, W / 2, H / 2);
-  drawFish(side, f, k, t, "paper", null, pose);
+  paint(side, k, "paper");
   const from = side.getImageData(0, 0, W, H),
     to = sheet.createImageData(W, H);
   let sway;
@@ -333,16 +339,16 @@ export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null
   sheet.putImageData(to, 0, 0);
   const w = (W / FINE / k) * L,
     h = (H / k) * L;
-  if (shade) {
+  if (under) {
     dark.globalCompositeOperation = "copy";
     dark.drawImage(sheet.canvas, 0, 0);
     dark.globalCompositeOperation = "source-in";
     dark.fillStyle = shade.col;
     dark.fillRect(0, 0, W, H);
-    c.globalAlpha = shade.under;
+    c.globalAlpha = under;
     c.drawImage(dark.canvas, 0, 0, W, H, -w / 2, -h / 2, w, h);
-    c.globalAlpha = shade.over;
   }
+  if (shade) c.globalAlpha = shade.over;
   // Moonlight falls on it from above, whichever way it faces.
   if (f.lit) {
     const lamp = f.o.lure || f.o.chime;

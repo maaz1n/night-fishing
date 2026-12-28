@@ -32,14 +32,14 @@ export function glide(o, vx, vd, dt, rate) {
 
 // How fast it turns round. Large fish take longer, and one that is getting away does not.
 const spinOf = (o) =>
-  (styleOf(o.f).spin || 8) * Math.min(1, (70 / o.f.px) ** 0.4) * (o.st === "flee" ? 1.7 : 1);
+  (styleOf(o.f).spin || 8) * Math.min(1, (70 / o.f.px) ** 0.4) * (o.st === "flee" || o.round ? 1.7 : 1);
 // How closely the tail follows the head round
 const FOLLOW = 0.6;
 // Turn round, and lean into a climb or a dive
 export function carry(o, dt) {
   const { front, tilt } = styleOf(o.f),
     to = bearing(o.dir * behind(o));
-  if (o.st === "hooked" || o.head === undefined || (front && o.st === "come")) {
+  if ((o.st === "hooked" && !o.round) || o.head === undefined || (front && o.st === "come")) {
     // The line has it, or it was only just put here.
     o.head = o.tail = to;
     o.spun = 0;
@@ -54,7 +54,7 @@ export function carry(o, dt) {
     o.tail += (o.head - o.tail) * ease(dt, s * FOLLOW);
   }
   // These have a lean of their own.
-  if (o.st === "flee" || (o.st === "swim" && walks(o.f))) return;
+  if (o.st === "hooked" || o.st === "flee" || (o.st === "swim" && walks(o.f))) return;
   const lean = front ? 0 : Math.atan2((o.vd || 0) * PPM, 30 + Math.abs(o.vx || 0));
   o.rot += (clamp(lean, -tilt, tilt) * facing(o) - o.rot) * ease(dt, 3.5);
 }

@@ -126,16 +126,14 @@ export function visitStep(dt) {
 export const visited = () => !!G.visit && G.visit.o.st !== "come";
 
 /* ----- on the line ----- */
-const LOOK = [0, 2.4, 3.2], // how long it stops to look at you, in seconds
-  RUN = [4.4, 1.5, 1.5], // and how long it takes to be gone
-  BOAT = 2.6; // how far under the boat it stops the third time, in metres
+const RUN = [4.4, 2.1, 2.1], // how long it takes to be gone, in seconds
+  BOAT = 2.6; // how near the boat it comes the third time, in metres
 const HOOKED = [
     "Something very heavy has it.",
     "It is the same one.",
     "It has done this before. So have you.",
     "It has nothing left to show you. Bring it in.",
   ],
-  LOOKS = ["", "So that is who has your hook.", "It is taking a good look at you."],
   GONE = ["The line is gone. So is the hook.", "It has two of yours now.", "It will be back. So will you."];
 const story = (o) => o.f.id === "gotaway" && S.one.hooks.length < ESCAPES;
 export function grapple(o) {
@@ -143,54 +141,28 @@ export function grapple(o) {
   if (o.f.id !== "gotaway") return;
   const n = (o.hooks = S.one.hooks.length),
     { more } = S.one;
-  if (story(o)) G.part = { n, t: 0, look: 0, go: 0, from: G.hook };
+  if (story(o)) G.part = { n, t: 0, go: 0, from: G.hook };
   // It gets tired of coming back.
   else G.sta = Math.max(0.5, 1 - more * 0.12);
   if (!S.sp.gotaway) say(more ? "It is more tired than last time." : HOOKED[n], 2.8);
 }
 // How much faster it tires than it did the first time it could be landed
 export const weary = (o) => (o.f.id === "gotaway" ? 1 + 0.25 * Math.min(4, S.one.more) : 1);
-// It leaves for deeper water, and turns that way while its nose is up, where that hardly shows.
-function turn(o) {
-  if (o.dir < 0) o.rot = -o.rot;
-  o.dir = 1;
-}
-// Runs while it is on the line and cannot be landed yet. Returns true while nothing the player does makes
-// any difference. Until then they bring it up like any other fish.
+// Runs while it is on the line and cannot be landed yet. Returns true once it has had enough and nothing
+// the player does makes any difference. Until then they bring it up like any other fish.
 export function breakaway(dt) {
   const q = G.part;
   if (!q) return false;
   const o = G.cur,
     { n } = q;
   q.t += dt;
-  if (!q.look && !q.go) {
-    if (n === 0 ? q.t < 0.9 : G.leap || G.hook > (n === 1 ? q.from / 2 : BOAT)) return false;
-    turn(o);
-    G.ph = null;
-    G.tugT = 99;
-    if (n) {
-      q.look = dt;
-      say(LOOKS[n], LOOK[n]);
-      A.note(98, { a: 0.3, d: 2, g: 0.14 });
-    } else q.go = dt;
-  }
-  G.slack = G.strain = 0;
-  const to = (key, v, rate) => (G[key] = (G[key] || 0) + (v - (G[key] || 0)) * Math.min(1, dt * rate));
   if (!q.go) {
-    // It hangs level at the end of the line, and blinks once, in its own time.
-    q.look += dt;
-    const u = q.look / LOOK[n];
-    q.blink = Math.sin(clamp((u - 0.45) / 0.3, 0, 1) * Math.PI);
-    to("ten", 0.5, 4);
-    to("jx", 0, 3);
-    if (n === 2) to("hook", BOAT, 3);
-    if (u >= 1) q.go = dt;
-    return true;
-  }
-  if (!G.ph) {
+    if (n === 0 ? q.t < 0.9 : G.leap || G.hook > (n === 1 ? q.from / 2 : BOAT)) return false;
+    // It leaves for deeper water, and turns round if it has to. `round` is how far its nose was up.
+    if (o.dir < 0) o.round = Math.max(0.01, o.rot);
+    o.dir = 1;
     G.ph = "run";
     G.phT = 99;
-    q.blink = 0;
     A.note(150, { to: 60, d: 0.7, g: 0.2, type: "triangle" });
     buzz([60, 40, 90]);
     say(n ? "And there it goes." : "It is not stopping.", RUN[n] + 1);
@@ -198,11 +170,13 @@ export function breakaway(dt) {
   q.go += dt;
   const u = q.go / RUN[n],
     was = G.hook;
+  if (o.round && o.head < 0.03) o.round = 0;
   // Down and away, faster and faster, until the line has nothing left to give
+  G.slack = G.strain = 0;
   G.sta = 1;
-  G.hook = Math.min(G.hook + dt * (n ? 4 + 9 * u : 3 + 4 * u), floorAt(G.hx) - 1);
-  G.jx = (G.jx || 0) + dt * W * (n ? 0.15 + 0.5 * u : 0.02 + 0.2 * u);
-  to("ten", u > 0.8 ? 1 : lerp(0.6, 0.86, u), 5);
+  G.hook = Math.min(G.hook + dt * (n ? 1 + 11 * u : 3 + 4 * u), floorAt(G.hx) - 1);
+  G.jx = (G.jx || 0) + dt * W * (n ? 0.03 + 0.55 * u : 0.02 + 0.2 * u);
+  G.ten += ((u > 0.8 ? 1 : lerp(0.6, 0.86, u)) - G.ten) * Math.min(1, dt * 5);
   if ((G.tick -= dt * (was < G.hook ? 1 : 0.6)) <= 0) {
     A.tick(G.ten + u * 0.5);
     G.tick = 0.07;
@@ -219,15 +193,15 @@ export function offTheLine(o) {
   gotLoose();
   o.hooks = S.one.hooks.length;
   // out to where the water is deepest
-  Object.assign(o, { leave: true, v: 40, dir: 1 });
+  Object.assign(o, { leave: true, v: 40, dir: 1, round: 0 });
   G.visit = G.part = null;
   save();
 }
 // How much of it the lamp shows, and its eye, from one moment to the next
 export function veil(o, dt) {
   const q = G.part,
-    on = o.st === "hooked",
-    seen = !on || q?.n === 0 ? 0 : q?.n === 1 ? (q.look || q.go ? 1 : clamp(1.7 - (2 * G.hook) / q.from, 0, 0.7)) : 1;
+    // The second time, its face comes into the light on the way up.
+    seen = o.st !== "hooked" || q?.n === 0 ? 0 : q?.n === 1 && !q.go ? clamp((0.95 - G.hook / q.from) / 0.35, 0, 1) : 1;
   o.seen = (o.seen || 0) + (seen - (o.seen || 0)) * Math.min(1, dt * 2.2);
   if ((o.wink = (o.wink ?? 3) - dt) < -0.3) o.wink = R(3, 6);
   o.blink = o.wink < 0 ? Math.sin((o.wink / -0.3) * Math.PI) : 0;

@@ -1050,15 +1050,19 @@ export function drawProwler(c, L, dots, { a, dim }, draw) {
 
 /* ----- The One That Got Away in dark water ----- */
 // A shape with one eye, half shut, and the light on its hooks. `seen` is how much of it the lamp shows.
-export function drawVeteran(c, L, dots, { a, seen = 0, blink = 0 }, draw) {
-  apart(c, L, dots, a * 0.9 * (1 - seen * 0.6), (q) => draw(q, "flat", "#081430"));
-  apart(c, L, dots, a * seen, (q) => draw(q, "color", null));
-  const [x, y, r] = [0.272 * L, -0.08 * L, 0.022 * L * (1 - blink)];
-  c.globalAlpha = a * (1 - seen);
-  c.beginPath();
-  c.ellipse(x, y, 0.036 * L, r, 0.12, 0, TAU);
-  paint(c, "#f6edc8");
-  c.beginPath();
-  c.ellipse(x + 0.01 * L, y, 0.016 * L, r, 0, 0, TAU);
-  paint(c, "#081430");
+// `draw` paints its side, and `round` turns what is painted the way it faces.
+const DARK = "#081430";
+export function drawVeteran(c, L, dots, { a, seen = 0, blink = 0 }, draw, round) {
+  const shape = (q, l) => {
+    draw(q, l, "flat", DARK);
+    const [x, y, r] = [0.272 * l, -0.08 * l, 0.022 * l * (1 - blink)];
+    q.beginPath();
+    q.ellipse(x, y, 0.036 * l, r, 0.12, 0, TAU);
+    paint(q, "#f6edc8");
+    q.beginPath();
+    q.ellipse(x + 0.01 * l, y, 0.016 * l, r, 0, 0, TAU);
+    paint(q, DARK);
+  };
+  apart(c, L, dots, seen > 0.98 ? 0 : a * 0.95 * (1 - seen * 0.6), (q) => round(q, shape));
+  apart(c, L, dots, a * seen, (q) => round(q, (p, l) => draw(p, l, "color", null)));
 }

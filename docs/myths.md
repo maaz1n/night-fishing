@@ -71,8 +71,8 @@ An old, heavy fish with a scarred back and other people's hooks in it. It gets a
 | Try | What happens |
 | --- | --- |
 | First | Only a dark shape shows. One long run, and the line goes. |
-| Second | It comes halfway up, its face in the light and your first hook in its lip. It looks at you, and leaves. |
-| Third | It comes right up to the boat, takes a good look at you, and leaves. |
+| Second | It comes halfway up, its face in the light and your first hook in its lip, and then it leaves. |
+| Third | It comes right up to the boat, and leaves. |
 | Fourth | All three hooks in its lip are yours. The hardest fight outside the legends, and one that can be won. |
 
 - It comes in any water, to a hook at 8 m or deeper. `one` in the save counts down the catches until it does (`wait`): 6 to start with, once a player has 12 catches, then 3 to 5 after it gets away, and 14 to 24 after it is landed.
