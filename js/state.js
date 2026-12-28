@@ -63,7 +63,9 @@ const fresh = () => ({
   full2: false,
   finished: [], // the waters whose pages are finished and rewarded
   lseen: [], // lures looked at in Gear, so the rest are marked new
-  hunt: {}, // for each hidden kind not yet sketched, how many fish have come to its lure instead
+  // for each hidden or rare kind not yet sketched, how many tries at it have brought something else
+  hunt: {},
+  signs: {}, // for each kind with a habit, how many times it has been met and not caught
   // the Night Journal: for each thing that has passed by, how many times (n), the water (loc) and the
   // time (at) it was first seen, whether joining in added a line (more), and whether it has been read
   journal: {},

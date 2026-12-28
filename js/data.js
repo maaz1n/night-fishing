@@ -82,7 +82,7 @@ const WATERS = [
   {
     name: "Glass Lake",
     floor: 42,
-    need: 12,
+    need: 11,
     cost: 650,
     mult: 2.8,
     legend: "meteors",

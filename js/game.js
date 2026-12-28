@@ -35,6 +35,7 @@ import { passStep, rowPast } from "./passing.js";
 import { companionStep, react, pat, underCompanion } from "./companion.js";
 import { encounter, lureReach, peek } from "./lures.js";
 import { callOff, curious, followed, hideStep, pretend, prowl, scent, tempted, travelStep, watched } from "./prowl.js";
+import { considering, fromReeds, habitStep, holdsBack, persuaded, stirred } from "./habits.js";
 import { guest, meetNothing, meetTraveller } from "./myths.js";
 
 /* ---------- Rules ---------- */
@@ -266,7 +267,7 @@ function lifted() {
     }
     G.rus = null;
     G.rusT = R(4, 7);
-    const f = better(d, 2),
+    const f = fromReeds(d, at) || better(d, 2),
       o = f && addFish(false, d, f);
     if (o) {
       G.techAt = G.t;
@@ -335,6 +336,7 @@ function lifted() {
 }
 function raiseOn() {
   if (G.mode !== "wait" || UI.open) return;
+  if (!G.up) G.rest = G.hung || 0; // how long it had been still
   G.up = true;
   G.upT = 0;
   G.lift = 0;
@@ -343,7 +345,7 @@ function raiseOn() {
 function raiseOff() {
   if (!G.up) return;
   G.up = false;
-  if (G.mode === "wait" && G.lift > 0.35 && !lifted() && !(G.jigCd > 0)) {
+  if (G.mode === "wait" && G.lift > 0.35 && !stirred() && !lifted() && !(G.jigCd > 0)) {
     G.jig = 2.8;
     G.jigCd = 4.5;
     G.ring = 1;
@@ -434,8 +436,9 @@ function step(dt) {
     if (G.wxT <= 0 && G.mode !== "card" && !UI.open) {
       if (G.wx !== "clear") setWx("clear");
       else {
-        // on the ferry route nobody waits long for a legend they have not met
-        const due = S.loc >= CH2 && G.wxN > 0 && !legendMet();
+        // on the ferry route nobody waits long for a legend they have not met, and nor do they for
+        // one that has to be met more than once
+        const due = G.wxN > 0 && !legendMet() && (S.loc >= CH2 || holdsBack(legendHere()));
         const k = due || Math.random() < 0.4 ? w.legend : pick(["rain", "mist", "meteors", "glow"]);
         G.wxN = k === w.legend ? 0 : (G.wxN || 0) + 1;
         setWx(k);
@@ -461,6 +464,7 @@ function step(dt) {
     comeMoonlit();
   travelStep(dt);
   hideStep(dt);
+  habitStep(dt);
   if (S.peek === 1 && !UI.open && !G.fading) peek();
   // bottle
   if (G.mode !== "title" && G.mode !== "cross") {
@@ -703,13 +707,14 @@ function step(dt) {
   A.music();
   UI.tick(dt);
 }
-const legendMet = () => FISH.some((f) => f.w === S.loc && f.r === 3 && S.sp[f.id]);
+const legendHere = () => FISH.find((f) => f.w === S.loc && f.r === 3),
+  legendMet = () => !!S.sp[legendHere().id];
 // fish are shy right under the boat: 0 at 4.5 m, rising to 1 at the surface
 const hull = () => clamp(1 - G.hook / 4.5, 0, 1);
 function hookLogic(dt) {
-  const passer = curious(dt) || tempted();
+  const passer = curious(dt) || tempted() || persuaded();
   if (passer) return lureIn(passer);
-  if (watched()) return;
+  if (watched() || considering()) return;
   if (wayLogic(dt)) return;
   if (!G.cur && S.loc === 2) {
     if (G.up || G.wait < 0.4) return;
@@ -718,7 +723,7 @@ function hookLogic(dt) {
     let b = null,
       v = -1e9;
     for (const o of G.fish) {
-      if (o.st !== "swim" || o.shy > 0 || o.leave || o.x < -10 || o.x > W + 10) continue;
+      if (o.st !== "swim" || o.shy > 0 || o.leave || o.x < -10 || o.x > W + 10 || holdsBack(o.f)) continue;
       const D = Math.hypot(o.x - G.hk, (o.d - G.hook) * PPM);
       if (D > sense(S.up.lure) * 2.6 * lureReach()) continue;
       const q =
@@ -755,7 +760,7 @@ function hookLogic(dt) {
     let best = null,
       bd = 1e9;
     for (const o of G.fish) {
-      if (o.st !== "swim" || o.shy > 0 || o.leave) continue;
+      if (o.st !== "swim" || o.shy > 0 || o.leave || holdsBack(o.f)) continue;
       const D =
         Math.hypot(o.x - G.hk, (o.d - G.hook) * PPM) *
         (guest(o) ? 0.6 : heedless(o)) *
@@ -800,7 +805,7 @@ function hookLogic(dt) {
       let o = null,
         bd = 1e9;
       for (const q of G.fish) {
-        if (q.st !== "swim" || q.shy > 0 || q.leave) continue;
+        if (q.st !== "swim" || q.shy > 0 || q.leave || holdsBack(q.f)) continue;
         const dd = Math.abs(q.d - G.hook) * heedless(q);
         if (dd < 5 + Math.max(0, G.wait - 7) * 1.5 && q.x > -60 && q.x < W + 60 && dd < bd) {
           bd = dd;
@@ -1531,6 +1536,7 @@ function land() {
   if (isNew) {
     S.sp[f.id] = { n: 1, best: cm, w: 0 };
     delete S.hunt[f.id];
+    delete S.signs[f.id];
   }
   else {
     e.n++;
