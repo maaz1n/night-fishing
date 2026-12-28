@@ -82,7 +82,7 @@ const WATERS = [
   {
     name: "Glass Lake",
     floor: 42,
-    need: 12,
+    need: 11,
     cost: 650,
     mult: 2.8,
     legend: "meteors",
@@ -118,7 +118,7 @@ const WATERS = [
   {
     name: "Ember Reef",
     floor: 56,
-    need: 18,
+    need: 17,
     cost: 1600,
     mult: 4.5,
     legend: "glow",
@@ -155,7 +155,7 @@ const WATERS = [
   {
     name: "The Long Deep",
     floor: 75,
-    need: 26,
+    need: 23,
     cost: 3200,
     mult: 7,
     legend: "meteors",
@@ -192,7 +192,7 @@ const WATERS = [
   {
     name: "Moonflower Bay",
     floor: 40,
-    need: 32,
+    need: 29,
     cost: 4000,
     goal: 4,
     task: "Wait just under an open flower until the lights come.",
@@ -231,7 +231,7 @@ const WATERS = [
   {
     name: "Sunken City",
     floor: 62,
-    need: 38,
+    need: 35,
     cost: 13000,
     goal: 4,
     task: "Lower past a lit window, then hold Raise through its light.",
@@ -271,7 +271,7 @@ const WATERS = [
   {
     name: "Aurora Sound",
     floor: 110,
-    need: 44,
+    need: 41,
     cost: 16000,
     goal: 5,
     task: "Follow the ribbon with your hook for a few seconds.",

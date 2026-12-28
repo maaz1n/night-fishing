@@ -80,6 +80,7 @@ An old, heavy fish with a scarred back and other people's hooks in it. It gets a
 - The first three times nothing the player does makes the line snap or go slack for good, and no message tells them what they did wrong. The second and third time it is their reeling that brings it up. Only the hook is lost. This is `G.part`, in `js/got-away.js`.
 - Pull too hard on one of those and the line slips instead: it runs out a little over half a second. On Easy it does the same with every fish.
 - When it runs it turns round where there is room for it, levels out near the bottom and follows it, and keeps going until it is out of the picture.
+- While it is about, a legend does not stop to look at the hook, and a lift does not bring anything else.
 - After that it is a fight like any other. Each time it gets away from then on (`more` in the save) it starts more tired and tires sooner, up to four times over.
 - On Easy it gets away three times as well, and then it cannot.
 - The hooks it has kept are in the save (`hooks`), with the water and the time. Its page lists them. So does its place in Myths before it is landed, and the outline there has them in its lip. The feathered fly in its back was there before.

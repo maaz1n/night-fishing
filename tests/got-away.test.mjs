@@ -32,7 +32,7 @@ const scene = await import("../js/scene.js");
 const myths = await import("../js/myths.js");
 const { smallTalk } = await import("../js/small-talk.js");
 const { rng } = await import("../js/util.js");
-const { BY, LEVELS, WATERS } = await import("../js/data.js");
+const { BY, FISH, LEVELS, WATERS } = await import("../js/data.js");
 const initial = structuredClone(G);
 let cards = [];
 UI.card = (e) => cards.push(e);
@@ -145,6 +145,27 @@ test("moving the hook does not put it off, and a bite nobody answers is not its 
   assert.ok(until(() => G.mode === "wait", 4) != null);
   assert.ok(until(() => G.mode === "bite", 25) != null);
   assert.equal(G.cur, o);
+});
+
+test("a legend does not come to look while it is about, nor does a lift bring anything else", () => {
+  for (const loc of WATERS.keys()) {
+    const s = start({ loc, seed: loc + 2 }),
+      legend = FISH.find((f) => f.w === loc && f.r === 3);
+    s.signs[legend.id] = 1;
+    wait();
+    assert.ok(until(() => G.visit?.t > 1, 9) != null);
+    const o = it(),
+      other = scene.addFish(false, G.hook, legend);
+    Object.assign(other, { legend: true, spied: true, x: G.hk + 60 });
+    game.raiseOn();
+    until(() => false, 0.6);
+    game.raiseOff();
+    assert.ok(until(() => G.mode === "bite", 25, () => {
+      assert.ok(!G.cur || G.cur === o, `${loc}`);
+      assert.doesNotMatch(UI.say, /stopped to look|Here it comes\./);
+    }) != null, `${loc}`);
+    assert.equal(G.cur, o);
+  }
 });
 
 test("bring the line up and it goes, and comes back to the next one", () => {

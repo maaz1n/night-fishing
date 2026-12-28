@@ -264,7 +264,8 @@ function render() {
       );
     }
     if (o.legend) {
-      c.globalAlpha = 0.35 + 0.15 * Math.sin(t * 2);
+      // it shines more while it is taking an interest
+      c.globalAlpha = 0.35 + 0.15 * Math.sin(t * 2) + 0.4 * (o.keen || 0);
       const q = c.createRadialGradient(0, 0, 4, 0, 0, L * 0.8);
       q.addColorStop(0, "#fff3c8");
       q.addColorStop(1, "rgba(255,243,200,0)");

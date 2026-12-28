@@ -1,6 +1,7 @@
 import { PPM, WATERS, RW, TROPHY, FISH, litOf, LINE, WX } from "./data.js";
 import { newLook } from "./looks.js";
 import { S, G } from "./state.js";
+import { HABITS, holdsBack } from "./habits.js";
 import { $, R, clamp, lerp, pick, TAU } from "./util.js";
 import { A } from "./audio.js";
 import { toast, UI } from "./ui.js";
@@ -152,6 +153,8 @@ function choose(d, force, at = G.hk) {
   const c = [];
   for (const f of FISH) {
     if (f.w !== S.loc || f.r === 3 || d < f.d0 || d > f.d1 || homeward(f, at)) continue;
+    // one with a habit is about, but does not come to just any hook
+    if (force && holdsBack(f)) continue;
     let w = RW[f.r];
     if (f.r) w *= 1 + l * 0.16 * f.r;
     if (f.r) w *= 1 + farOut(at) * 0.15;
@@ -311,7 +314,8 @@ function setWx(k) {
       const L = FISH.find((f) => f.w === S.loc && f.r === 3);
       // it keeps to its own water, which may be a row away
       const far = Math.min(LINE[S.up.line], WATERS[S.loc].floor - 0.6);
-      const d = R(L.d0, Math.max(L.d0 + 0.5, Math.min(L.d1, Math.max(far, L.d0 + 0.5))));
+      const [d0, d1] = HABITS[L.id].at || [L.d0, L.d1],
+        d = R(d0, Math.max(d0 + 0.5, Math.min(d1, Math.max(far, d0 + 0.5))));
       const o = addFish(false, d, L);
       o.legend = true;
       o.v = 16;
@@ -319,7 +323,7 @@ function setWx(k) {
         () =>
           G.fish.includes(o) &&
           toast(
-            `Something large is moving at ${Math.round(d)} m${homeward(L, G.hk) > 0 ? ", out in deeper water" : ""}.`,
+            `Something large is moving${holdsBack(L) ? "" : ` at ${Math.round(d)} m`}${homeward(L, G.hk) > 0 ? ", out in deeper water" : ""}.`,
           ),
         3200,
       );

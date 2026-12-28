@@ -63,7 +63,9 @@ const fresh = () => ({
   full2: false,
   finished: [], // the waters whose pages are finished and rewarded
   lseen: [], // lures looked at in Gear, so the rest are marked new
-  hunt: {}, // for each hidden kind not yet sketched, how many fish have come to its lure instead
+  // for each hidden or rare kind not yet sketched, how many tries at it have brought something else
+  hunt: {},
+  signs: {}, // the legends that have been seen going by, and not caught yet
   // the Night Journal: for each thing that has passed by, how many times (n), the water (loc) and the
   // time (at) it was first seen, whether joining in added a line (more), and whether it has been read
   journal: {},
@@ -202,6 +204,7 @@ const G = {
   spot: null, // what it found
   visit: null, // the One That Got Away, from when the other fish clear off until it is hooked or gone
   part: null, // the part it plays on the line, until it can be landed
+  hung: 0, // how long the hook has hung still
   mate: null, // the companion: its mood and how it sits
   patting: false, // a finger is down on it
 };
