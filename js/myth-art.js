@@ -833,6 +833,28 @@ const rays = (c, list, wide, alpha) => {
   }
   thread(c, "#d9a08a", wide, alpha);
 };
+// One tooth that never fitted. It grows out of the gap as well.
+const TOOTH = lip(0.408);
+function tooth(c) {
+  c.translate(TOOTH[0], TOOTH[1] + 0.002);
+  c.rotate(-0.36);
+  c.beginPath();
+  c.moveTo(-0.0125, 0);
+  c.bezierCurveTo(-0.0125, -0.014, -0.006, -0.026, 0.003, -0.031);
+  c.bezierCurveTo(0.009, -0.024, 0.0125, -0.012, 0.0125, 0);
+  c.quadraticCurveTo(0, 0.0035, -0.0125, 0);
+  paint(c, "#fbf3dc");
+  // shade down one side
+  c.clip();
+  c.beginPath();
+  c.moveTo(0.003, -0.034);
+  c.quadraticCurveTo(0.006, -0.014, 0.004, 0.006);
+  c.lineTo(0.02, 0.006);
+  c.lineTo(0.02, -0.034);
+  paint(c, "#dccda6", 0.8);
+}
+// In dark water its hooks still catch the light.
+const glinting = (k) => (k.flat && k.pose?.glint ? { ...k, flat: false, shape: true } : k);
 const gotaway = {
   eye: [0.272, -0.088, 0.05],
   body(c) {
@@ -988,32 +1010,28 @@ const gotaway = {
       c.quadraticCurveTo(0.274, 0.026, 0.268, 0);
       thread(c, "#2c1a33", 0.0125);
     }
-    // The hooks come out of the gap between its lips, so they go over the lower half of that line. In dark
-    // water they still catch the light.
-    const lit = k.flat && k.pose?.glint ? { ...k, flat: false, shape: true } : k,
-      n = k.pose?.hooks ?? KEPT.length;
-    kept(c, lit, FLY, 3);
-    for (const i of [1, 2, 0]) if (i < n) kept(c, lit, KEPT[i], i);
-    if (k.flat) return;
-    // One tooth that never fitted. It grows out of the gap as well.
-    c.save();
-    c.translate(0.408, grinAt(0.408) + 0.002);
-    c.rotate(-0.36);
-    c.beginPath();
-    c.moveTo(-0.0125, 0);
-    c.bezierCurveTo(-0.0125, -0.014, -0.006, -0.026, 0.003, -0.031);
-    c.bezierCurveTo(0.009, -0.024, 0.0125, -0.012, 0.0125, 0);
-    c.quadraticCurveTo(0, 0.0035, -0.0125, 0);
-    paint(c, "#fbf3dc");
-    // shade down one side
-    c.clip();
-    c.beginPath();
-    c.moveTo(0.003, -0.034);
-    c.quadraticCurveTo(0.006, -0.014, 0.004, 0.006);
-    c.lineTo(0.02, 0.006);
-    c.lineTo(0.02, -0.034);
-    paint(c, "#dccda6", 0.8);
-    c.restore();
+    kept(c, glinting(k), FLY, 3);
+    if (k.pose?.part !== "bare") gotaway.loose(c, k);
+  },
+  // What there is only one of, though its mouth goes round both sides. `spot` says where each goes while it
+  // is turning, and how wide it looks from there.
+  loose(c, k, spot) {
+    const n = k.pose?.hooks ?? KEPT.length,
+      put = ([x, y], side, yaw, draw) => {
+        c.save();
+        if (spot) {
+          const [to, wide] = spot(x, y, side, yaw);
+          c.translate(to, 0);
+          c.scale(wide, 1);
+          c.translate(-x, 0);
+        }
+        draw();
+        c.restore();
+      };
+    // The hooks come out of the gap between its lips, so they go over the lower half of that line. From the
+    // front there is one near each corner of its mouth and one in the middle.
+    for (const i of [1, 2, 0]) if (i < n) put(KEPT[i].at, [0, 1, -1][i], [0.3, -0.7, 0.7][i], () => kept(c, glinting(k), KEPT[i], i));
+    if (!k.flat) put(TOOTH, 1, -0.7, () => tooth(c));
   },
 };
 
@@ -1053,8 +1071,9 @@ export function drawProwler(c, L, dots, { a, dim }, draw) {
 // `draw` paints its side, and `round` turns what is painted the way it faces.
 const DARK = "#081430";
 export function drawVeteran(c, L, dots, { a, seen = 0, blink = 0 }, draw, round) {
-  const shape = (q, l) => {
-    draw(q, l, "flat", DARK);
+  const shape = (q, l, mode, part) => {
+    draw(q, l, "flat", DARK, part);
+    if (part?.spot) return;
     const [x, y, r] = [0.272 * l, -0.08 * l, 0.022 * l * (1 - blink)];
     q.beginPath();
     q.ellipse(x, y, 0.036 * l, r, 0.12, 0, TAU);
@@ -1064,5 +1083,5 @@ export function drawVeteran(c, L, dots, { a, seen = 0, blink = 0 }, draw, round)
     paint(q, DARK);
   };
   apart(c, L, dots, seen > 0.98 ? 0 : a * 0.95 * (1 - seen * 0.6), (q) => round(q, shape));
-  apart(c, L, dots, a * seen, (q) => round(q, (p, l) => draw(p, l, "color", null)));
+  apart(c, L, dots, a * seen, (q) => round(q, (p, l, mode, part) => draw(p, l, "color", null, part)));
 }

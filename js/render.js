@@ -242,7 +242,7 @@ function render() {
         head = o.head ?? (o.dir > 0 ? 0 : Math.PI);
       drawVeteran(
         c, L, DPR, o,
-        (q, l, mode, color) => drawFish(q, own, l, T, mode, color, o.pose),
+        (q, l, mode, color, part) => drawFish(q, own, l, T, mode, color, part ? { ...o.pose, part } : o.pose),
         (q, paint) => drawTurning(q, own, L, T, o.pose, head, o.tail ?? head, DPR, { over: 1, paint }),
       );
       c.restore();

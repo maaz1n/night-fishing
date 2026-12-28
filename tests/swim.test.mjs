@@ -5,7 +5,7 @@ Object.defineProperty(globalThis, "localStorage", { value: { getItem: () => null
 globalThis.matchMedia = () => ({ matches: false });
 const { newLife, dropFood, greet, swim, MEAL } = await import("../js/swim.js");
 const { drawFish } = await import("../js/fish.js");
-const { bend, wrap } = await import("../js/turn.js");
+const { bend, spotOn, wrap } = await import("../js/turn.js");
 
 const W = 390,
   H = 300,
@@ -360,6 +360,23 @@ test("a wrapped picture is itself side on, mirrored the other way and whole in b
     const [red, , blue, alpha] = dot(front, x, 40);
     assert.ok(alpha === 255 && red > 200 && blue === 0, `${x}: ${dot(front, x, 40)}`);
   }
+});
+
+test("what a fish has only one of is where it was side on, and in one place on the way round", () => {
+  const W = 272,
+    H = 100,
+    k = 100,
+    body = new Float32Array(W * H).fill(0.1),
+    at = (angle, side, yaw = 0) => spotOn(bend("fish", angle, angle, W, 1 / (2 * k)), body, W, H, k)(0.3, 0, side, yaw);
+  for (const side of [-1, 0, 1])
+    for (const yaw of [-0.7, 0, 0.7])
+      for (const [angle, way] of [[0, 1], [Math.PI, -1]]) {
+        const [x, wide] = at(angle, side, yaw);
+        assert.ok(Math.abs(x - way * 0.3) < 0.01 && Math.abs(wide - way) < 1e-6, `${x} ${wide}`);
+      }
+  // From the front, what is on either side of its mouth is on either side of the middle.
+  const [left, middle, right] = [1, 0, -1].map((side) => at(Math.PI / 2, side)[0]);
+  assert.ok(Math.abs(middle) < 0.01 && Math.abs(middle - left - 0.1) < 0.01 && Math.abs(right - middle - 0.1) < 0.01);
 });
 
 test("every pose of every kind can be drawn and leaves the canvas as it was", () => {

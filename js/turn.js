@@ -4,6 +4,7 @@ import { shine, solidOf } from "./moonlight.js";
 import { flank } from "./fins.js";
 import { POT } from "./finery.js";
 import { ORB } from "./legends.js";
+import { MYTH_ART } from "./myth-art.js";
 
 /* ---------- A fish on its way round ---------- */
 // drawFish only knows a fish from the side. Here that picture is wrapped round a rounded body,
@@ -293,9 +294,9 @@ export const turning = (head, tail) => Math.max(Math.sin(head), Math.sin(tail)) 
 // Draw a fish whose head and tail point where they do. `dots` is how many there are to a pixel.
 // In dark water it is a shape in one color with some of its own showing: `shade` has that color
 // (col) and how solid the shape (under) and the fish (over) are. One that is painted some other way brings
-// its own `paint`, which is given a canvas and a length.
+// its own `paint`, which is given a canvas, a length, and what to leave out or paint by itself.
 export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null) {
-  const paint = shade?.paint || ((q, l, mode) => drawFish(q, f, l, t, mode, null, pose)),
+  const paint = shade?.paint || ((q, l, mode, part) => drawFish(q, f, l, t, mode, null, part ? { ...pose, part } : pose)),
     under = shade?.under || 0;
   if (!turning(head, tail) || f.form === "ray") {
     c.save();
@@ -322,7 +323,9 @@ export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null
   side.setTransform(1, 0, 0, 1, 0, 0);
   side.clearRect(0, 0, W, H);
   side.setTransform(FINE, 0, 0, 1, W / 2, H / 2);
-  paint(side, k, "paper");
+  // What it has only one of would come out on both its sides, so that is painted afterwards.
+  const loose = MYTH_ART[f.o.fine]?.loose;
+  paint(side, k, "paper", loose ? "bare" : undefined);
   const from = side.getImageData(0, 0, W, H),
     to = sheet.createImageData(W, H);
   let sway;
@@ -333,7 +336,8 @@ export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null
     );
   }
   const bent = bend(f.form, head, tail, W, 1 / (k * FINE));
-  wrap(from.data, to.data, W, H, k * FINE, solid(f, k, W, H), bent, sway);
+  const thick = solid(f, k, W, H);
+  wrap(from.data, to.data, W, H, k * FINE, thick, bent, sway);
   // A taller fish may have been here before, and its last row must not show at the edge.
   sheet.clearRect(0, 0, W, sheet.canvas.height);
   sheet.putImageData(to, 0, 0);
@@ -357,4 +361,13 @@ export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null
   // The light around it stays as it is. Only the fish goes round.
   halo(c, f, L);
   c.drawImage(sheet.canvas, 0, 0, W, H, -w / 2, -h / 2, w, h);
+  if (loose) paint(c, L, "paper", { spot: spotOn(bent, thick.body, W, H, k) });
 }
+// Where a spot on the picture is now, and how wide something there looks. `side` is 1 for the side we see when it
+// faces right, -1 for the other and 0 for the middle. `yaw` is how far it sticks out sideways when it faces us.
+export const spotOn = ({ x, angle }, body, W, H, k) => (u, v, side, yaw) => {
+  const i = clamp(Math.round((u + WIDE) * k * FINE), 0, W - 1),
+    row = clamp(Math.round(v * k + H / 2), 0, H - 1),
+    sin = Math.sin(angle[i]);
+  return [x[i] - side * sin * body[row * W + i], Math.cos(angle[i] + yaw * sin)];
+};

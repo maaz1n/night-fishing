@@ -340,6 +340,11 @@ function drawKind(c, f, L, t, mode, col, pose) {
       wag = beat * 0.09 * (pose ? 0.35 + 0.7 * power + 0.8 * pose.turn : 1);
     // The body gives a little against each beat of the tail.
     if (pose) c.rotate(-Math.sin(t * 6 - 0.9) * 0.02 * power);
+    if (pose?.part?.spot) {
+      // only what does not go round with its side, as in turn.js
+      fine.loose(c, k, pose.part.spot);
+      return c.restore();
+    }
     const shared = !fine.body,
       see = o.sheer && !flat;
     if (see) {
