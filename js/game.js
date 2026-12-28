@@ -1,5 +1,5 @@
 import { settle, putUp } from "./aquarium.js";
-import { PPM, WATERS, CH2, FISH, RV, styleOf, leapsOf, POT, LEVELS, grip, sense, lightRadius } from "./data.js";
+import { PPM, WATERS, FISH, RV, styleOf, leapsOf, POT, LEVELS, grip, sense, lightRadius } from "./data.js";
 import { S, G } from "./state.js";
 import { save, applyPending } from "./save.js";
 import { R, clamp, lerp, pick, fmt, calm } from "./util.js";
@@ -35,7 +35,7 @@ import { passStep, rowPast } from "./passing.js";
 import { companionStep, react, pat, underCompanion } from "./companion.js";
 import { encounter, lureReach, peek } from "./lures.js";
 import { callOff, curious, followed, hideStep, pretend, prowl, scent, tempted, travelStep, watched } from "./prowl.js";
-import { considering, fromReeds, habitStep, holdsBack, persuaded, stirred } from "./habits.js";
+import { considering, habitStep, holdsBack, instead, persuaded, stirred, won } from "./habits.js";
 import { guest, meetNothing, meetTraveller } from "./myths.js";
 
 /* ---------- Rules ---------- */
@@ -267,7 +267,7 @@ function lifted() {
     }
     G.rus = null;
     G.rusT = R(4, 7);
-    const f = fromReeds(d, at) || better(d, 2),
+    const f = won(d, at) || better(d, 2),
       o = f && addFish(false, d, f);
     if (o) {
       G.techAt = G.t;
@@ -336,7 +336,6 @@ function lifted() {
 }
 function raiseOn() {
   if (G.mode !== "wait" || UI.open) return;
-  if (!G.up) G.rest = G.hung || 0; // how long it had been still
   G.up = true;
   G.upT = 0;
   G.lift = 0;
@@ -436,9 +435,8 @@ function step(dt) {
     if (G.wxT <= 0 && G.mode !== "card" && !UI.open) {
       if (G.wx !== "clear") setWx("clear");
       else {
-        // on the ferry route nobody waits long for a legend they have not met, and nor do they for
-        // one that has to be met more than once
-        const due = G.wxN > 0 && !legendMet() && (S.loc >= CH2 || holdsBack(legendHere()));
+        // nobody waits long for a legend they have not caught, as it has to be met more than once
+        const due = G.wxN > 0 && !legendMet();
         const k = due || Math.random() < 0.4 ? w.legend : pick(["rain", "mist", "meteors", "glow"]);
         G.wxN = k === w.legend ? 0 : (G.wxN || 0) + 1;
         setWx(k);
@@ -558,7 +556,7 @@ function step(dt) {
   gather();
   // the lamp, once it has hung still for a moment
   if (m !== "wait" || G.up || G.hold) G.hung = 0;
-  else G.hung = (G.hung || 0) + dt;
+  else G.hung += dt;
   const lamp = G.hung > 1 ? { x: G.hk, d: G.hook, r: lampR() } : null;
   for (let i = G.fish.length - 1; i >= 0; i--) {
     const o = G.fish[i];
@@ -707,8 +705,7 @@ function step(dt) {
   A.music();
   UI.tick(dt);
 }
-const legendHere = () => FISH.find((f) => f.w === S.loc && f.r === 3),
-  legendMet = () => !!S.sp[legendHere().id];
+const legendMet = () => FISH.some((f) => f.w === S.loc && f.r === 3 && S.sp[f.id]);
 // fish are shy right under the boat: 0 at 4.5 m, rising to 1 at the surface
 const hull = () => clamp(1 - G.hook / 4.5, 0, 1);
 function hookLogic(dt) {
@@ -853,7 +850,7 @@ const technique = () =>
   (S.loc === 3 && Math.abs(current(G.hook)) > 0.35);
 function lureIn(o) {
   // the hidden kind may come instead, and the other swims on
-  o = encounter(o, technique()) || o;
+  o = encounter(o, technique()) || instead(o) || o;
   if (Math.abs(current(G.hook)) > 0.35) {
     o.q = Math.max(o.q, Math.random());
     learnt();

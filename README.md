@@ -4,7 +4,7 @@ A calm one-thumb fishing game for the browser, made for phones. Lower a line fro
 
 **[Play it here](https://maaz1n.github.io/night-fishing/)**. It can be installed to your home screen and works offline.
 
-In the first two waters the sketchbook gives clues instead of depths for the rarer fish, and the rarest only bite when you have worked out what they want.
+The sketchbook gives clues instead of depths for the rarer fish. Each water has its own way of fishing, and its rarest fish only come to that.
 
 Any catch or tank can be made into a postcard to save or send.
 

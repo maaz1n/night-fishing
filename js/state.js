@@ -65,7 +65,7 @@ const fresh = () => ({
   lseen: [], // lures looked at in Gear, so the rest are marked new
   // for each hidden or rare kind not yet sketched, how many tries at it have brought something else
   hunt: {},
-  signs: {}, // for each kind with a habit, how many times it has been met and not caught
+  signs: {}, // the legends that have been seen going by, and not caught yet
   // the Night Journal: for each thing that has passed by, how many times (n), the water (loc) and the
   // time (at) it was first seen, whether joining in added a line (more), and whether it has been read
   journal: {},
@@ -200,6 +200,7 @@ const G = {
   nookT: 8, // how much longer the line has to be down before the Nothing may be there
   seek: false, // whether render.js is to look for somewhere it could hide
   spot: null, // what it found
+  hung: 0, // how long the hook has hung still
   mate: null, // the companion: its mood and how it sits
   patting: false, // a finger is down on it
 };

@@ -1,44 +1,51 @@
 # Clues and habits
 
-The first few kinds in a water come easily. The last few have to be worked out. So far this covers Lantern Cove and Reed Marsh. The other waters work as before: the sketchbook gives a depth, and anything may bite there.
+The first few kinds in a water come easily. The last few have to be worked out.
 
 - **Common kinds** are unchanged. The sketchbook gives their depth.
 - **Uncommon kinds** bite as before, but the sketchbook has a clue about where they live instead of a depth.
-- **Rare kinds and legends** also have a habit. They swim about, but take no hook until it is met.
+- **Rare kinds and legends** only come to their water's own way of fishing until they have been caught.
 
-Once a kind has been caught, its page gives the depth and it bites like any other. A rare kind's habit goes on working after that. Kinds already in an older save are not affected.
+Once a kind has been caught, its page gives the depth and it bites like any other. Kinds already in an older save are not affected.
 
-| Kind | What it wants |
-| --- | --- |
-| Patchwork Flounder | Rest the hook for 2 seconds within 3 m of the bottom, in its own water, then lift it a little |
-| Teapot Puffer | Lift the hook beside a rustle at 12 m or deeper, in its own water |
-| The Harbour Master | In the rain, hang the hook within 1.6 m of its depth and keep it still for 7 seconds |
-| Grandmother Pike | In the mist, lift the hook twice within 2.5 m of her depth, no more than 9 seconds apart |
+## One way for each water
+
+Players should not have to read much, so there is one thing to learn in each water. A line about it shows on the way in, and it is under Waters. The rare kind and the legend both come to it.
+
+| Water | Its way | Rare kind | Legend |
+| --- | --- | --- | --- |
+| Lantern Cove | Stop in the right place | Patchwork Flounder, at the bottom | The Harbour Master |
+| Reed Marsh | Lift the hook beside a rustle | Teapot Puffer | Grandmother Pike, for a lift near her |
+| Glass Lake | Keep still | Crystal Sturgeon | The Winter Queen |
+| Ember Reef | Stop in a current | Lace Ray, in the deepest one | The Sunken Sun, in the deepest one |
+| The Long Deep | Lift the hook to brighten it | Star Ray | The Moon's Twin |
+| Moonflower Bay | Wait under an open flower | Lacewing Skate | The Lamplighter |
+| Sunken City | Rise through a lit window | Porcelain Catfish | The Bell Keeper |
+| Aurora Sound | Stay in the ribbon | Ribbon Oarfish | The Ferryman |
+
+Clues are a sentence long and say where to go more than what to do.
 
 ## Rare kinds
 
-- Doing the right thing brings the flounder 20% of the time and the puffer 25%, more with a lure that favours them. Until it is caught, the sixth try always brings it. `hunt` in the save counts the tries, as it does for hidden kinds.
+- It has to be done at the kind's own depth, over its own sea bed.
+- It brings the rare kind 25% of the time, and always by the sixth try. In Lantern Cove, Glass Lake and Ember Reef, where every fish that comes is a try, it is 14% and the tenth. A lure that favours the kind helps. `hunt` in the save counts the tries, as it does for hidden kinds.
 - If it gets away the count stays as it was, so one that was promised is still promised.
-- When the flounder does not come, a message says that something shifted in the sand.
-- One that is near a hook it does not want says so, at most every 45 seconds.
 
 ## Legends
 
-- The first time one is seen, it only goes by. That puts a clue on its page. It has to be on the screen for two and a half seconds.
-- After that it can be caught whenever its weather comes. Nothing else takes the hook while it is making up its mind, and once its habit is met it always comes.
-- Until it is caught, the message about it does not give a depth, and nor does Bea's letter.
-- Until it is caught, its weather comes at least every second time the weather changes.
-
-## Plainer clues
-
-`signs` in the save counts how often a kind has been met and not caught. After three, its page says plainly what to do. Catching it clears the count.
+- The first time one is seen, for two and a half seconds, it only goes by. That puts a clue on its page. `signs` in the save remembers it.
+- After that it can be caught whenever its weather comes, and it always comes to the right thing.
+- The Harbour Master, the Winter Queen and the Sunken Sun want a hook within 2.5 m of their depth that hangs still for 5 seconds. They stop and shine more while they look, and nothing else takes the hook.
+- Grandmother Pike and the Moon's Twin come to one lift within 4 m of their depth.
+- The Lamplighter, the Bell Keeper and the Ferryman come when a flower, a window or the ribbon is used within 8 m of their depth. Windows light up beside the Bell Keeper, and the Ferryman brings the ribbon with it.
+- Until it is caught, the message about it does not give a depth, and nor does Bea's letter. Its weather comes at least every second time the weather changes.
 
 ## Opening the next water
 
-Glass Lake needs 11 sketches instead of 12. The first two waters have 12 common and uncommon kinds between them, so nobody needs a rare one or a legend to move on.
+Each water has six common and uncommon kinds. The number of sketches each water needs, from Glass Lake on, is one less than all of those before it, so nobody needs a rare kind or a legend to move on.
 
 ## How long it takes
 
-In a simulation with the right depths, the right habits and good reactions, all eight kinds took about 10 minutes in Lantern Cove and 13 in Reed Marsh (medians). They took 6 and 11 before. Someone who has to work out the clues will take longer. A player who never tries the habits still gets the six easier kinds in about 5 minutes, but never the rare one.
+In a simulation, a player with good reactions who did only what each water's line says took a median of 7 to 12 minutes to catch all eight kinds in a water, with a few runs over 20. The first six took 3 to 6. Most of the rest goes on the legend, whose weather has to come twice. Someone who never used the way of a water did not catch its rare kind or its legend, unless by drifting into a flower's light or the ribbon.
 
 The clues and rules are in `js/habits.js`. The tests are in `tests/habits.test.mjs`.

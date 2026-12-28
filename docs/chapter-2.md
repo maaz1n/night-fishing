@@ -23,13 +23,13 @@ Bea's first ferry letter then opens on its own, with a ticket inside. The museum
 
 | Water | Sketches | Price | Depth | How to see the procession | What brings the next letter |
 | --- | --- | --- | --- | --- | --- |
-| Moonflower Bay | 32 | 4,000 | 40 m | Stop just under an open flower and wait in its light | Four kinds and the ninth light |
-| Sunken City | 38 | 13,000 | 62 m | Go down past a lit window, then raise back through its light | Four kinds and the stop under the landing bell |
-| Aurora Sound | 44 | 16,000 | 110 m | Follow the drifting ribbon for a few seconds | Five kinds and the lights scattering at the lantern, which also unlock the crossing |
+| Moonflower Bay | 29 | 4,000 | 40 m | Stop just under an open flower and wait in its light | Four kinds and the ninth light |
+| Sunken City | 35 | 13,000 | 62 m | Go down past a lit window, then raise back through its light | Four kinds and the stop under the landing bell |
+| Aurora Sound | 41 | 16,000 | 110 m | Follow the drifting ribbon for a few seconds | Five kinds and the lights scattering at the lantern, which also unlock the crossing |
 
 Sightings are optional: they only move the story on. The sketches and sighting can happen in either order. The first successful technique pauses fishing for six seconds. Once the ferry letters have started, the sketch goes to Bea and Ansel at the end of the scene. An approaching legend or moonlit fish stays on the line. If the sighting brings a letter, it opens when the player returns to the surface, even with an empty hook. Waters records the sighting, and Letters shows what brings the next one.
 
-No price needs a legend. Each water has six common and uncommon kinds within reach of a 55 m line, which anyone who has met The Moon's Twin already owns, so the story's own goals never need an upgrade, a rare fish or a legend. A legend not yet sketched brings its weather by the second change of weather in a visit.
+No price needs a rare fish or a legend. Those have to be won over first, as [habits.md](habits.md) explains. Each water has six common and uncommon kinds within reach of a 55 m line, which anyone who has met The Moon's Twin already owns, so the story's own goals never need an upgrade, a rare fish or a legend. A legend not yet sketched brings its weather by the second change of weather in a visit.
 
 The boat rows between the shore and deep water, as it does everywhere, and the depths in the table are at the deep end. Moonflower Bay slopes gently, Sunken City goes down in a step, and Aurora Sound falls away fastest of all. Flowers, windows and finds only appear where the hook can reach, wherever the boat is. The landing bell stands at the deep end. In `js/data.js`, `slope` is the shape of the sea bed and `homes` is how deep the sea bed has to be for each kind. Rowing is in `js/game.js` and the sea bed in `js/scene.js`. They stay where they are as the boat rows, so a hook has to be in a flower's or a window's light, or beside a find, for it to answer.
 

@@ -1,4 +1,4 @@
-// Clues and habits. Run with node --test tests/habits.test.mjs. No browser, audio or storage.
+// Clues, and what each water's rare kind and legend come to. Run with node --test tests/habits.test.mjs. No browser, audio or storage.
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -25,7 +25,7 @@ const { G } = state;
 const { UI } = await import("../js/ui.js");
 const game = await import("../js/game.js");
 const scene = await import("../js/scene.js");
-const { HABITS, TRIES, holdsBack, clueTo } = await import("../js/habits.js");
+const { HABITS, holdsBack, clueTo } = await import("../js/habits.js");
 const { rng } = await import("../js/util.js");
 const { FISH, BY, WATERS } = await import("../js/data.js");
 const initial = structuredClone(G);
@@ -34,16 +34,16 @@ function start(loc = 0, seed = 1, at = 0.85) {
   Math.random = rng(seed);
   state.resetSave();
   const s = state.S;
-  Object.assign(s, { letters: 1, open: 2, sent: 3, loc, caught: 9, sound: false, music: false, vibrate: false });
-  Object.assign(s.up, { line: loc + 1, lure: 1, reel: 1, lamp: 1 });
-  Object.assign(G, structuredClone(initial), { mode: "idle", up: false, note: null, fading: null, snubT: 0, rest: 0 });
+  Object.assign(s, { letters: 1, open: 8, sent: 3, sights: { 5: 1, 6: 1, 7: 1 }, play: { 5: 1, 6: 1, 7: 1 }, loc, caught: 9, sound: false, music: false, vibrate: false });
+  Object.assign(s.up, { line: [1, 2, 3, 4, 5, 4, 5, 7][loc], lure: 1, reel: 1, lamp: 1 });
+  Object.assign(G, structuredClone(initial), { mode: "idle", up: false, note: null, fading: null });
   UI.open = null;
   UI.sayT = 0;
   scene.resize();
   scene.enterWater(loc, true);
   G.at = at;
   G.fish = [];
-  G.wxT = G.bottleT = G.passT = G.moonT = 1e9;
+  G.wxT = G.bottleT = G.passT = G.moonT = G.wayT = G.relicT = 1e9;
   return s;
 }
 const tick = (seconds, each = noop) => {
@@ -57,15 +57,15 @@ const hang = (d) => {
   G.hook = d;
   G.wait = G.hung = 0;
 };
-// Raise the hook a little and let go
-function lift() {
+// Raise the hook this far and let go
+function lift(m = 0.4) {
   game.raiseOn();
-  for (let i = 0; i < 90 && G.lift <= 0.4; i++) game.step(1 / 30);
+  for (let i = 0; i < 300 && G.up && G.lift <= m; i++) game.step(1 / 30);
   game.raiseOff();
 }
 // Send a bite away, as a player who misses it does
 function shoo() {
-  if (G.mode !== "bite") return;
+  if (G.mode !== "bite" || G.cur.legend) return;
   G.cur.st = "flee";
   G.cur.shy = 9;
   G.cur = null;
@@ -83,34 +83,32 @@ function legend(id, seen) {
   return o;
 }
 
-test("only the rare kinds and legends of the first two waters have to be won over", () => {
+test("every water has a rare kind and a legend to win over, and clues to all but the common kinds", () => {
   start();
-  assert.deepEqual(FISH.filter(holdsBack).map((f) => f.id), ["flound", "master", "tea", "gran"]);
-  for (const [id, h] of Object.entries(HABITS)) {
-    assert.ok(h.clue && (h.short || BY[id].r === 3), id);
-    if (h.way) assert.ok(h.plain, id);
+  assert.deepEqual(FISH.filter(holdsBack), FISH.filter((f) => f.r > 1));
+  for (const f of FISH) {
+    const h = HABITS[f.id];
+    assert.equal(!!h, f.r > 0, f.id);
+    if (h) assert.ok(h.clue.length < 90 && !!h.short === f.r < 3 && !!h.way === (f.r === 3), f.id);
   }
-  // enough of the others are left to reach the waters after them
-  for (let w = 1; w < 4; w++)
-    assert.ok(FISH.filter((f) => f.w < w && !holdsBack(f)).length > WATERS[w].need - (w === 1 ? 0 : 1));
+  // enough of the others are left to reach the waters after them, with one to spare
+  for (let w = 1; w < WATERS.length; w++)
+    assert.ok(FISH.filter((f) => f.w < w && !holdsBack(f)).length > WATERS[w].need, WATERS[w].name);
 });
 
 test("the sketchbook gives a clue in place of the depth until the kind is caught", () => {
-  const s = start(0);
+  const s = start(0),
+    html = () => element("body").innerHTML,
+    page = (id) => {
+      UI.fid = id;
+      UI.one(element("body"));
+      return html();
+    };
   UI.tab = 0;
   UI.show("book");
-  const html = () => element("body").innerHTML;
   assert.ok(html().includes(HABITS.flound.short) && !html().includes("14 to 20 m"));
   assert.ok(html().includes("1 to 8 m")); // common kinds still say
-  const page = (id) => {
-    UI.fid = id;
-    UI.one(element("body"));
-    return html();
-  };
   assert.ok(page("flound").includes(HABITS.flound.clue) && !html().includes("14 to 20 m"));
-  assert.ok(!html().includes("You have noticed"));
-  s.signs.flound = 3;
-  assert.ok(page("flound").includes(HABITS.flound.plain));
   // a legend says nothing until it has been seen
   assert.ok(!page("master").includes(HABITS.master.clue) && !html().includes("9 to 18 m"));
   s.signs.master = 1;
@@ -121,106 +119,122 @@ test("the sketchbook gives a clue in place of the depth until the kind is caught
   UI.close();
 });
 
-test("a rare kind takes no hook until its habit is known, and any hook after that", () => {
-  for (const [loc, id, d] of [[0, "flound", 17], [1, "tea", 18]]) {
+const flower = (d) => (G.bloom = { d: d - 2, x: G.hx + 60, px: G.hx, l: 15, a: 1, k: 0 });
+// the ribbon at the top of its rise, where it hardly moves for a while
+const ribbon = (d) => (G.rib = { b: d - 8, d, p: 7.85 });
+// a lit window at d, with the hook in its light
+function shine(d) {
+  const n = Math.floor((G.hx + scene.offset()) / scene.W - 0.2);
+  G.win = { d, s: 0, n, r: scene.W * 1.4, l: 22, a: 1 };
+}
+function rustle(d) {
+  const s = game.stands().find((s) => s.x > 0 && s.x < scene.W && scene.floorAt(s.x) > d + 1.5) || game.stands()[1];
+  G.rus = { k: s.k, d, l: 11 };
+}
+// What the player does in each water, with the hook at d. The first three only have to stop there.
+const TRICKS = [
+  () => tick(8),
+  (d) => (rustle(d), tick(0.2), lift()),
+  () => tick(8),
+  () => tick(8),
+  () => (tick(0.5), lift()),
+  (d) => (flower(d), tick(1.6)),
+  (d) => ((G.hook = d + 1.5), shine(d), tick(0.1), lift(2.6)),
+  (d) => tick(4, () => ribbon(d)),
+];
+const clean = (d) => {
+  Object.assign(G, { fish: [], cur: null, bloom: null, win: null, rib: null, rus: null, ride: 0, jigCd: 0, flare: 0, still: 0 });
+  hang(d);
+};
+const DEPTH = { flound: 17, tea: 18, sturg: 33, lace: 38.5, star: 60, skate: 30, porc: 50, oar: 85 };
+for (const [id, d] of Object.entries(DEPTH)) {
+  const f = BY[id],
+    { w } = f;
+  test(`${f.name} comes to its water's way of fishing, before long`, () => {
+    const tries = [];
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = start(w, seed, 0.85);
+      let n = 0;
+      do {
+        n++;
+        clean(d);
+        TRICKS[w](d);
+      } while (G.cur?.f.id !== id && n < 30);
+      assert.ok(n < 16, `${n}`);
+      assert.ok((s.hunt[id] || 0) < 10);
+      tries.push(n);
+    }
+    assert.ok(tries.some((n) => n > 1));
+  });
+  test(`${f.name} takes no other hook until it has been caught, and any hook after that`, () => {
+    // somewhere else at its depth, or without the trick
+    const wrong = { 0: 14.2, 3: 31.5 }[w] || d;
     const bites = (known) => {
       let n = 0;
-      // a rare kind is only one bite in fifteen or so
-      for (let seed = 1; seed <= (known ? 12 : 4) && !(known && n); seed++) {
-        const s = start(loc, seed, 0.85);
+      for (let seed = 1; seed <= (known ? 20 : 1) && !(known && n); seed++) {
+        const s = start(w, seed, 0.85);
         if (known) s.sp[id] = { n: 1, best: 1, w: 1 };
-        hang(d);
-        tick(150, () => {
+        hang(wrong);
+        tick(60, () => {
+          G.rusT = 99; // no rustles, and nothing lit
+          if (G.rib) G.ride = 0;
           if (G.mode === "bite" && G.cur.f.id === id) n++;
           shoo();
         });
       }
       return n;
     };
-    assert.equal(bites(false), 0, id);
-    assert.ok(bites(true) > 0, id);
-  }
-});
-
-test("stirring the sand brings the flounder within its number of tries", () => {
-  let most = 0, total = 0;
-  for (let seed = 1; seed <= 30; seed++) {
-    const s = start(0, seed);
-    let n = 0;
-    while (n < 20) {
-      hang(scene.reach() - 0.1);
-      G.fish = [];
-      G.cur = null;
-      tick(2.3);
-      n++;
-      lift();
-      if (G.cur?.f.id === "flound") break;
-    }
-    assert.equal(s.hunt.flound || 0, n - 1);
-    most = Math.max(most, n);
-    total += n;
-  }
-  assert.ok(most <= TRIES && total / 30 > 2, `${most} ${total / 30}`);
-  // not without a rest first, nor far off the bottom, nor by the shore
-  for (const [at, up, rest] of [[0.85, 0.1, 0.5], [0.85, 6, 2.3], [0.3, 0.1, 2.3]]) {
-    const s = start(0, 1, at);
-    s.hunt.flound = TRIES;
-    hang(scene.reach() - up);
-    tick(rest);
-    lift();
-    assert.notEqual(G.cur?.f.id, "flound");
-  }
-});
-
-test("the puffer comes out of deep reeds within its number of tries", () => {
-  for (let seed = 1; seed <= 20; seed++) {
-    start(1, seed, 0.62);
-    let n = 0;
-    while (n < 20) {
-      hang(17);
-      G.fish = [];
-      G.cur = null;
-      const near = game.stands().find((s) => s.x > 0 && s.x < scene.W && scene.floorAt(s.x) > 19) || game.stands()[1];
-      G.rus = { k: near.k, d: 16.5, l: 11 };
-      tick(0.2);
-      n++;
-      lift();
-      if (G.cur?.f.id === "tea") break;
-    }
-    assert.ok(n <= TRIES, `${n}`);
-  }
-});
-
-test("a legend only goes by the first time, and leaves a clue", () => {
-  for (const [loc, id, d] of [[0, "master", 13], [1, "gran", 20]]) {
-    const s = start(loc, 2),
-      o = legend(id);
-    hang(d);
-    o.d = o.home = d;
-    tick(4, shoo);
-    assert.equal(s.signs[id], 1);
-    assert.ok(o.leave && clueTo(BY[id]));
-    tick(60, () => {
-      assert.ok(G.cur !== o);
-      shoo();
-    });
-    assert.equal(s.signs[id], 1);
-  }
-});
-
-test("the Harbour Master comes to a hook that hangs still, and not to one that moves", () => {
-  start(0, 3);
-  let o = legend("master", 1);
-  hang(o.d);
-  tick(30, () => {
-    if (G.mode === "bite" && G.cur !== o) shoo();
-    if (G.mode === "bite") G.biteT = 9;
+    // in Glass Lake keeping still is all there is to it
+    if (w !== 2) assert.equal(bites(false), 0);
+    assert.ok(bites(true) > 0);
   });
-  assert.ok(G.mode === "bite" && G.cur === o);
+}
+
+for (const f of FISH.filter((f) => f.r === 3)) {
+  const { w, id } = f,
+    { way, at } = HABITS[id],
+    d = at ? at[0] + 2 : Math.min(f.d0 + 8, f.d1);
+  test(`${f.name} goes by the first time, and comes to its water's way of fishing after that`, () => {
+    const meet = (seen, seed, trick) => {
+      const s = start(w, seed, 0.95),
+        o = legend(id, seen);
+      if (at) assert.ok(o.d >= at[0] && o.d <= at[1]);
+      o.d = o.home = d;
+      let came = false;
+      const watch = () => {
+        if (!o.leave) Object.assign(o, o.st === "swim" ? { x: G.hk + 60, vx: 0 } : {});
+        came ||= G.cur === o;
+        shoo();
+      };
+      // the hook is near enough to see it, but too far off for it to take an interest
+      hang(d - 9);
+      G.cam = Math.max(0, G.hook * 30 + scene.SURF - 368);
+      tick(4, watch);
+      assert.ok(o.spied && !came);
+      assert.equal(s.signs[id], 1);
+      assert.equal(!!o.leave, !seen);
+      const fish = G.fish;
+      clean(d);
+      G.fish = fish.filter((q) => q === o);
+      if (!trick) tick(way === "still" ? 3 : 12, watch);
+      else if (way === "still") tick(12, watch);
+      else TRICKS[w](d);
+      watch();
+      return came;
+    };
+    for (let seed = 1; seed <= 4; seed++) {
+      assert.ok(!meet(0, seed, true), "first time");
+      assert.ok(meet(1, seed, true), "trick");
+      assert.ok(!meet(1, seed, false), "no trick");
+    }
+  });
+}
+
+test("a hook that moves puts off a legend that likes it still", () => {
   start(0, 3);
-  o = legend("master", 1);
+  const o = legend("master", 1);
   hang(o.d);
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 12; i++) {
     tick(2, shoo);
     lift();
     G.hook = o.d;
@@ -228,32 +242,10 @@ test("the Harbour Master comes to a hook that hangs still, and not to one that m
   }
 });
 
-test("Grandmother Pike comes to a hook that gets away, and not to one that hangs still", () => {
-  start(1, 3);
-  let o = legend("gran", 1);
-  hang(o.d);
-  tick(60, () => {
-    assert.ok(G.cur !== o);
-    shoo();
-  });
-  start(1, 3);
-  o = legend("gran", 1);
-  hang(o.d);
-  tick(4, shoo);
-  for (let i = 0; i < 2; i++) {
-    G.hook = o.d;
-    o.x = G.hk + 60;
-    tick(0.5, shoo);
-    lift();
-  }
-  tick(12, () => G.mode === "bite" && (G.biteT = 9));
-  assert.ok(G.mode === "bite" && G.cur === o);
-});
-
 test("catching one clears what was noted about it", () => {
   const s = start(0, 1);
-  s.signs.flound = 2;
   s.hunt.flound = 4;
+  s.signs.flound = 1;
   const o = scene.addFish(false, 1, BY.flound);
   o.st = "hooked";
   G.cur = o;
@@ -262,4 +254,21 @@ test("catching one clears what was noted about it", () => {
   tick(0.1);
   assert.ok(s.sp.flound && !("flound" in s.signs) && !("flound" in s.hunt));
   assert.ok(!holdsBack(BY.flound));
+});
+
+test("the Ferryman brings the ribbon with it, and windows light up beside the Bell Keeper", () => {
+  start(7, 1, 0.95);
+  hang(20);
+  tick(1);
+  let o = legend("ferry", 1);
+  tick(15);
+  assert.ok(Math.abs(G.rib.d - o.d) < 14, `${G.rib.d} ${o.d}`);
+  for (let seed = 1; seed <= 6; seed++) {
+    start(6, seed, 0.95);
+    o = legend("bellk", 1);
+    hang(40);
+    G.wayT = 0;
+    tick(0.1);
+    assert.ok(Math.abs(G.win.d - o.d) < 5);
+  }
 });

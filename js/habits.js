@@ -1,174 +1,152 @@
-import { BY, PPM } from "./data.js";
+import { FISH, PPM } from "./data.js";
 import { S, G } from "./state.js";
 import { R, clamp } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { addFish, beside, floorAt, homeward, H, SURF, W } from "./scene.js";
 import { lureWeight } from "./lures.js";
-import { lureIn } from "./game.js";
+import { current, lureIn } from "./game.js";
+import { guest } from "./myths.js";
 import { save } from "./save.js";
-import { toast, UI } from "./ui.js";
+import { UI } from "./ui.js";
 
 /* ---------- Habits ---------- */
-// What has to be noticed about a kind before it is first caught. The rules are in docs/habits.md.
+// Each water has one way of fishing, which it shows the player on the way in. Until they are caught, its
+// rare kind and its legend only come to that. The rules are in docs/habits.md.
 // clue: what the sketchbook says in place of a depth, and short: the same in a few words.
-// way: a rare kind or a legend with one of these takes no hook until it has been done.
-// plain: a plainer clue, once it has been met a few times. snub: what it does near any other hook.
+// way: how a legend is won over. at: the depths a legend keeps to, if not all of its own.
 export const HABITS = {
-  // Lantern Cove
-  wrasse: { short: "Off the shore, half way down", clue: "Swims about half way down, once the boat is a little way off the shore." },
-  mack: { short: "Far out and well down", clue: "Never comes in to the shallows. Row out, and go well down." },
-  flound: {
-    way: "stir",
-    short: "On the sand, far out",
-    clue: "Lies flat on the bottom, far from the shore, and thinks nobody can see it. It only gets up when something stirs the sand.",
-    plain: "Rest the hook right at the bottom for a moment, then lift it a little.",
-    snub: "Something flat is lying there. It takes no notice.",
-  },
-  master: {
-    way: "still",
-    clue: "Comes up to inspect the rain, and looks into anything that is hanging about. It cannot abide fidgeting.",
-    plain: "Hang the hook level with it, and do not move it until it bites.",
-  },
-  // Reed Marsh
-  beel: { short: "Past the middle, well down", clue: "Winds about below the reeds, from the middle of the marsh outwards. It is hardly ever near the top." },
-  whisk: { short: "Far out, near the mud", clue: "Feels its way along in the dark water, far out. The closer to the mud, the better." },
-  tea: {
-    way: "reeds",
-    short: "Deep in the reeds",
-    clue: "Sits deep in the reeds, far from the shore, and will not come out for a hook. When the reeds rustle, somebody has disturbed it.",
-    plain: "Look for a rustle well down. Stop beside it, then lift the hook. It may take a few rustles.",
-    snub: "Something round looked at the hook, and went back to its reeds.",
-  },
-  gran: {
-    way: "chase",
-    clue: "Goes from reed to reed in the mist. She has seen a great many hooks hanging still. She only turns round for something that is getting away.",
-    plain: "Stop level with her, and lift the hook a little. Let it hang, then lift it again.",
-  },
+  // Lantern Cove: nothing to know but where to stop
+  wrasse: { short: "Off the shore, half way down", clue: "Swims about half way down, a little way off the shore." },
+  mack: { short: "Far out and well down", clue: "Never comes in to the shallows." },
+  flound: { short: "On the bottom, far out", clue: "Lies flat on the bottom, far from the shore." },
+  master: { way: "still", clue: "Likes a hook that hangs still." },
+  // Reed Marsh: lift the hook beside a rustle
+  beel: { short: "Past the middle, well down", clue: "Winds about below the reeds, and is hardly ever near the top." },
+  whisk: { short: "Far out, near the mud", clue: "Feels its way along the mud, far out." },
+  tea: { short: "Deep in the reeds", clue: "Sits deep in the reeds until something rustles." },
+  gran: { way: "lift", clue: "Chases whatever gets away from her." },
+  // Glass Lake: keep still
+  ribbon: { short: "Past the middle, lower half", clue: "Writes its long letters in the lower half of the lake." },
+  salmon: { short: "Off the shore, middle water", clue: "Keeps to the middle water, off the shore." },
+  sturg: { short: "Far out, low down", clue: "Lies low in the deep end." },
+  queen: { way: "still", clue: "Will not be hurried. Likes a hook that hangs still." },
+  // Ember Reef: stop in a current
+  pony: { short: "Not far out, upper half", clue: "Holds on to things in the upper half of the water." },
+  button: { short: "Off the shore, not near the top", clue: "Bobs about at nearly any depth but the top." },
+  lace: { short: "Far out, in the deepest current", clue: "Rides the deepest of the currents." },
+  sun: { way: "still", at: [36, 41], clue: "Rests in the deepest current, and looks at whatever hangs there." },
+  // The Long Deep: lift the hook to brighten it
+  lamp: { short: "Far out, in the lower half", clue: "Fishes for itself in the lower half of the dark." },
+  dragon: { short: "Past the middle, far down", clue: "Rings faintly, a long way down." },
+  star: { short: "Far out, very deep", clue: "Glides over the deepest ground, looking for a bright light." },
+  twin: { way: "lift", clue: "Comes to a light that brightens." },
+  // Moonflower Bay: wait under an open flower
+  teacup: { short: "Off the shore, not too deep", clue: "Beats its way about off the shore, and leaves the deepest water alone." },
+  lily: { short: "Upper half, not the far end", clue: "Paddles about in the upper half of the bay." },
+  skate: { short: "Far out, under the deep flowers", clue: "Lies under the deep flowers, far out." },
+  lampl: { way: "light", clue: "Goes from flower to flower." },
+  // Sunken City: rise through a lit window
+  keyhole: { short: "Off the shore, upper streets", clue: "Lets itself in and out of the houses, above the lowest streets." },
+  clock: { short: "Past the middle, half way down", clue: "Keeps time about half way down, or a little lower." },
+  porc: { short: "Far out, by the lowest windows", clue: "Keeps to the lowest windows, far out." },
+  bellk: { way: "light", clue: "Sleeps by the deep windows, and wakes when somebody goes up past one." },
+  // Aurora Sound: stay in the ribbon
+  scarf: { short: "Middle water, not the far end", clue: "Trails about in the upper half of the Sound." },
+  naut: { short: "Off the shore, well down", clue: "Goes the other way, well down." },
+  oar: { short: "Far out, very deep", clue: "Swims with the ribbon where it runs deepest." },
+  ferry: { way: "light", clue: "Goes in front of the ribbon." },
 };
-const ENOUGH = 3; // meetings before the plainer clue
-const met = (f) => S.signs[f.id] || 0;
-// It has a way of its own, and has not been caught yet. After that it bites like any other.
-export const holdsBack = (f) => !!HABITS[f.id]?.way && !S.sp[f.id];
+// Only what the player can do wins these over, until they are caught. After that they bite like any other.
+export const holdsBack = (f) => f.r > 1 && !!HABITS[f.id] && !S.sp[f.id];
 // What the sketchbook says of a kind not yet caught, or null if it just gives the depth. A legend has to
 // be seen before there is anything to say of it.
-export function clueTo(f) {
-  const h = HABITS[f.id];
-  if (!h || S.sp[f.id] || (f.r > 2 && !met(f))) return null;
-  return { short: h.short, clue: h.clue, plain: met(f) >= ENOUGH ? h.plain : "" };
-}
+export const clueTo = (f) =>
+  S.sp[f.id] || (f.r > 2 && !S.signs[f.id]) ? null : HABITS[f.id] || null;
 
-const say = (text, t = 2.8) => {
+const say = (text) => {
   UI.say = text;
-  UI.sayT = t;
+  UI.sayT = 2.4;
 };
+const rare = () => FISH.find((f) => f.w === S.loc && f.r === 2);
 
 /* ----- rare kinds ----- */
-// Doing the right thing brings it some of the time, and until it is caught, always by the last try.
+// This water's way of fishing brings it some of the time, and always by the last try. Where the way is
+// only to stop in the right place, every fish that comes is a try, so there are more of them.
 // One that gets away leaves the count as it was, so a promised one is still promised.
-export const LUCK = { stir: 0.2, reeds: 0.25 },
-  TRIES = 6;
-function tried(f) {
-  const n = (S.hunt[f.id] || 0) + 1,
-    first = !S.sp[f.id];
-  if (first && n >= TRIES) return true;
-  if (Math.random() < Math.min(0.6, LUCK[HABITS[f.id].way] * lureWeight(f))) return true;
-  if (first) S.hunt[f.id] = n;
-  return false;
+export const LUCK = { stop: 0.14, act: 0.25 },
+  TRIES = { stop: 10, act: 6 };
+const wayTo = (f) => ([0, 2, 3].includes(f.w) ? "stop" : "act");
+// This water's way has been used at this depth and place. Returns the rare kind, if it comes.
+export function won(d = G.hook, x = G.hk) {
+  const f = rare(),
+    way = wayTo(f);
+  if (!holdsBack(f) || d < f.d0 || d > f.d1 || homeward(f, x)) return null;
+  const n = (S.hunt[f.id] || 0) + 1;
+  if (n >= TRIES[way] || Math.random() < Math.min(0.6, LUCK[way] * lureWeight(f))) return f;
+  S.hunt[f.id] = n;
+  return null;
 }
-// The hook has been lifted off the bottom, after resting there
-const REST = 2, // seconds
-  BOTTOM = 3; // how far above the sea bed still stirs it, in metres. The second line stops 2 m short out there.
-function stirSand() {
-  const f = BY.flound,
-    floor = floorAt(G.hk);
-  if (S.loc !== f.w || G.rest < REST || floor - G.hook > BOTTOM || homeward(f, G.hk)) return false;
-  for (let i = 0; i < 9; i++)
-    G.parts.push({
-      x: G.hk + R(-22, 22), y: floor * PPM - R(0, 8), vx: R(-16, 16), vy: R(-26, -6), l: R(0.7, 1.4), r: R(1.2, 3), k: "b",
-    });
-  if (!tried(f)) {
-    if (holdsBack(f)) say("Something shifted, down in the sand.");
-    return false;
-  }
-  const o = addFish(false, Math.min(f.d1, floor - 0.55), f);
-  if (!o) return false;
-  beside(o, R(50, 90));
+function arrive(f) {
+  const o = f && addFish(false, clamp(G.hook + R(-0.6, 0.6), f.d0, Math.min(f.d1, floorAt(G.hk) - 0.55)), f);
+  if (!o) return null;
+  beside(o, R(120, 170));
   o.a = 0;
-  if (G.cur) G.cur.st = "swim";
-  lureIn(o);
-  G.wait = 0;
-  say("Some of the sand got up.");
-  return true;
+  return o;
 }
-// The hook has been lifted beside a rustle at this depth. Returns the kind that lives there, if it is
-// the one that comes out.
-export function fromReeds(d, x) {
-  const f = BY.tea;
-  return S.loc === f.w && d >= f.d0 && d <= f.d1 && !homeward(f, x) && tried(f) ? f : null;
+const BOTTOM = 3; // metres. The second line stops 2 m above the sea bed far out.
+// Another fish is coming to the hook. Returns the rare kind if it comes instead, in the waters where it is
+// enough to have stopped in the right place: at the bottom, anywhere still, or in a current.
+export function instead(o) {
+  if (guest(o) || o.f.hid || o.f.r === 2 || wayTo(rare()) === "act") return null;
+  const here =
+    S.loc === 0 ? floorAt(G.hk) - G.hook < BOTTOM : S.loc === 2 || Math.abs(current(G.hook)) > 0.35;
+  return here ? arrive(won()) : null;
 }
 
 /* ----- legends ----- */
-const LEVEL = { still: 1.6, chase: 2.5 }, // how far above or below it the hook can be, in metres
-  BESIDE = 175, // and how far to the side, in pixels
-  PATIENCE = 7, // how long a hook has to hang still
-  CHASES = 2, // or how many times it has to be lifted
-  FORGETS = 9; // how long she remembers a lift for
+const LEVEL = { still: 2.5, lift: 4, light: 8 }, // how far above or below it the hook can be, in metres
+  BESIDE = { still: 175, lift: 175, light: 215 }, // and how far to the side, in pixels
+  PATIENCE = 5; // how long a hook has to hang still, in seconds
 const shadow = () =>
   G.fish.find((o) => o.legend && o.st === "swim" && !o.leave && !(o.shy > 0) && holdsBack(o.f));
 const wayOf = (o) => HABITS[o.f.id].way,
-  near = (o) => Math.abs(o.d - G.hook) < LEVEL[wayOf(o)] && Math.abs(o.x - G.hk) < BESIDE,
-  wants = (o) => (wayOf(o) === "still" ? PATIENCE : CHASES);
-// The first time it is seen it only goes by. After that it can be caught, if you know how.
+  near = (o) => Math.abs(o.d - G.hook) < LEVEL[wayOf(o)] && Math.abs(o.x - G.hk) < BESIDE[wayOf(o)];
+// The first time it is seen it only goes by. After that it can be caught.
 function spy(o, dt) {
   const y = SURF - G.cam + o.d * PPM;
   if (o.x < 10 || o.x > W - 10 || y < 40 || y > H - 60) return;
   o.view = (o.view || 0) + dt;
   if (o.view < 2.5) return;
   o.spied = true;
-  const first = !met(o.f);
-  S.signs[o.f.id] = met(o.f) + 1;
+  if (S.signs[o.f.id]) return;
+  S.signs[o.f.id] = 1;
   save();
-  if (!first) return;
   o.leave = true;
   A.note(98, { to: 82, a: 0.3, d: 1.6, g: 0.14 });
-  say("Something enormous went by. It never looked at the hook.", 3.6);
-  toast("There is a new clue in your sketchbook.");
+  say("Something enormous went by. It will be back.");
 }
 export function habitStep(dt) {
   if (UI.open || G.fading || !["idle", "lower", "wait"].includes(G.mode)) return;
   const o = shadow();
-  if (o && !o.spied) spy(o, dt);
-  else if (o) {
-    const still = wayOf(o) === "still",
-      was = o.nerve || 0;
-    if (!still) {
-      if (was && (o.recall -= dt) <= 0) o.nerve = 0;
-    } else if (G.mode === "wait" && near(o) && G.hung > 0.3 && !G.cur?.at) {
+  if (!o) return;
+  if (!o.spied) return spy(o, dt);
+  const was = o.nerve || 0;
+  if (wayOf(o) === "still") {
+    if (G.mode === "wait" && near(o) && G.hung > 0.3 && !G.cur?.at) {
       o.nerve = was + dt;
       if (was < 0.6 && o.nerve >= 0.6) say("It has stopped to look.");
-    } else if (was > 0.6 && !G.hung) {
-      o.nerve = 0;
-      if (G.mode === "wait") say("The hook moved, and it lost interest.");
-    } else o.nerve = Math.max(0, was - dt);
-    // it stays about while it makes up its mind
-    o.v = o.nerve > 0.5 ? 5 : 16;
+    } else o.nerve = G.hung ? Math.max(0, was - dt) : 0;
   }
-  // A rare kind near the hook shows that it is there, and that something else is wanted
-  if (G.mode !== "wait" || G.up || G.wait < 2 || UI.sayT > 0 || G.t < (G.snubT || 0)) return;
-  const q = G.fish.find(
-    (o) =>
-      o.st === "swim" && o.f.r < 3 && holdsBack(o.f) && Math.hypot(o.x - G.hk, (o.d - G.hook) * PPM) < 150,
-  );
-  if (!q) return;
-  G.snubT = G.t + 45;
-  S.signs[q.f.id] = met(q.f) + 1;
-  say(HABITS[q.f.id].snub);
+  // it stays about while it looks, and shines a little more
+  o.keen = clamp((o.nerve || 0) / PATIENCE, 0, 1);
+  o.v = o.keen > 0.1 ? 5 : 16;
 }
 // Returns the legend when it has made up its mind
 export function persuaded() {
   const o = shadow();
-  if (!o || !(o.nerve >= wants(o)) || G.cur?.at) return null;
+  if (!o || !(o.nerve >= PATIENCE) || G.cur?.at) return null;
   if (G.cur) G.cur.st = "swim";
+  o.nerve = 0;
   return o;
 }
 // While it is making it up, nothing else comes to the hook
@@ -179,19 +157,33 @@ export function considering() {
   G.cur = null;
   return true;
 }
+// This water's way has been used near a legend that likes it
+function keen(way) {
+  const o = shadow();
+  if (!o?.spied || wayOf(o) !== way || !near(o)) return null;
+  o.keen = 1;
+  o.dir = o.x < G.hk ? 1 : -1;
+  G.ring = 1;
+  buzz(40);
+  A.note(110, { to: 160, d: 0.4, g: 0.14, type: "triangle" });
+  say("Here it comes.");
+  return o;
+}
+// A flower's light, a window or the ribbon has been used
+export const leader = () => keen("light");
 // The hook has been lifted. true: it has been answered.
 export function stirred() {
-  const o = shadow();
-  if (o?.spied && wayOf(o) === "chase" && near(o)) {
-    if (G.cur?.at) return false;
-    o.nerve = clamp((o.nerve || 0) + 1, 0, CHASES);
-    o.recall = FORGETS;
-    o.dir = o.x < G.hk ? 1 : -1;
-    G.ring = 1;
-    buzz(40);
-    A.note(110, { to: 160, d: 0.4, g: 0.14, type: "triangle" });
-    say(o.nerve < CHASES ? "She turned round." : "Here she comes.");
-    return true;
+  if (G.cur && (G.cur.at || guest(G.cur))) return false;
+  const deep = S.loc === 4,
+    ready = !(G.jigCd > 0),
+    o = keen("lift") || (deep && ready && arrive(won()));
+  if (!o) return false;
+  if (G.cur) G.cur.st = "swim";
+  if (deep) {
+    G.flare = 1;
+    G.jigCd = 4.5;
   }
-  return stirSand();
+  lureIn(o);
+  G.wait = 0;
+  return true;
 }

@@ -10,6 +10,7 @@ import { clearPassing } from "./passing.js";
 import { ferryN, routeReady } from "./letters.js";
 import { toast, UI } from "./ui.js";
 import { guest } from "./myths.js";
+import { leader, won } from "./habits.js";
 
 /* ---------- The ferry route ---------- */
 // How each of the three waters is fished, the things to find in them, and the crossing at the end
@@ -135,7 +136,9 @@ function wayStep(dt) {
       }
     } else if (still() && (G.wayT -= dt) <= 0) {
       const d = WINDOWS.filter((d) => d < reach() - 1.4),
-        c = G.mode === "wait" ? d.filter((d) => Math.abs(d - G.hook) < 8) : d.filter((d) => d < 16),
+        // the Bell Keeper sleeps beside one
+        big = G.fish.find((o) => o.legend && !o.leave),
+        c = d.filter((d) => (big ? Math.abs(d - big.d) < 5 : G.mode === "wait" ? Math.abs(d - G.hook) < 8 : d < 16)),
         at = pick(c.length ? c : d),
         side = pick([0, 1]),
         s = floorAt(houseX(house(side))) > at + 2 ? side : 1,
@@ -149,8 +152,11 @@ function wayStep(dt) {
     const top = reach() - 1.5,
       r = G.rib || (G.rib = { b: Math.min(9, top), d: 9, p: R(0, 60) });
     r.p += dt;
-    // it wanders, but never so far from the hook that you cannot catch it up
-    if (G.mode === "wait" && Math.abs(r.b - G.hook) > 7) r.b += (G.hook - r.b) * dt * 0.07;
+    // The Ferryman brings it along. Otherwise it wanders, but never so far from the hook that you
+    // cannot catch it up
+    const big = G.fish.find((o) => o.legend && !o.leave);
+    if (big) r.b += (big.d - r.b) * Math.min(1, dt * 0.3);
+    else if (G.mode === "wait" && Math.abs(r.b - G.hook) > 7) r.b += (G.hook - r.b) * dt * 0.07;
     r.d = clamp(r.b + Math.sin(r.p * 0.2) * 5 + Math.sin(r.p * 0.083 + 1) * 3, 3, Math.max(3, top));
     if (G.mode !== "wait") G.ride = 0;
     else if (inRibbon()) {
@@ -197,8 +203,10 @@ function watchStep(dt) {
 const special = () => G.cur && guest(G.cur);
 // A shoal never displaces an approaching legend, moonlit fish or myth.
 function draw(n, extra, say) {
+  let big = null;
   if (!special()) {
-    const o = arrive(better(G.hook, n), G.hook + R(-0.8, 0.8));
+    big = leader();
+    const o = big || arrive(won() || better(G.hook, n), G.hook + R(-0.8, 0.8));
     if (o) {
       if (G.cur) G.cur.st = "swim";
       G.techAt = G.t;
@@ -209,8 +217,12 @@ function draw(n, extra, say) {
   G.wait = 0;
   G.ring = 1;
   learnt();
-  UI.say = say;
-  UI.sayT = 1.8;
+  // a legend may be at the hook already, and would be off if it went on rising
+  if (big) G.up = false;
+  else {
+    UI.say = say;
+    UI.sayT = 1.8;
+  }
   if (S.sights[S.loc] !== 1) {
     G.mode = "watch";
     G.watch = 0;
