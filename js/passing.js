@@ -3,7 +3,7 @@ import { S, G } from "./state.js";
 import { save } from "./save.js";
 import { R, clamp, lerp, pick, reunited, calm } from "./util.js";
 import { A } from "./audio.js";
-import { W, H, SURF, US, floorAt } from "./scene.js";
+import { W, H, SURF, US, floorAt, span } from "./scene.js";
 import { splash } from "./game.js";
 import { toast, UI } from "./ui.js";
 
@@ -16,6 +16,7 @@ import { toast, UI } from "./ui.js";
    deep: under the water, so it can come while the line is down. The number is how deep the sea has
      to be under the boat, and level is how far down the screen it goes by. Everything else is on the surface and waits for the line to come up
    time: how long it takes to go by, in seconds
+   rest: when it has settled, in seconds. One that is still in sight gets this far before it waits
    say: said once, as it comes
    name, text: its page in the Night Journal, and hint: what the page says until then
    more: a line added for joining in, and nudge: what stands there until it is */
@@ -24,6 +25,7 @@ const PASSING = [
     id: "geese",
     at: [0, 1, 2, 7],
     time: 40,
+    rest: 10,
     say: "Geese are coming down",
     name: "Geese, coming down",
     text: "A whole flock, all talking, and then all quiet. They folded up and slept where they sat, and the breeze turned them slowly round.",
@@ -46,6 +48,7 @@ const PASSING = [
     id: "fisher",
     at: [0, 1, 2, 3, 5, 6],
     time: 42,
+    rest: 9.5,
     say: "Another lantern is out tonight",
     name: "The other lantern",
     text: "Somebody rowed by, a little way off. They stopped, and covered their lantern twice.",
@@ -179,7 +182,11 @@ function inView(p) {
   const y = sy + p.d * PPM;
   return y > 30 && y < H - 50;
 }
+// Whether any of something at the surface is still on the screen, seen or not
+const showing = () => SURF - G.cam > -60;
 
+const move = (p, dt) =>
+  ({ geese: flockStep, dolphins: podStep, fisher: fisherStep, whale: whaleStep, turtle: turtleStep })[p.id]?.(p, dt);
 function passStep(dt) {
   if (S.caught < FROM || G.mode === "title" || G.mode === "cross") return;
   const p = G.pass;
@@ -197,7 +204,14 @@ function passStep(dt) {
   if (UI.open) return;
   // Until it has been seen, it waits for the player to look
   if (!p.noted && !inView(p)) {
-    if ((p.away += dt) > PATIENCE) endPassing();
+    if ((p.away += dt) > PATIENCE) return endPassing();
+    // but nothing stops in mid-air at the top of the screen: dolphins swim on, and the rest settle
+    if (PASS[p.id].deep || !showing()) return;
+    if (p.id === "dolphins") move(p, dt);
+    else if (p.t < PASS[p.id].rest) {
+      p.t += dt;
+      move(p, dt);
+    }
     return;
   }
   p.t += dt;
@@ -208,7 +222,7 @@ function passStep(dt) {
     p.noted = true;
     write(PASS[p.id]);
   }
-  ({ geese: flockStep, dolphins: podStep, fisher: fisherStep, whale: whaleStep, turtle: turtleStep })[p.id]?.(p, dt);
+  move(p, dt);
   if (p.t >= PASS[p.id].time) endPassing();
 }
 // The boat has rowed, so what is in the water goes by. The ship is a long way off
@@ -270,13 +284,24 @@ function flockStep(p, dt) {
 
 /* ----- dolphins ----- */
 const AIR = 1.05, // seconds in the air
-  DIP = 1.5; // and under it
+  DIP = 1.5, // and under it
+  LONG = 66, // from nose to tail, for a grown one, and how far it goes in each leap or dive
+  REACH = 118,
+  AHEAD = LONG / 2 / REACH, // how much sooner its nose gets anywhere than its middle does
+  // it turns round while all of it is under the water
+  TURN = [1 + AHEAD + 0.02, 2 - AHEAD - 0.02];
+// Which way it faces: 1 or -1, and between them while it comes round
+const facing = (o) =>
+  o.from === o.dir || o.q >= TURN[1]
+    ? o.dir
+    : o.from * Math.cos(clamp((o.q - TURN[0]) / (TURN[1] - TURN[0]), 0, 1) * Math.PI);
 function pod(p) {
   p.rowed = 0;
   p.pod = Array.from({ length: 5 }, (_, i) => ({
     // they come in from one side, in a loose line
     x: p.dir > 0 ? -60 - i * 62 : W + 60 + i * 62,
     dir: p.dir,
+    from: p.dir, // the way it faced before it last turned
     q: 1 + ((i * 0.37) % 1), // 0 to 1 in the air, 1 to 2 in the water
     s: [1, 0.94, 0.62, 1.04, 0.9][i],
     slot: [-120, 70, -30, 150, 20][i] * US,
@@ -284,7 +309,8 @@ function pod(p) {
 }
 function podStep(p, dt) {
   const rowing = Math.abs(G.vx) > 0.03 && G.row,
-    leaving = p.t > PASS.dolphins.time - 7;
+    leaving = p.t > PASS.dolphins.time - 7,
+    water = G.vx * span(); // how fast the sea goes by
   if (rowing && p.t > 3) {
     p.rowed += dt;
     // for as long as somebody keeps rowing, within reason
@@ -292,23 +318,42 @@ function podStep(p, dt) {
     if (p.rowed > 2.5) addLine(p);
   }
   for (const o of p.pod) {
-    const was = o.q;
-    o.q += dt / (o.q < 1 ? AIR * (0.75 + o.s * 0.25) : DIP / (rowing ? 1.5 : 1));
-    if (o.q >= 2) {
-      o.q -= 2;
-      // it only turns round under the water
+    const was = o.q,
+      gets = (q) => was < q && o.q >= q;
+    // under the water it hurries, most of all if it has to come round to follow the boat
+    const hurry = !rowing ? 1 : !leaving && o.dir * G.row < 0 ? 2.2 : 1.5;
+    o.q += dt / (o.q < 1 ? AIR * (0.75 + o.s * 0.25) : DIP / hurry);
+    if (gets(TURN[0])) {
       const off = o.x - G.hx;
+      o.from = o.dir;
       if (rowing) o.dir = Math.sign(G.row);
       else if (leaving) o.dir = p.dir;
       else if (Math.abs(off) > 125 * US) o.dir = -Math.sign(off);
-      if (o.x > -30 && o.x < W + 30) splash(o.x, 1);
-    } else if (was < 1 && o.q >= 1 && o.x > -30 && o.x < W + 30) {
-      splash(o.x, 2);
-      G.parts.push({ x: o.x, y: 3, vx: 0, vy: 0, l: 1.4, r: 0, k: "o" });
+    }
+    const face = facing(o),
+      // the water breaks where its nose is
+      nose = o.x + face * (LONG / 2) * o.s * US,
+      seen = nose > -30 && nose < W + 30;
+    if (seen && gets(2 - AHEAD)) splash(nose, 1);
+    else if (seen && gets(1 - AHEAD)) {
+      splash(nose, 2);
+      G.parts.push({ x: nose, y: 3, vx: 0, vy: 0, l: 1.4, r: 0, k: "o" });
       if (Math.random() < 0.3) A.note(R(1500, 1900), { to: R(2100, 2600), d: 0.14, g: 0.018 });
     }
-    // level with the boat while it rows
-    o.x += (rowing && !leaving ? clamp((G.hx + o.slot - o.x) * 0.9, -90, 90) : o.dir * 88) * dt;
+    if (o.q >= 2) {
+      o.q -= 2;
+      o.from = o.dir;
+    }
+    // always nose first through the water, even while the boat goes the other way
+    let v = face * Math.max(88, 20 - water * Math.sign(face));
+    if (rowing && !leaving) {
+      // level with the boat, once it has come round. It makes up what it lost mostly under the water
+      const way = Math.sign(G.row),
+        fast = 130 + 150 * Math.max(0, -Math.sin(o.q * Math.PI)),
+        level = clamp((G.hx + o.slot - o.x) * way * 1.4, 15 - water * way, fast);
+      v = lerp(v, way * level, clamp(face * way, 0, 1));
+    }
+    o.x += v * dt;
   }
 }
 
@@ -435,6 +480,9 @@ export {
   passStep,
   rowPast,
   along,
+  LONG,
+  REACH,
+  facing,
   fisherX,
   rowingOff,
   canSignal,

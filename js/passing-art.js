@@ -3,7 +3,7 @@ import { S, G } from "./state.js";
 import { clamp, lerp, TAU, rng, calm } from "./util.js";
 import { W, H, DPR, SURF, US } from "./scene.js";
 import { boat } from "./render.js";
-import { PASS, along, fisherX, rowingOff } from "./passing.js";
+import { PASS, along, fisherX, rowingOff, facing, LONG, REACH } from "./passing.js";
 
 /* ---------- Painting what passes by ---------- */
 // The same painters fill the pages of the Night Journal, so none of them reads the scene.
@@ -170,15 +170,15 @@ function whale(c, L, t) {
 /* ----- dolphins ----- */
 const DOLPHIN_UP = curve([[0, 0.018], [0.06, 0.026], [0.1, 0.066], [0.27, 0.112], [0.46, 0.108], [0.7, 0.058], [0.9, 0.022], [1, 0.016]]),
   DOLPHIN_DOWN = curve([[0, 0.018], [0.07, 0.028], [0.14, 0.066], [0.32, 0.102], [0.52, 0.088], [0.75, 0.042], [0.92, 0.02], [1, 0.016]]);
-const LEAP = 42, // how high, how deep and how far, for a grown one
-  DIVE = 27,
-  REACH = 118;
-function dolphin(c, L, spine) {
+const LEAP = 42, // how high and how deep, for a grown one
+  DIVE = 27;
+// beat: where its tail is, from -1 to 1
+function dolphin(c, L, spine, beat) {
   const b = bend(spine),
     up = (u) => DOLPHIN_UP(u) * L,
     down = (u) => DOLPHIN_DOWN(u) * L;
   c.fillStyle = "#5b80a8";
-  b.fix(c, 0.99, 0, () => flukes(c, L * 0.19, 0));
+  b.fix(c, 0.99, 0, () => flukes(c, L * 0.19, beat));
   b.fix(c, 0.47, up(0.47) * 0.85, () => {
     c.beginPath();
     c.moveTo(0.08 * L, 0.01 * L);
@@ -188,7 +188,7 @@ function dolphin(c, L, spine) {
   });
   b.skin(c, up, down);
   c.fillStyle = "#e1edf3";
-  b.skin(c, (u) => -down(u) * 0.3, down, 0.02, 0.74);
+  b.skin(c, (u) => -down(u) * (0.3 + 0.7 * clamp(u / 0.74, 0, 1) ** 4), down, 0.02, 0.74);
   c.fillStyle = "#466a93";
   b.fix(c, 0.3, -down(0.3) * 0.4, () => {
     c.beginPath();
@@ -205,24 +205,31 @@ function dolphin(c, L, spine) {
   });
 }
 // One dolphin somewhere on its way over and under the surface, which is at y. q is 0 to 1 in the
-// air and 1 to 2 in the water.
+// air and 1 to 2 in the water. dir is 1 or -1, or between them while it turns round.
 function leaping(c, x, y, dir, q, s, wet = 0.55) {
   const L = 80 * s,
     path = (v) => {
       v = ((v % 2) + 2) % 2;
       return v < 1 ? -Math.sin(v * Math.PI) * LEAP * s : Math.sin((v - 1) * Math.PI) * DIVE * s + 2;
     },
+    // its tail goes up and down four times in a leap and a dive, and hardly at all in the air
+    kick = q * TAU * 2,
+    push = 0.6 - 0.4 * Math.sin((q - 0.25) * Math.PI),
     // a body along a slope takes up less room from side to side
-    spine = (u) => [(0.5 - u) * L * 0.82, path(q + ((0.5 - u) * L * 0.82) / (REACH * s))];
+    spine = (u) => {
+      const x = (0.5 - u) * LONG * s;
+      return [x, path(q + x / (REACH * s)) + Math.sin(kick - u * 2.4) * push * 0.08 * u * u * L];
+    };
   for (const above of [true, false]) {
     c.save();
     c.translate(x, y);
     c.beginPath();
     above ? c.rect(-L, -L * 2, L * 2, L * 2 + 1) : c.rect(-L, 1, L * 2, L * 2);
     c.clip();
-    c.scale(dir, 1);
+    // never quite edge on, or it would be a line
+    c.scale(Math.sign(dir) * Math.max(0.2, Math.abs(dir)), 1);
     if (!above) c.globalAlpha *= wet;
-    dolphin(c, L, spine);
+    dolphin(c, L, spine, Math.sin(kick - 3) * push);
     c.restore();
   }
 }
@@ -816,7 +823,7 @@ function passSurface(c, sy, t) {
       if (o.x < -90 || o.x > W + 90) continue;
       c.save();
       c.globalAlpha = out;
-      leaping(c, o.x, sy, o.dir, o.q, o.s * US);
+      leaping(c, o.x, sy, facing(o), o.q, o.s * US);
       c.restore();
     }
   } else if (p.id === "geese") {

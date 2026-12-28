@@ -23,6 +23,7 @@ Now and then something passes the boat. It pays nothing, no other part of the ga
 
 - A page is written after six seconds in view.
 - Until then it waits while it is out of sight or a page is open, so lowering the line does not lose it. After 75 seconds out of sight it goes, and something else comes within a minute and a half.
+- While it waits, nothing stops in mid-air: if the top of the water is still on the screen the dolphins swim on, and the geese and the other fisher settle first.
 - Joining in adds a line to the page, on any visit. Until then the page has a hint of what they were hoping for. Nothing else depends on it.
 - The journal shows an outline and a hint for what has not been seen yet.
 

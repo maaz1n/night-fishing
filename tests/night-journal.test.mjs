@@ -32,7 +32,7 @@ const { render } = await import("../js/render.js");
 const { pack, unpack } = await import("../js/backup.js");
 const { rng } = await import("../js/util.js");
 const { WATERS } = await import("../js/data.js");
-const { PASSING, PASS, FROM, startPassing, canSignal, signal } = await import("../js/passing.js");
+const { PASSING, PASS, FROM, startPassing, canSignal, signal, facing, fisherX, LONG, REACH } = await import("../js/passing.js");
 const initial = structuredClone(G);
 
 function start(loc = 0, seed = 1) {
@@ -209,6 +209,94 @@ test("dolphins come along with a boat that rows", () => {
   G.row = 1;
   tick(90, () => (G.at = 0.5));
   assert.equal(G.pass, null);
+});
+
+// The line is down and the boat is at the very top of the screen
+const lowered = () => Object.assign(G, { mode: "wait", hook: 10, cur: null, wait: 0 });
+
+test("dolphins swim on while the boat is at the top of the screen", () => {
+  const s = start(3);
+  startPassing("dolphins");
+  tick(5);
+  tick(4, lowered);
+  const sy = scene.SURF - G.cam;
+  assert.ok(sy > 0 && sy < scene.SURF * 0.5, `the surface is at ${sy}`);
+  const { t } = G.pass;
+  for (let i = 0; i < 20; i++) {
+    const was = G.pass.pod.map((o) => [o.x, o.q]);
+    tick(0.5, lowered);
+    G.pass.pod.forEach((o, j) => assert.ok(o.x !== was[j][0] && o.q !== was[j][1]));
+  }
+  // it still waits to be seen
+  assert.equal(G.pass.t, t);
+  assert.deepEqual(s.journal, {});
+});
+
+test("geese and the other fisher settle before they wait", () => {
+  start(0);
+  startPassing("geese");
+  tick(4);
+  assert.ok(G.pass.birds.some((b) => !b.wet));
+  tick(12, lowered);
+  assert.ok(G.pass.birds.every((b) => b.wet && !b.gone));
+  start(3);
+  startPassing("fisher");
+  tick(4);
+  tick(12, lowered);
+  const x = fisherX(G.pass);
+  tick(3, lowered);
+  assert.equal(fisherX(G.pass), x);
+  assert.ok(Math.abs(x - scene.W * 0.83) < 1);
+});
+
+test("dolphins turn round under the water, and never swim tail first", () => {
+  let turns = 0;
+  const ways = [() => 0, (t) => (t > 8 && t < 12 ? 1 : 0), (t) => (t > 6 ? (Math.floor(t / 3) % 2 ? 1 : -1) : 0)];
+  for (const seed of [1, 2, 3, 4])
+    for (const way of ways) {
+      start(3, seed);
+      const p = startPassing("dolphins");
+      while (G.pass === p) {
+        const was = p.pod.map((o) => ({ x: o.x, face: facing(o) })),
+          at = G.at;
+        G.row = way(p.t);
+        game.step(1 / 60);
+        const water = (G.at - at) * scene.span();
+        p.pod.forEach((o, i) => {
+          const face = facing(o);
+          assert.ok(Math.abs(face - was[i].face) < 0.25, "it comes round a little at a time");
+          if (Math.abs(face) < 1) {
+            // nose and tail are both under
+            const reach = LONG / 2 / REACH;
+            assert.ok(o.q - reach > 1 && o.q + reach < 2, `turning at ${o.q}`);
+          }
+          if (was[i].face * face < 0) turns++;
+          if (Math.abs(face) === 1 && was[i].face === face)
+            assert.ok((o.x - was[i].x + water) * face > 0, `tail first at ${p.t}`);
+        });
+      }
+    }
+  G.row = 0;
+  assert.ok(turns > 20);
+});
+
+test("the water splashes where a dolphin's nose goes through it", () => {
+  start(3);
+  const p = startPassing("dolphins"),
+    o = p.pod[0];
+  p.pod = [o];
+  tick(3);
+  let rings = 0;
+  for (let i = 0; i < 60 * 8; i++) {
+    const had = new Set(G.parts);
+    game.step(1 / 60);
+    const ring = G.parts.find((r) => r.k === "o" && !had.has(r));
+    if (!ring) continue;
+    rings++;
+    assert.ok(Math.abs(ring.x - o.x) > 20 && (ring.x - o.x) * o.dir > 0);
+    assert.ok(o.q > 0.7 && o.q < 0.76, `it went in at ${o.q}`);
+  }
+  assert.ok(rings > 1);
 });
 
 test("the other fisher keeps clear of a bottle, and of Bea and Ansel", () => {
