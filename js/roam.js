@@ -54,9 +54,10 @@ export function carry(o, dt) {
     o.tail += (o.head - o.tail) * ease(dt, s * FOLLOW);
   }
   // These have a lean of their own.
-  if (o.st === "hooked" || o.st === "flee" || (o.st === "swim" && walks(o.f))) return;
+  if (o.st === "hooked" || o.st === "flee" || o.st === "away" || (o.st === "swim" && walks(o.f))) return;
   const lean = front ? 0 : Math.atan2((o.vd || 0) * PPM, 30 + Math.abs(o.vx || 0));
-  o.rot += (clamp(lean, -tilt, tilt) * facing(o) - o.rot) * ease(dt, 3.5);
+  // `tip` is how far its nose is down besides, to reach something at the bottom
+  o.rot += ((clamp(lean, -tilt, tilt) + (o.tip || 0)) * facing(o) - o.rot) * ease(dt, 3.5);
 }
 
 /* ----- each in its own way ----- */

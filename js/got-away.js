@@ -1,4 +1,5 @@
 import { S, G } from "./state.js";
+import { PPM } from "./data.js";
 import { R, calm, clamp, lerp } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { longOf } from "./fish.js";
@@ -103,6 +104,8 @@ function circle(v, dt) {
   }
 }
 export function visitStep(dt) {
+  const gone = G.fish.find((o) => o.st === "away");
+  if (gone) swimOff(gone, dt);
   const v = G.visit;
   if (!v) {
     if (due()) begin();
@@ -126,7 +129,7 @@ export function visitStep(dt) {
 export const visited = () => !!G.visit && G.visit.o.st !== "come";
 
 /* ----- on the line ----- */
-const RUN = [4.4, 2.1, 2.1], // how long it takes to be gone, in seconds
+const RUN = [3.3, 2.1, 2.1], // how long it takes to be gone, in seconds
   BOAT = 2.6; // how near the boat it comes the third time, in metres
 const HOOKED = [
     "Something very heavy has it.",
@@ -148,6 +151,46 @@ export function grapple(o) {
 }
 // How much faster it tires than it did the first time it could be landed
 export const weary = (o) => (o.f.id === "gotaway" ? 1 + 0.25 * Math.min(4, S.one.more) : 1);
+// How far its nose has to be down for its belly to clear the bottom, with its nose at depth `d`. It holds
+// itself at `down` where there is room for that. Both are angles, and less than 0 is nose up.
+export function clearOf(o, d, down) {
+  const L = longOf(o),
+    face = Math.cos(o.head ?? 0),
+    low = Math.min(floorAt(o.x), floorAt(o.x - face * L * 0.3));
+  return Math.max(down, Math.asin(clamp(((d - low) * PPM + L * 0.27 + 6) / (L * 0.5), -1, 0.9)));
+}
+// How steeply it can go down from here, and no steeper than `dive`. Near the bottom it levels out and swims
+// along it. `x` and `d` are where its nose is. Also returns how much water there is under it, in metres.
+function course(o, x, d, dive) {
+  const L = longOf(o),
+    tilt = o.rot || 0,
+    face = Math.cos(o.head ?? 0),
+    // under its nose, its belly and its tail, which are not all as deep
+    room = Math.min(
+      ...[[0, 0.12], [0.35, 0.27], [0.8, 0.2]].map(
+        ([back, low]) => floorAt(x - back * L * face) - d + (back * L * Math.sin(tilt)) / PPM - (low * L + 6) / PPM,
+      ),
+    ),
+    slope = Math.atan(((floorAt(x + 30) - floorAt(x - 30)) * PPM) / 60);
+  return { room, down: lerp(clamp(slope, -0.4, 1.1), dive, clamp(room / 2.5, 0, 1)) };
+}
+// How far out from a rock face it has to come before there is room to turn round, in pixels
+function outBy(o, x, d) {
+  const back = longOf(o) * 0.7;
+  let out = 0;
+  while (out < back * 1.5 && floorAt(x + out - back) < d + 1.6) out += 4;
+  return out;
+}
+// Off the line and away, until it is out of the picture
+function swimOff(o, dt) {
+  const { room, down } = course(o, o.x + longOf(o) * 0.5 * Math.cos(o.head ?? 0), o.d, 0.5),
+    face = facing(o);
+  glide(o, 270 * Math.cos(down) * Math.max(0.1, face), (270 * Math.sin(down)) / PPM, dt, 5);
+  if (room < 0) o.d += Math.max(room * dt * 6, -6 * dt);
+  o.rot += (down * face - o.rot) * Math.min(1, dt * 6);
+  carry(o, dt);
+  if (o.x - longOf(o) > W) G.fish.splice(G.fish.indexOf(o), 1);
+}
 // Runs while it is on the line and cannot be landed yet. Returns true once it has had enough and nothing
 // the player does makes any difference. Until then they bring it up like any other fish.
 export function breakaway(dt) {
@@ -161,6 +204,7 @@ export function breakaway(dt) {
     // It leaves for deeper water, and turns round if it has to. `round` is how far its nose was up.
     if (o.dir < 0) o.round = Math.max(0.01, o.rot);
     o.dir = 1;
+    o.lean = 0.2;
     G.ph = "run";
     G.phT = 99;
     A.note(150, { to: 60, d: 0.7, g: 0.2, type: "triangle" });
@@ -169,15 +213,21 @@ export function breakaway(dt) {
   }
   q.go += dt;
   const u = q.go / RUN[n],
-    was = G.hook;
+    // away, faster and faster, until the line has nothing left to give
+    speed = n ? 40 + 330 * u : 70 + 130 * u,
+    { room, down } = course(o, G.hk + (G.jx || 0), G.hook, 0.95);
   if (o.round && o.head < 0.03) o.round = 0;
-  // Down and away, faster and faster, until the line has nothing left to give
   G.slack = G.strain = 0;
   G.sta = 1;
-  G.hook = Math.min(G.hook + dt * (n ? 1 + 11 * u : 3 + 4 * u), floorAt(G.hx) - 1);
-  G.jx = (G.jx || 0) + dt * W * (n ? 0.03 + 0.55 * u : 0.02 + 0.2 * u);
+  o.lean += (down - o.lean) * Math.min(1, dt * 6);
+  o.vx = speed * Math.cos(down);
+  if (o.round) o.vx += Math.min(outBy(o, G.hk + (G.jx || 0), G.hook) * 4, 330) * Math.min(1, q.go * 5);
+  o.vd = (speed * Math.sin(down)) / PPM;
+  G.jx = (G.jx || 0) + o.vx * dt;
+  G.hook += o.vd * dt + (room < 0 ? Math.max(room * dt * 6, -6 * dt) : 0);
+  o.going = [o.vx, o.vd];
   G.ten += ((u > 0.8 ? 1 : lerp(0.6, 0.86, u)) - G.ten) * Math.min(1, dt * 5);
-  if ((G.tick -= dt * (was < G.hook ? 1 : 0.6)) <= 0) {
+  if ((G.tick -= dt) <= 0) {
     A.tick(G.ten + u * 0.5);
     G.tick = 0.07;
   }
@@ -192,8 +242,9 @@ export function offTheLine(o) {
   if (o.f.id !== "gotaway") return;
   gotLoose();
   o.hooks = S.one.hooks.length;
-  // out to where the water is deepest
-  Object.assign(o, { leave: true, v: 40, dir: 1, round: 0 });
+  // It keeps going, out to where the water is deepest.
+  const [vx, vd] = o.going || [0, 0];
+  Object.assign(o, { st: "away", v: 60, dir: 1, round: 0, vx, vd });
   G.visit = G.part = null;
   save();
 }

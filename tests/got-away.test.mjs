@@ -196,6 +196,41 @@ test("it gets away three times whatever anybody does, and comes further up each 
     }
 });
 
+test("it never jumps, and keeps off the bottom and the rocks, all the way out of the picture", () => {
+  // holds on too long now and then, so the line slips
+  const heavy = () => (G.hold = Math.floor(G.t * 1.2) % 5 !== 0);
+  let slips = 0;
+  for (const loc of WATERS.keys())
+    for (let hooks = 0; hooks < 3; hooks++) {
+      start({ loc, hooks, seed: 3 });
+      assert.ok(bites(Math.min(29, scene.reach())) != null);
+      game.setHook();
+      const at = `${loc} ${hooks}`;
+      let was = null,
+        ten = G.ten,
+        slipping = false,
+        away = false;
+      until(() => !it(), 90, () => {
+        const o = it();
+        if (was) {
+          const far = Math.hypot(o.x - was.x, (o.d - was.d) * 30);
+          assert.ok(far < 14, `${at} moved ${far}`);
+          assert.ok(Math.abs(o.rot - was.rot) < 0.2, `${at} turned ${was.rot} to ${o.rot}`);
+        }
+        if (G.mode === "reel") assert.ok(Math.abs(G.ten - ten) < 0.1, `${at} line ${ten} to ${G.ten}`);
+        if (G.slip > 0 && !slipping) slips++;
+        if (G.part?.go || o.st === "away") assert.ok(o.d < scene.floorAt(o.x) - 1, `${at} in the ground`);
+        away ||= o.st === "away";
+        was = { x: o.x, d: o.d, rot: o.rot };
+        ten = G.ten;
+        slipping = G.slip > 0;
+        heavy();
+      });
+      assert.ok(away, at);
+    }
+  assert.ok(slips > 5, `${slips}`);
+});
+
 test("the fourth time it can be landed", () => {
   for (const level of ["easy", "normal"]) {
     const s = start({ level, hooks: 3 });

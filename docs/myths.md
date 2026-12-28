@@ -77,7 +77,9 @@ An old, heavy fish with a scarred back and other people's hooks in it. It gets a
 
 - It comes in any water, to a hook at 8 m or deeper. `one` in the save counts down the catches until it does (`wait`): 6 to start with, once a player has 12 catches, then 3 to 5 after it gets away, and 14 to 24 after it is landed.
 - The sign is that every other fish near the hook clears off. Then something glints in the dark. It goes round the line once and bites. There is no trick to it, and moving the hook does not put it off. If the bite is missed it comes round again, and if the line is brought up it comes to the next one.
-- The first three times nothing the player does makes the line snap, slip or go slack for good, and no message tells them what they did wrong. The second and third time it is their reeling that brings it up. Only the hook is lost. This is `G.part`, in `js/got-away.js`.
+- The first three times nothing the player does makes the line snap or go slack for good, and no message tells them what they did wrong. The second and third time it is their reeling that brings it up. Only the hook is lost. This is `G.part`, in `js/got-away.js`.
+- Pull too hard on one of those and the line slips instead: it runs out a little over half a second. On Easy it does the same with every fish.
+- When it runs it turns round where there is room for it, levels out near the bottom and follows it, and keeps going until it is out of the picture.
 - After that it is a fight like any other. Each time it gets away from then on (`more` in the save) it starts more tired and tires sooner, up to four times over.
 - On Easy it gets away three times as well, and then it cannot.
 - The hooks it has kept are in the save (`hooks`), with the water and the time. Its page lists them. So does its place in Myths before it is landed, and the outline there has them in its lip. The feathered fly in its back was there before.

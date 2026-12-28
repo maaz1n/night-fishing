@@ -36,7 +36,7 @@ import { passStep, rowPast } from "./passing.js";
 import { companionStep, react, pat, underCompanion } from "./companion.js";
 import { encounter, lureReach, peek } from "./lures.js";
 import { callOff, curious, followed, hideStep, pretend, prowl, scent, tempted, travelStep, watched } from "./prowl.js";
-import { breakaway, grapple, offTheLine, veil, visited, visitStep, weary } from "./got-away.js";
+import { breakaway, clearOf, grapple, offTheLine, veil, visited, visitStep, weary } from "./got-away.js";
 import { guest, meetGotAway, meetNothing, meetTraveller, oneFewer } from "./myths.js";
 
 /* ---------- Rules ---------- */
@@ -572,7 +572,7 @@ function step(dt) {
     if (o.f.id === "nothing") pretend(o, dt);
     else if (o.f.id === "gotaway") veil(o, dt);
     // these are moved by whoever put them there
-    if (o.st === "trail" || o.st === "hide" || o.st === "circle") continue;
+    if (o.st === "trail" || o.st === "hide" || o.st === "circle" || o.st === "away") continue;
     if (o.life && o.st === "swim" && (o.life -= dt) <= 0) o.leave = true;
     if (o.st === "swim") {
       roam(o, dt, current(o.d), lamp);
@@ -620,9 +620,12 @@ function step(dt) {
       // beside the reef there is only room for it on the open side of the hook
       const wall = floorAt(G.hk - longOf(o)) < G.hook + 0.8;
       if (wall) o.dir = -1;
-      const [mx] = mouth(o.f),
-        tx = G.hk - o.dir * mx * longOf(o),
-        ty = G.hook - (mouth(o.f)[1] * longOf(o)) / PPM + 0.2;
+      const [mx] = mouth(o.f);
+      // a hook near the bottom has to be reached from above by one this tall
+      if (o.f.id === "gotaway") o.tip = clearOf(o, G.hook, 0) * clamp(1.6 - Math.abs(G.hk - o.x) / longOf(o), 0, 1);
+      const tip = o.tip || 0,
+        tx = G.hk - o.dir * mx * longOf(o) * Math.cos(tip),
+        ty = G.hook - ((mouth(o.f)[1] + mx * Math.sin(tip)) * longOf(o)) / PPM + 0.2;
       const dx = tx - o.x,
         dy = (ty - o.d) * PPM,
         D = Math.hypot(dx, dy);
@@ -646,10 +649,14 @@ function step(dt) {
         L = longOf(o),
         k = G.ph,
         // before a move it starts to turn the way the move will take it
-        want = lerp(bearing(o, k), k ? 0 : bearing(o, nextMove()), brewing() * 0.45);
+        hang = lerp(bearing(o, k), k ? 0 : bearing(o, nextMove()), brewing() * 0.45),
+        big = o.f.id === "gotaway",
+        want = !big ? hang : G.part?.go ? o.lean + Math.sin(G.t * 15) * 0.05 : o.dir * clearOf(o, G.hook, hang * o.dir);
       // one that is turning round on the line is level when it faces us
       const face = o.round ? Math.cos(o.head) : o.dir;
       if (o.round) o.rot = face < 0 ? -o.round * face : want * face;
+      // and a heavy one takes its time
+      else if (big) o.rot += clamp((want - o.rot) * Math.min(1, dt * 6), -5 * dt, 5 * dt);
       else o.rot += (want - o.rot) * Math.min(1, dt * (k === "leap" ? 16 : k === "twist" ? 12 : 6));
       const ca = Math.cos(o.rot),
         sa = Math.sin(o.rot),
@@ -1136,6 +1143,8 @@ function startMove(o, P) {
     },
   })[k]();
 }
+// How long the line slips for on Easy, in seconds, instead of snapping
+const SLIP = 0.55;
 function reel(dt) {
   if (prowl(dt) || breakaway(dt)) return;
   // The fish has stamina. While it lasts it keeps making its moves, and each move wants a different answer from the line.
@@ -1259,6 +1268,10 @@ function reel(dt) {
       A.tick(G.ten);
       G.tick = pace < 0.3 ? 0.16 : 0.09;
     }
+  } else if (G.slip > 0) {
+    // the line is slipping, and runs out a little
+    ease(0.4, 7);
+    if (G.hook < G.hookedAt + 1) G.hook += (dt * 1.4) / SLIP;
   } else if (k === "run") {
     ease(0.62, 3.4);
     G.hook += dt * (1.4 + P * 1.3) * (0.4 + 0.6 * G.sta);
@@ -1390,14 +1403,13 @@ function reel(dt) {
   // The line holds until the One That Got Away has shown what it came to show.
   if (level().give === Infinity || G.part) {
     G.slack = Math.min(G.slack, 0.9);
-    if (G.ten >= 1) {
+    if (G.slip > 0) G.strain = 0;
+    else if (G.ten >= 1) {
       G.strain = 0;
-      G.slip = 0.55;
-      G.ten = 0.4;
-      G.hook = Math.min(G.hookedAt + 1, G.hook + 1.4);
+      G.slip = SLIP;
       A.slip();
       buzz(80);
-      UI.say = "The line slipped. Ease off sooner.";
+      UI.say = G.part ? "It took some line back." : "The line slipped. Ease off sooner.";
       UI.sayT = 1.8;
       G.zoneT += 0.6;
     }
