@@ -6,6 +6,7 @@ import { A } from "./audio.js";
 import { W, H, SURF, US, floorAt, span } from "./scene.js";
 import { splash } from "./game.js";
 import { toast, UI } from "./ui.js";
+import { guest } from "./strays.js";
 
 /* ---------- Things that pass by ---------- */
 // Now and then something goes past the boat. None of it pays, and none of it can be missed by
@@ -192,7 +193,7 @@ function passStep(dt) {
   const p = G.pass;
   if (!p) {
     if (UI.open || G.fading || !["idle", "wait"].includes(G.mode)) return;
-    if ((G.passT -= dt) > 0 || G.fish.some((o) => o.lit || o.legend)) return;
+    if ((G.passT -= dt) > 0 || G.fish.some(guest)) return;
     if (G.passNext && !fits(PASS[G.passNext])) G.passNext = null;
     if (!G.passNext) G.passNext = choosePassing()?.id || null;
     if (!G.passNext || !ready(PASS[G.passNext])) return;

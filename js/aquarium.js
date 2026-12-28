@@ -99,9 +99,9 @@ export const destinations = () =>
 export const tankName = (i) => (i === HOLD ? "Holding tanks" : exhibits[i].name);
 export const displayName = (p) => (p.lit ? "Moonlit " : "") + BY[p.id].name;
 export const quality = (p) => ["Ordinary", "Fine", "Exceptional", "Trophy"][p.grade];
-// Hidden kinds draw a crowd somewhere between a rare fish and a legend.
+// Hidden kinds and strays draw a crowd somewhere between a rare fish and a legend.
 export const appeal = (p) =>
-  (BY[p.id].hid ? 16 : [2, 5, 12, 20][BY[p.id].r]) * (p.lit ? 2 : 1) * (p.grade === 3 ? 1.5 : 1);
+  (BY[p.id].hid || BY[p.id].stray ? 16 : [2, 5, 12, 20][BY[p.id].r]) * (p.lit ? 2 : 1) * (p.grade === 3 ? 1.5 : 1);
 export function specimen(f, cm, q, weather) {
   return {
     id: f.id,

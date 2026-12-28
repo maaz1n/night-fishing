@@ -68,6 +68,7 @@ const LUMPS = {
 const HATS = {
   master: [[0.25, -0.27, 0.15, 0.08, 0.1]],
   grandmother: [[0.19, -0.135, 0.085, 0.055, 0.05]],
+  traveller: [[0.2, -0.19, 0.24, 0.1, 0.17]],
 };
 function tube(a, b, c, d, r) {
   return Array.from({ length: 9 }, (_, i) => [...along(a, b, c, d, i / 8), r, r, r]);

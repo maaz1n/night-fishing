@@ -985,6 +985,22 @@ button:focus-visible {
 .page .nudge {
   color: var(--soft);
 }
+/* The Traveller's postcards */
+.sent {
+  margin: 0 0 10px;
+  padding: 10px 14px 12px;
+  background: #fffaf0;
+  border-radius: 7px 11px 6px 9px;
+}
+.sent h3 {
+  font-size: 15px;
+  color: var(--soft);
+}
+.sent p {
+  user-select: text;
+  -webkit-user-select: text;
+  font: 19px/26px "Patrick Hand", "Averia Sans Libre", cursive;
+}
 .blank span {
   display: block;
   line-height: 1.35;

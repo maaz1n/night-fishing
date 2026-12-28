@@ -131,6 +131,8 @@ function enterWater(i, quiet) {
   buildWater();
   stock(true);
   G.still = G.flare = 0;
+  G.tail = null;
+  G.roadT = 40;
   G.rus = null;
   G.rusT = 3;
   if (!quiet) {

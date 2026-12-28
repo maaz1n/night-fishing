@@ -6,6 +6,7 @@ import { asCatch, drawRelic } from "./relics.js";
 import { DPR, W, H, US, SURF, reach, span, offset, adrift, floorAt } from "./scene.js";
 import { stems, POOL, beam, paradeX, houseX, RIBBON, WINDOWS, HANG, CROSS, WATCH_TIME } from "./voyage.js";
 import { EAVES, OVER, roof, storey } from "./city.js";
+import { guest } from "./strays.js";
 
 /* ---------- Painting the ferry route ---------- */
 const PINK = "#f6b3d2";
@@ -536,7 +537,9 @@ function sounder(c, t) {
   c.fillRect(x - 10, sweep, 26, 1.5);
   for (const o of G.fish) {
     if (o.x < 0 || o.x > W) continue;
-    const big = o.legend || o.lit,
+    // Whatever is following your fish is not on it.
+    if (o.f.id === "follower" && o.st !== "hooked") continue;
+    const big = guest(o),
       nw = !S.sp[o.f.id],
       hid = o.f.hid && !o.peek;
     c.globalAlpha = (big ? 1 : 0.85) * o.a;

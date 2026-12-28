@@ -38,6 +38,8 @@ import { deepFar, deepWall } from "./deep.js";
 import { lakeFar, lakeBed } from "./lake.js";
 import { aboveMud, marshBed, marshFar } from "./marsh.js";
 import { reefFar, reefWall } from "./reef.js";
+import { drawProwler, lampGlow } from "./stray-art.js";
+import { guest } from "./strays.js";
 import {
   wayBack,
   sighting,
@@ -228,6 +230,12 @@ function render() {
     c.save();
     c.translate(o.x, y);
     if (o.rot) c.rotate(o.rot);
+    if (o.f.id === "follower" && o.st !== "hooked") {
+      c.scale(o.head === undefined ? o.dir : Math.cos(o.head), 1);
+      drawProwler(c, L, DPR, o, (q, mode, color) => drawFish(q, own, L, o.beat ?? o.p, mode, color, o.pose));
+      c.restore();
+      continue;
+    }
     // Those that face us never turn, and one on the line goes where that takes it.
     const head = o.st === "hooked" ? null : o.head,
       face = head == null ? o.dir : Math.cos(head),
@@ -252,7 +260,7 @@ function render() {
       c.fillRect(-L, -L, L * 2, L * 2);
     }
     const dm = G.mode === "reel" && o.st !== "hooked" ? 0.4 : 1;
-    const sp = o.st === "hooked" || o.legend || o.lit,
+    const sp = o.st === "hooked" || guest(o),
       hid = o.cover || 0,
       dk = S.loc === 4 && !sp ? clamp(li * 2.4, 0, 1) : 1;
     const under = o.a * dm * dk * lerp(1, 0.3, hid),
@@ -284,6 +292,10 @@ function render() {
       drawFish(c, shape, L, T, "color", null, o.pose);
     }
     if (o.f.hid && o.st !== "hooked") shimmer(c, o, L, t);
+    if (o.f.id === "traveller") {
+      c.globalAlpha = o.a * dm;
+      lampGlow(c, L, t);
+    }
     if (dk < 0.45 && Math.sin(t * 0.7 + o.p * 0.3) > -0.82) {
       c.globalAlpha = (1 - dk * 2) * 0.75 * o.a * dm;
       c.fillStyle = "#d6ecff";

@@ -9,6 +9,7 @@ import { better, lureIn, learnt, setHook } from "./game.js";
 import { clearPassing } from "./passing.js";
 import { ferryN, routeReady } from "./letters.js";
 import { toast, UI } from "./ui.js";
+import { guest } from "./strays.js";
 
 /* ---------- The ferry route ---------- */
 // How each of the three waters is fished, the things to find in them, and the crossing at the end
@@ -193,8 +194,8 @@ function watchStep(dt) {
     : "You make a quick sketch before they go.";
   UI.sayT = 1.6;
 }
-const special = () => G.cur && (G.cur.legend || G.cur.lit);
-// A shoal never displaces an approaching legend or moonlit fish.
+const special = () => G.cur && guest(G.cur);
+// A shoal never displaces an approaching legend, moonlit fish or stray.
 function draw(n, extra, say) {
   if (!special()) {
     const o = arrive(better(G.hook, n), G.hook + R(-0.8, 0.8));

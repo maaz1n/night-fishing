@@ -4,6 +4,7 @@ import { R, clamp, TAU, onRoute, calm } from "./util.js";
 import { A } from "./audio.js";
 import { has, marksOf } from "./mastery.js";
 import { addFish, beside, homeward, floorAt } from "./scene.js";
+import { guest } from "./strays.js";
 
 /* ---------- Lures and the hidden kinds ---------- */
 // The rules are in docs/lures.md.
@@ -83,7 +84,7 @@ function hunting() {
 // sketched it always comes within twenty tries. One that gets away leaves the count as it was, so a
 // promised one is still promised. Returns the fish to bring in, if it is a new one.
 function encounter(o, tech) {
-  const f = !o.f.hid && !o.legend && !o.lit && hunting();
+  const f = !o.f.hid && !guest(o) && hunting();
   if (!f) return null;
   const first = !S.sp[f.id],
     n = (S.hunt[f.id] || 0) + 1;

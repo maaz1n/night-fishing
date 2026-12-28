@@ -1,0 +1,481 @@
+import { thread, wash } from "./finery.js";
+import { TAU } from "./util.js";
+
+/* ---------- How the strays look ---------- */
+// drawFish calls these in place of its own parts, as it does for those in finery.js. What the two of
+// them do is in strays.js.
+const INK = "#1a1d38";
+const dot = (c, x, y, a, b = a, turn = 0) => {
+  c.moveTo(x + Math.cos(turn) * a, y + Math.sin(turn) * a);
+  c.ellipse(x, y, a, b, turn, 0, TAU);
+};
+const paint = (c, color, alpha = 1) => {
+  const whole = c.globalAlpha;
+  c.globalAlpha = whole * alpha;
+  c.fillStyle = color;
+  c.fill();
+  c.globalAlpha = whole;
+};
+// Light around a point. `alpha` is how strong it is in the middle, as two hex digits.
+function glow(c, x, y, r, color, alpha = "b0") {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color + alpha);
+  g.addColorStop(0.35, color + "50");
+  g.addColorStop(1, color + "00");
+  c.fillStyle = g;
+  c.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+/* ----- The Traveller ----- */
+// A round fish in a straw hat, with a paper lantern on a string in its mouth
+const LAMP = [0.478, 0.055],
+  // where the middle of the brim is, how far it is turned, half its width, and its height
+  HAT = { x: 0.212, y: -0.176, turn: 0.235, w: 0.268, h: 0.215 };
+function lantern(c, k) {
+  // In dark water the rest of it is only a shape, but its lantern is lit. In the sketchbook's outline
+  // it is not.
+  const off = k.flat && !k.pose?.lamp,
+    frame = off ? k.C("f") : "#3a2c22";
+  c.save();
+  c.translate(...LAMP);
+  c.rotate(k.w * 0.09);
+  c.scale(1.35, 1.35);
+  // Any wider and the edge of the picture would show as the fish turns round. See turn.js.
+  if (!off) glow(c, 0, 0.115, 0.145, "#ffcf7a");
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(0, 0.05);
+  thread(c, frame, 0.01);
+  c.beginPath();
+  dot(c, 0, 0.11, 0.05, 0.058);
+  paint(c, off ? frame : "#f3a24e");
+  if (!off) {
+    c.save();
+    c.clip();
+    glow(c, 0, 0.12, 0.055, "#fff3c0", "ff");
+    // the folds in the paper
+    c.beginPath();
+    for (const y of [0.075, 0.093, 0.111, 0.129, 0.147]) {
+      c.moveTo(-0.055, y);
+      c.quadraticCurveTo(0, y + 0.009, 0.055, y);
+    }
+    thread(c, "#a8532a", 0.004, 0.6);
+    c.restore();
+  }
+  c.beginPath();
+  c.roundRect(-0.022, 0.047, 0.044, 0.012, 0.004);
+  c.roundRect(-0.022, 0.161, 0.044, 0.012, 0.004);
+  paint(c, frame);
+  // a tassel
+  c.beginPath();
+  for (const x of [-0.008, 0, 0.008]) {
+    c.moveTo(x * 0.5, 0.172);
+    c.lineTo(x, 0.205);
+  }
+  thread(c, off ? frame : "#c8483a", 0.005);
+  c.restore();
+}
+function hat(c, k) {
+  const { x, y, turn, w, h } = HAT,
+    line = "#7a5a2c";
+  c.save();
+  c.translate(x, y);
+  c.rotate(turn);
+  c.beginPath();
+  c.moveTo(-w, 0.03);
+  c.quadraticCurveTo(-w * 0.38, -h * 0.3, 0, -h);
+  c.quadraticCurveTo(w * 0.38, -h * 0.3, w, 0.03);
+  c.quadraticCurveTo(0, 0.085, -w, 0.03);
+  c.closePath();
+  paint(c, k.flat ? k.C("f") : "#e3c27c");
+  if (!k.flat) {
+    c.clip();
+    // straw, from the point down
+    c.beginPath();
+    for (let i = -7; i <= 7; i++) {
+      c.moveTo(0, -h);
+      c.quadraticCurveTo(i * w * 0.052, -h * 0.3, i * w * 0.15, 0.09);
+    }
+    thread(c, line, 0.006, 0.5);
+    // and round
+    c.beginPath();
+    for (const [up, out] of [
+      [0.63, 0.23],
+      [0.34, 0.42],
+      [0.08, 0.7],
+    ]) {
+      c.moveTo(-w * out, -h * up);
+      c.quadraticCurveTo(0, -h * up + 0.035, w * out, -h * up);
+    }
+    thread(c, line, 0.006, 0.4);
+    c.beginPath();
+    c.moveTo(-w * 1.02, 0.026);
+    c.quadraticCurveTo(0, 0.08, w * 1.02, 0.026);
+    thread(c, line, 0.02, 0.55);
+  }
+  c.restore();
+}
+const traveller = {
+  eye: [0.285, 0.022, 0.058],
+  coat(c, k) {
+    // soft saddles over its back, and a few freckles
+    c.beginPath();
+    for (const [x, y, a, b] of [
+      [0, -0.215, 0.055, 0.1],
+      [-0.115, -0.165, 0.042, 0.085],
+      [-0.205, -0.105, 0.03, 0.06],
+    ])
+      dot(c, x, y, a, b, 0.12);
+    paint(c, k.o.f, 0.42);
+    c.beginPath();
+    for (const [x, y, r] of [
+      [0.09, -0.02, 0.009],
+      [0.05, 0.022, 0.007],
+      [0.115, 0.03, 0.006],
+      [-0.01, -0.03, 0.007],
+      [-0.07, 0.005, 0.006],
+    ])
+      dot(c, x, y, r);
+    paint(c, k.o.f, 0.5);
+    // the shade of its hat
+    c.save();
+    c.translate(HAT.x, HAT.y);
+    c.rotate(HAT.turn);
+    c.beginPath();
+    c.ellipse(0.02, 0.041, HAT.w * 0.85, 0.04, 0, 0, TAU);
+    c.restore();
+    paint(c, INK, 0.17);
+    // Its lantern lights its chin.
+    glow(c, 0.47, 0.2, 0.26, "#ffd98a", "90");
+  },
+  face(c, k) {
+    c.beginPath();
+    c.moveTo(0.466, 0.06);
+    c.quadraticCurveTo(0.44, 0.09 + k.gulp * 0.05, 0.405, 0.075);
+    if (k.gulp > 0.02) paint(c, INK, 0.7);
+    thread(c, INK, 0.012, 0.6);
+    // a warm cheek
+    c.beginPath();
+    dot(c, 0.325, 0.105, 0.03, 0.018);
+    paint(c, "#e8806a", 0.55);
+  },
+  over(c, k) {
+    if (!k.flat) {
+      // the cord that keeps its hat on
+      c.beginPath();
+      c.moveTo(0.15, -0.145);
+      c.bezierCurveTo(0.155, 0.002, 0.187, 0.132, 0.262, 0.182);
+      thread(c, "#8a5a3a", 0.009, 0.9);
+    }
+    lantern(c, k);
+    hat(c, k);
+  },
+};
+// The light its lantern gives the water round about, for one `L` long
+export function lampGlow(c, L, t) {
+  const [x, y] = [LAMP[0] * L, (LAMP[1] + 0.15) * L];
+  glow(c, x, y, 64 + Math.sin(t * 2.3) * 3, "#ffcf7a", "70");
+}
+
+/* ----- The Follower ----- */
+// Smoke at one end and teeth at the other. `gape` in its pose is how far its mouth is open, 0 to 1.
+const wisp = (c, x, y, long, rise, wide, t, n, power = 1) => {
+  const s = (u) => Math.sin(t * 2.6 - u * 4.2 + n * 1.7) * 0.034 * u * power,
+    up = [],
+    low = [];
+  for (let i = 0; i <= 20; i++) {
+    const u = i / 20,
+      px = x - long * u,
+      py = y + rise * u * (0.5 + 0.5 * u) + s(u),
+      w = wide * Math.sin(Math.min(1, u * 3.2) * 1.571) * (1 - u ** 1.4);
+    up.push([px, py - w]);
+    low.unshift([px, py + w]);
+  }
+  [...up, ...low].forEach(([a, b], i) => (i ? c.lineTo(a, b) : c.moveTo(a, b)));
+  c.closePath();
+};
+const HINGE = [0.13, 0.055];
+let jaw = 0; // set in tail, which drawFish calls first
+const REST = 0.13;
+const about = ([x, y], turn) => {
+  const [a, b] = [x - HINGE[0], y - HINGE[1]],
+    s = Math.sin(turn),
+    q = Math.cos(turn);
+  return [HINGE[0] + a * q - b * s, HINGE[1] + a * s + b * q];
+};
+const U = (x, y) => about([x, y], -jaw * 0.44), // with its upper jaw
+  D = (x, y) => about([x, y], jaw * 0.62), // with its lower one
+  half = (x, y) => about([x, y], -jaw * 0.2);
+// the edges of its mouth, from the hinge at 0 to the tip at 1
+const bez = (p, q, r, u) =>
+  [0, 1].map((i) => (1 - u) ** 2 * p[i] + 2 * u * (1 - u) * q[i] + u * u * r[i]);
+const upper = (u) => bez(HINGE, U(0.33, 0.075), U(0.49, 0.012), u),
+  lower = (u) => bez(HINGE, D(0.33, 0.1), D(0.515, 0.03), u);
+const body = (c) => {
+  c.beginPath();
+  c.moveTo(-0.37, -0.026);
+  c.bezierCurveTo(-0.2, -0.06, -0.12, -0.165, 0.02, -0.178);
+  c.bezierCurveTo(...half(0.12, -0.187), ...U(0.2, -0.185), ...U(0.285, -0.158));
+  // a heavy brow, then a long flat snout
+  c.bezierCurveTo(...U(0.35, -0.142), ...U(0.36, -0.1), ...U(0.41, -0.082));
+  c.bezierCurveTo(...U(0.47, -0.066), ...U(0.51, -0.03), ...U(0.49, 0.012));
+  for (let i = 9; i >= 0; i--) c.lineTo(...upper(i / 10));
+  for (let i = 1; i <= 10; i++) c.lineTo(...lower(i / 10));
+  c.bezierCurveTo(...D(0.53, 0.075), ...D(0.45, 0.135), ...D(0.33, 0.158));
+  c.bezierCurveTo(...D(0.24, 0.178), 0.12, 0.172 + jaw * 0.03, 0.03, 0.165);
+  c.bezierCurveTo(-0.1, 0.15, -0.2, 0.06, -0.37, 0.026);
+  c.closePath();
+};
+// Long thin teeth, no two the same. They point into its mouth and a little back.
+const TEETH = [
+  [0.97, 0.062, 0],
+  [0.88, 0.036, 0],
+  [0.79, 0.075, 0],
+  [0.7, 0.034, 0],
+  [0.61, 0.055, 0],
+  [0.51, 0.03, 0],
+  [0.41, 0.038, 0],
+  [0.31, 0.022, 0],
+  [0.985, 0.088, 1],
+  [0.9, 0.042, 1],
+  [0.82, 0.03, 1],
+  [0.735, 0.068, 1],
+  [0.65, 0.032, 1],
+  [0.56, 0.05, 1],
+  [0.46, 0.028, 1],
+  [0.36, 0.032, 1],
+];
+const teeth = (c, low) => {
+  c.beginPath();
+  for (const [u, long, which] of TEETH) {
+    if (which !== low) continue;
+    const at = low ? lower : upper,
+      [x, y] = at(u),
+      [a, b] = at(u - 0.02),
+      n = Math.hypot(x - a, y - b),
+      dx = (x - a) / n,
+      dy = (y - b) / n,
+      m = low ? 1 : -1, // into the mouth
+      nx = dy * m,
+      ny = -dx * m,
+      wide = 0.0085 + long * 0.05;
+    c.moveTo(x + dx * wide - nx * 0.006, y + dy * wide - ny * 0.006);
+    c.quadraticCurveTo(
+      x + nx * long * 0.5 + dx * wide * 0.5,
+      y + ny * long * 0.5 + dy * wide * 0.5,
+      x + nx * long - dx * long * 0.22,
+      y + ny * long - dy * long * 0.22,
+    );
+    c.quadraticCurveTo(
+      x + nx * long * 0.4 - dx * wide,
+      y + ny * long * 0.4 - dy * wide,
+      x - dx * wide - nx * 0.006,
+      y - dy * wide - ny * 0.006,
+    );
+    c.closePath();
+  }
+};
+const bones = (c, x, y, s) => {
+  // head, spine, ribs and tail
+  c.moveTo(x + s, y);
+  c.quadraticCurveTo(x + s * 0.7, y - s * 0.36, x + s * 0.42, y - s * 0.26);
+  c.lineTo(x + s * 0.42, y + s * 0.26);
+  c.quadraticCurveTo(x + s * 0.7, y + s * 0.36, x + s, y);
+  c.moveTo(x + s * 0.42, y);
+  c.lineTo(x - s * 0.8, y);
+  for (const [i, r] of [
+    [0.18, 0.34],
+    [-0.08, 0.3],
+    [-0.34, 0.2],
+  ]) {
+    c.moveTo(x + s * i, y - s * r);
+    c.lineTo(x + s * (i + 0.07), y);
+    c.lineTo(x + s * i, y + s * r);
+  }
+  c.moveTo(x - s * 1.08, y - s * 0.3);
+  c.lineTo(x - s * 0.8, y);
+  c.lineTo(x - s * 1.08, y + s * 0.3);
+};
+const follower = {
+  eye: [0.3, -0.09, 0.0001], // its own is in `over`
+  body,
+  tail(c, k) {
+    jaw = k.pose?.gape ?? REST + k.gulp * 0.22;
+    c.fillStyle = k.C("f");
+    c.beginPath();
+    wisp(c, 0.06, -0.02, 0.42, -0.17, 0.03, k.t, 0);
+    wisp(c, 0.06, 0.02, 0.38, 0.17, 0.028, k.t, 2);
+    wisp(c, 0.02, 0.012, 0.44, 0.07, 0.022, k.t, 3);
+    c.fill();
+    c.fillStyle = k.C("c");
+    c.beginPath();
+    wisp(c, 0.14, 0, 0.58, -0.02, 0.05, k.t, 1);
+    c.fill();
+  },
+  fins(c, k) {
+    c.fillStyle = k.C("f");
+    c.beginPath();
+    wisp(c, 0.2, -0.14, 0.46, -0.2, 0.05, k.t, 3, 0.8);
+    wisp(c, 0.12, -0.14, 0.42, -0.15, 0.042, k.t, 4, 0.8);
+    wisp(c, 0.03, -0.125, 0.4, -0.11, 0.036, k.t, 5, 0.8);
+    wisp(c, -0.07, -0.085, 0.34, -0.08, 0.028, k.t, 6, 0.8);
+    wisp(c, 0.12, 0.12, 0.34, 0.17, 0.04, k.t, 7, 0.8);
+    wisp(c, 0, 0.11, 0.32, 0.11, 0.03, k.t, 8, 0.8);
+    wisp(c, -0.1, 0.07, 0.28, 0.07, 0.022, k.t, 9, 0.8);
+    c.fill();
+    // the inside of its mouth, as deep as the skin between its jaws
+    const a = upper(0.72),
+      b = lower(0.72);
+    if (!k.flat) {
+      c.beginPath();
+      c.moveTo(...HINGE);
+      for (let i = 1; i <= 10; i++) c.lineTo(...upper(i / 10));
+      c.quadraticCurveTo((a[0] + b[0]) / 2 - jaw * 0.05, (a[1] + b[1]) / 2, ...lower(1));
+      for (let i = 9; i > 0; i--) c.lineTo(...lower(i / 10));
+      c.closePath();
+      const g = c.createRadialGradient(...HINGE, 0.02, ...HINGE, 0.36);
+      g.addColorStop(0, "#05060f");
+      g.addColorStop(0.45, "#2a0c25");
+      g.addColorStop(1, "#6b2340");
+      c.fillStyle = g;
+      c.fill();
+      // what it has just caught goes here, behind its teeth
+      k.pose?.held?.(c);
+    }
+  },
+  coat(c, k) {
+    // it only has a colour near its face. The rest is as dark as the water.
+    const g = c.createLinearGradient(0.5, 0, -0.3, 0);
+    g.addColorStop(0, k.o.b + "ff");
+    g.addColorStop(0.4, k.o.b + "70");
+    g.addColorStop(1, k.o.b + "00");
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(...HINGE);
+    c.lineTo(...D(0.7, 0.07));
+    c.lineTo(...D(0.6, 0.4));
+    c.lineTo(-0.36, 0.4);
+    c.lineTo(-0.36, 0.02);
+    c.quadraticCurveTo(-0.08, 0.1, ...HINGE);
+    c.fill();
+    // light along the top of its snout and its brow
+    c.beginPath();
+    c.moveTo(...U(0.47, -0.043));
+    c.bezierCurveTo(...U(0.43, -0.075), ...U(0.36, -0.07), ...U(0.335, -0.125));
+    c.bezierCurveTo(...U(0.28, -0.155), ...half(0.14, -0.175), 0.03, -0.163);
+    thread(c, k.o.a, 0.013, 0.2);
+    // old scars
+    c.beginPath();
+    for (const x of [0.025, 0.057, 0.089]) {
+      c.moveTo(x, -0.145);
+      c.quadraticCurveTo(x - 0.03, -0.1, x - 0.024, -0.048);
+    }
+    thread(c, k.o.a, 0.007, 0.42);
+    // everything it has followed home
+    const whole = c.globalAlpha;
+    for (const [i, x, y, s] of [
+      [0, 0.035, 0.02, 0.052],
+      [1, -0.075, -0.052, 0.042],
+      [2, -0.085, 0.038, 0.04],
+      [3, -0.185, -0.02, 0.031],
+      [4, -0.19, 0.034, 0.024],
+    ]) {
+      c.globalAlpha = whole * (0.42 + 0.22 * Math.sin(k.t * 1.1 - i * 0.9));
+      c.beginPath();
+      bones(c, x, y, s);
+      thread(c, k.o.a, 0.0065);
+    }
+    c.globalAlpha = whole;
+  },
+  face(c, k) {
+    // gills like cuts
+    c.beginPath();
+    for (const x of [0.125, 0.098, 0.071]) {
+      c.moveTo(x + 0.012, 0.085);
+      c.quadraticCurveTo(x - 0.016, 0.115, x - 0.004, 0.148);
+    }
+    thread(c, "#05060f", 0.009, 0.7);
+    // lips
+    c.beginPath();
+    c.moveTo(...upper(1));
+    for (let i = 9; i >= 0; i--) c.lineTo(...upper(i / 10));
+    for (let i = 1; i <= 10; i++) c.lineTo(...lower(i / 10));
+    thread(c, "#05060f", 0.011, 0.75);
+  },
+  side(c, k) {
+    c.beginPath();
+    wisp(c, 0.06, 0.115, 0.27, 0.15, 0.028, k.t, 8, 0.7);
+    wash(c, k, "f", 1);
+  },
+  over(c, k) {
+    for (const low of [0, 1]) {
+      teeth(c, low);
+      c.fillStyle = k.flat ? k.C("c") : low ? "#f3f1df" : "#dcdccb";
+      c.fill();
+      if (!k.flat) thread(c, "#05060f", 0.004, 0.45);
+    }
+    if (k.flat) return;
+    // a small cold eye, far back under its brow
+    const [x, y] = U(0.292, -0.072),
+      r = 0.03,
+      g = c.createRadialGradient(x, y, 0, x, y, r * 4);
+    g.addColorStop(0, k.o.g + "90");
+    g.addColorStop(0.35, k.o.g + "38");
+    g.addColorStop(1, k.o.g + "00");
+    c.fillStyle = g;
+    c.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+    c.save();
+    c.translate(x, y);
+    c.rotate(-jaw * 0.44 + 0.22);
+    c.beginPath();
+    // the lid cuts straight across the top of it
+    c.moveTo(-r * 1.1, -r * 0.5);
+    c.lineTo(r * 1.15, -r * 0.28);
+    c.bezierCurveTo(r * 1.1, r * 0.8, r * 0.2, r * 1.15, -r * 0.35, r * 0.95);
+    c.bezierCurveTo(-r * 0.95, r * 0.7, -r * 1.2, r * 0.1, -r * 1.1, -r * 0.5);
+    c.closePath();
+    c.fillStyle = k.o.g;
+    c.fill();
+    thread(c, "#05060f", 0.008, 0.8);
+    c.beginPath();
+    dot(c, r * 0.22, r * 0.22, r * 0.16, r * 0.6);
+    c.fillStyle = "#05060f";
+    c.fill();
+    c.beginPath();
+    c.moveTo(-r * 1.5, -r * 0.72);
+    c.lineTo(r * 1.6, -r * 0.3);
+    thread(c, "#0a0c20", 0.017);
+    c.restore();
+  },
+};
+
+export const STRAY_ART = { traveller, follower };
+
+/* ----- the Follower in dark water ----- */
+// Its fins are see-through, so each picture of it is painted apart and then faded as a whole.
+let desk = null;
+function apart(c, L, dots, alpha, picture) {
+  if (alpha < 0.02) return;
+  desk ??= document.createElement("canvas");
+  const wide = Math.ceil(L * 1.7 * dots),
+    q = desk.getContext("2d");
+  if (desk.width < wide) desk.width = desk.height = wide;
+  q.setTransform(1, 0, 0, 1, 0, 0);
+  q.clearRect(0, 0, wide, wide);
+  q.setTransform(dots, 0, 0, dots, wide / 2, wide / 2);
+  picture(q);
+  c.globalAlpha = alpha;
+  c.drawImage(desk, 0, 0, wide, wide, -wide / dots / 2, -wide / dots / 2, wide / dots, wide / dots);
+}
+// A shape and one eye, until it comes into the light. `dim` is how far into it that is, and `draw`
+// paints the fish the way it is told to.
+export function drawProwler(c, L, dots, { a, dim }, draw) {
+  apart(c, L, dots, a * 0.88 * (1 - dim * 0.6), (q) => draw(q, "flat", "#060d20"));
+  apart(c, L, dots, a * dim, (q) => draw(q, "color", null));
+  const [x, y] = [0.292 * L, -0.072 * L];
+  c.globalAlpha = a * (1 - dim);
+  glow(c, x, y, 13, "#e4f5a8", "e0");
+  c.beginPath();
+  c.ellipse(x, y, 2.6, 2, 0, 0, TAU);
+  paint(c, "#f4ffd0");
+}

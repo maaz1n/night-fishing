@@ -1645,8 +1645,25 @@ const HIDDEN = [
     "When the ribbon of light goes by under falling stars, sailors say a piece of the night sky swims along with it. It follows anything that turns like the moon.",
   ),
 ];
+/* Strays belong to no water and need no lure. Like the hidden kinds they are kept out of FISH, and so
+   out of everything that counts the 64. pays: how much more than a rare fish they are worth. wants:
+   what the sketchbook says before one is caught. lives: where it can be found. */
+const STRAYS = [
+  Object.assign(
+    F("traveller", undefined, "The Traveller", "fish", 6, 24, 2, 45, 80, 78,
+      { c: "#e0a56a", b: "#fbe8c8", f: "#a8643f", a: "#ffd98a", h: 0.235, tail: "round", dors: "long", fine: "traveller" },
+      "Its first time away from home. It has packed a hat."),
+    { stray: true, pays: 1.5, wants: "A small light, going somewhere.", lives: "Never the same water for long" },
+  ),
+  Object.assign(
+    F("follower", undefined, "The Follower", "fish", 10, 30, 2, 170, 260, 172,
+      { c: "#191c3d", b: "#4b5288", f: "#10122b", a: "#b9c6ee", g: "#e4f5a8", h: 0.2, fine: "follower" },
+      "It was never following you. It was following dinner."),
+    { stray: true, pays: 3, wants: "Something keeps following me home.", lives: "Wherever there is something to follow" },
+  ),
+];
 const BY = {};
-[...FISH, ...HIDDEN].forEach((f) => (BY[f.id] = f));
+[...FISH, ...HIDDEN, ...STRAYS].forEach((f) => (BY[f.id] = f));
 // How each kind behaves on the line. seq: moves in order, gap: rest after the sequence, in: rest between its moves, len: how long moves last, sway: how far it swims about, slips: how many slips it takes on Hard if not the usual number
 // run: takes line, let go. rush: swims at you, reel. dig: holds on, keep steady tension until it comes loose. puff: swells, wait. beat: pulls in time. twist: jerks the line, short taps.
 const FIGHT = {
@@ -1812,6 +1829,23 @@ const FIGHT = {
     sway: 0.5,
     t: "One very long run. There is a lot of it to go past. Let it, then reel all the way through the rest.",
   },
+  stroll: {
+    seq: ["run", "run"],
+    in: 1.2,
+    gap: [1.8, 2.8],
+    len: 0.7,
+    sway: 1.2,
+    t: "Sets off twice, with a stop to look about in between. Let go each time.",
+  },
+  jaws: {
+    pace: 0.75,
+    seq: ["rush", "dig", "run"],
+    in: 0.7,
+    gap: [1.7, 2.6],
+    len: 1,
+    sway: 0.8,
+    t: "Comes straight at you, holds on, then heads for home. Reel, keep the line in the green, then let go.",
+  },
   // finds from the bottom: nothing swims, it only drags
   haul: { pace: 0.8, tire: 1.2, seq: ["dig"], gap: [2.6, 3.8], len: 1, sway: 0.15, t: "" },
   lampl: {
@@ -1869,6 +1903,8 @@ Object.entries({
   queen: "queen",
   sun: "sun",
   twin: "twin",
+  stroll: "traveller",
+  jaws: "follower",
 }).forEach(([k, v]) => v.split(" ").forEach((i) => (STYLE[i] = k)));
 // These leap near the boat, on top of their usual moves, and legends do it twice
 const LEAPERS = new Set(
@@ -2313,6 +2349,7 @@ export {
   TOOLS,
   LURES,
   HIDDEN,
+  STRAYS,
   ODD,
   WX,
   WXN,

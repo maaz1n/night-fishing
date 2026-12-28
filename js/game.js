@@ -34,6 +34,8 @@ import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, cross
 import { passStep, rowPast } from "./passing.js";
 import { companionStep, react, pat, underCompanion } from "./companion.js";
 import { encounter, lureReach, peek } from "./lures.js";
+import { callOff, curious, followed, prowl, scent, travelStep } from "./prowl.js";
+import { guest, meetTraveller } from "./strays.js";
 
 /* ---------- Rules ---------- */
 const level = () => LEVELS[S.level];
@@ -390,6 +392,7 @@ function setHook() {
   G.snapped = false;
   G.hookedAt = G.hook;
   if (!o.f.relic) startle(G.hk, G.hook, 120, o);
+  scent(o);
   buzz(60);
   A.note(440, { d: 0.2, g: 0.15, to: 700 });
 }
@@ -453,9 +456,10 @@ function step(dt) {
     !UI.open &&
     !G.fading &&
     (G.moonT -= dt) <= 0 &&
-    !G.fish.some((o) => o.lit || o.legend)
+    !G.fish.some(guest)
   )
     comeMoonlit();
+  travelStep(dt);
   if (S.peek === 1 && !UI.open && !G.fading) peek();
   // bottle
   if (G.mode !== "title" && G.mode !== "cross") {
@@ -558,12 +562,14 @@ function step(dt) {
     o.long = lerp(longOf(o), sizeOf(o), Math.min(1, dt * 2));
     o.a = Math.min(1, o.a + dt * 0.8);
     if (o.shy > 0) o.shy -= dt;
-    if (o.lit && o.st === "swim" && (o.life -= dt) <= 0) o.leave = true;
+    // the Follower goes where the fish on the line does
+    if (o.st === "trail") continue;
+    if (o.life && o.st === "swim" && (o.life -= dt) <= 0) o.leave = true;
     if (o.st === "swim") {
       roam(o, dt, current(o.d), lamp);
       const e = longOf(o) * 0.7 + 10,
         out = Math.max(-o.x, o.x - W) - e;
-      if (out > 0 && (o.leave || (!o.legend && !o.lit && lost(o, e + W * 0.35)))) {
+      if (out > 0 && (o.leave || (!guest(o) && lost(o, e + W * 0.35)))) {
         G.fish.splice(i, 1);
         continue;
       }
@@ -574,9 +580,9 @@ function step(dt) {
           G.fish.splice(i, 1);
           continue;
         }
-        if (o.legend || o.lit || Math.random() < 0.45) {
+        if (guest(o) || Math.random() < 0.45) {
           o.dir *= -1;
-          if (!o.legend && !o.lit && !walks(o.f))
+          if (!guest(o) && !walks(o.f))
             o.home = clamp(o.home + R(-1.5, 1.5), o.f.d0, o.f.d1);
         } else {
           for (const q of o.near || []) q.leave = true;
@@ -657,7 +663,7 @@ function step(dt) {
   if (m !== "cross") stock(false);
   if (crowd() > popN() + 3 && Math.random() < dt) {
     const i = G.fish.findIndex(
-      (o) => o.st === "swim" && !o.legend && !o.lit && !o.school && (o.x < -20 || o.x > W + 20),
+      (o) => o.st === "swim" && !guest(o) && !o.school && (o.x < -20 || o.x > W + 20),
     );
     if (i >= 0) G.fish.splice(i, 1);
   }
@@ -698,6 +704,8 @@ const legendMet = () => FISH.some((f) => f.w === S.loc && f.r === 3 && S.sp[f.id
 // fish are shy right under the boat: 0 at 4.5 m, rising to 1 at the surface
 const hull = () => clamp(1 - G.hook / 4.5, 0, 1);
 function hookLogic(dt) {
+  const passer = curious(dt);
+  if (passer) return lureIn(passer);
   if (wayLogic(dt)) return;
   if (!G.cur && S.loc === 2) {
     if (G.up || G.wait < 0.4) return;
@@ -711,7 +719,7 @@ function hookLogic(dt) {
       if (D > sense(S.up.lure) * 2.6 * lureReach()) continue;
       const q =
         (o.legend ? 20 : 0) +
-        (o.lit ? 12 : 0) +
+        (o.lit || o.f.stray ? 12 : 0) +
         o.f.r * 0.75 +
         o.q * 1.7 +
         (S.sp[o.f.id] ? 0 : 1.2) +
@@ -746,7 +754,7 @@ function hookLogic(dt) {
       if (o.st !== "swim" || o.shy > 0 || o.leave) continue;
       const D =
         Math.hypot(o.x - G.hk, (o.d - G.hook) * PPM) *
-        (o.lit || o.legend ? 0.6 : heedless(o)) *
+        (guest(o) ? 0.6 : heedless(o)) *
         (G.flare > 0 ? 1 - o.f.r * 0.25 : 1);
       if (D < s && D < bd && o.x > -10 && o.x < W + 10) {
         bd = D;
@@ -763,7 +771,7 @@ function hookLogic(dt) {
       (S.loc === 1 ? (G.rus ? 0.18 : 0.55) : 1) *
       (1 + shallow(G.hk) * 0.3) *
       (1 - hull());
-    if (best && G.wait > 0.5 && Math.random() < dt * rate * (best.legend || best.lit ? 3 : 1)) {
+    if (best && G.wait > 0.5 && Math.random() < dt * rate * (guest(best) ? 3 : 1)) {
       if (jig && (S.jigs || 0) < 3) {
         S.jigs = (S.jigs || 0) + 1;
         UI.say = "That caught its eye";
@@ -902,6 +910,8 @@ function liven(o, dt) {
     to("gasp", !on || shut ? 0 : 0.2 + 0.6 * tight + tired * 0.35 * Math.sin(G.t * 5), 9);
     to("lids", k === "puff" || (on && G.strain > 0) ? 0.6 : k ? 0 : tired * 0.42, 9);
     o.pose = { power: o.pow, turn: 0, gulp: clamp(o.gasp, 0, 1), blink: o.lids };
+    // what only the strays have: a lit lantern, and a mouth with something in it
+    if (o.f.stray) Object.assign(o.pose, { lamp: true, gape: o.gape, held: o.held });
   }
   // tails keep time with the speed
   const pace = Math.abs(o.vx ?? o.v) / (o.v || 20);
@@ -1110,6 +1120,7 @@ function startMove(o, P) {
   })[k]();
 }
 function reel(dt) {
+  if (prowl(dt)) return;
   // The fish has stamina. While it lasts it keeps making its moves, and each move wants a different answer from the line.
   const o = G.cur,
     F = styleOf(o.f),
@@ -1223,6 +1234,7 @@ function reel(dt) {
     }
     // it will not be brought in while it gets ready to leap
     if (G.next) pace *= 0.3;
+    if (followed()) pace *= 0.6;
     G.ten += dt * up * rise;
     G.hook -= dt * sp * pace * tired;
     G.tick -= dt;
@@ -1357,6 +1369,7 @@ function reel(dt) {
     A.note(1250, { to: 900, d: 0.18, g: 0.07, type: "triangle" });
   }
   G.slack = G.ten < 0.1 ? G.slack + dt : Math.max(0, G.slack - dt * 0.7);
+  if (followed()) G.slack = Math.min(G.slack, slackAt() * 0.8);
   if (level().give === Infinity) {
     G.slack = Math.min(G.slack, 0.9);
     if (G.ten >= 1) {
@@ -1416,6 +1429,9 @@ function lose(why) {
   o.dir = G.side || 1;
   G.cur = null;
   if (o.f.relic) dropRelic(o);
+  callOff();
+  // the Follower does not come back for another go
+  if (o.f.id === "follower") o.leave = true;
   G.hold = false;
   G.tug = 0;
   G.wait = 0;
@@ -1464,6 +1480,7 @@ function land() {
     size = longOf(o),
     x = G.hk + (G.jx || 0);
   G.fish.splice(G.fish.indexOf(o), 1);
+  callOff();
   // It is paid for and saved here, before it is swung in, so closing the page cannot lose it.
   const swing = (show) => {
     if (calm) return show();
@@ -1495,7 +1512,7 @@ function land() {
   const cm = Math.round(lerp(f.c0, f.c1, o.q)),
     steady = G.zoneT > 0 ? G.zone / G.zoneT : 0,
     good = steady >= 0.55;
-  const worth = RV[f.r] * WATERS[f.w].mult * (f.hid ? 1.5 : 1);
+  const worth = RV[f.r] * WATERS[f.w].mult * (f.hid ? 1.5 : f.pays || 1);
   let pay = 1.12 * worth * (0.85 + o.q * 0.6) * (1 + (good ? 0.3 : steady * 0.3));
   const wise = G.rdT > 0.8 && G.rd / G.rdT >= 0.8;
   if (wise) pay *= 1.2;
@@ -1547,9 +1564,11 @@ function land() {
     G.note = "M" + S.mus;
     S.mus++;
   } else if (ferryN() > mail) G.note = "F" + mail;
+  const postcard = f.id === "traveller" ? meetTraveller() : null,
+    ate = f.id === "follower" ? G.ate : "";
   const star = putUp(f.id);
   save();
-  const card = { star, f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew, trophy, clean, cleanNew };
+  const card = { star, f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew, trophy, clean, cleanNew, postcard, ate };
   swing(() => {
     A.win(f.r);
     buzz(f.r > 1 ? [60, 60, 60, 60, 140] : 70);

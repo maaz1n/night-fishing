@@ -18,6 +18,7 @@ import {
 } from "./fins.js";
 import { FINERY, drawLace, thread } from "./finery.js";
 import { LEGENDS, drawFerry } from "./legends.js";
+import { STRAY_ART } from "./stray-art.js";
 import { drawCrab, drawFlounder, drawNaut, drawOcto, drawPony, drawSquid } from "./oddities.js";
 
 /* ---------- Drawing fish ---------- */
@@ -51,7 +52,7 @@ const coil = (o, t, stroke) => ({
 });
 /* ----- the body most fish share ----- */
 const INK = "#1a1d38",
-  DRESSED = { ...FINERY, ...LEGENDS };
+  DRESSED = { ...FINERY, ...LEGENDS, ...STRAY_ART };
 // What has to be worked out once for each kind, and for each fish with a look of its own
 const once = (make) => {
   const kept = new WeakMap();
@@ -1144,6 +1145,8 @@ const ABOVE = {
   moon: 0,
   master: 0.1,
   grandmother: 0.11,
+  traveller: 0.17,
+  follower: 0.17,
 };
 const mouth = (f) => MOUTH[f.form] || [0.5, 0],
   hangs = (f) => HANGS.includes(f.form);
