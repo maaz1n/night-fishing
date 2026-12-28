@@ -6,6 +6,7 @@ const PPM = 30; // pixels per metre
    way past the shore. Later waters fall away sooner and further, but Moonflower Bay is a gentle one.
    homes: how deep the sea bed has to be for each kind, and how deep is too far out for it. This is
    where it lives, whatever depth it swims at. */
+// moon: the color of its path on the water, the color of its beams below, and how strong they are.
 const WATERS = [
   {
     name: "Lantern Cove",
@@ -16,6 +17,7 @@ const WATERS = [
     legend: "rain",
     sky: ["#232a5c", "#5a4f86", "#c98f93"],
     water: ["#2f4f80", "#162b54", "#0b1632"],
+    moon: ["#f6e3a8", "#b9cbff", 1],
     hill: ["#4a4579", "#2b2e5c"],
     sil: "#0d1a3c",
     silD: "#2b3f70",
@@ -50,6 +52,7 @@ const WATERS = [
     legend: "mist",
     sky: ["#14343f", "#2f6a66", "#b9c48a"],
     water: ["#2d605a", "#153a3a", "#0a1f24"],
+    moon: ["#eff0a8", "#c4e68c", 0.9],
     hill: ["#2f625c", "#173c3f"],
     sil: "#0b2426",
     silD: "#2a5652",
@@ -85,6 +88,7 @@ const WATERS = [
     legend: "meteors",
     sky: ["#141d4a", "#33508f", "#9cc3d6"],
     water: ["#3d6a94", "#1b3a66", "#0b1a3a"],
+    moon: ["#eef7ff", "#b5e4ff", 1.15],
     hill: ["#5c7fae", "#2c4678"],
     sil: "#0d1e42",
     silD: "#34588a",
@@ -120,6 +124,7 @@ const WATERS = [
     legend: "glow",
     sky: ["#2b1c52", "#7a3f7f", "#f0a184"],
     water: ["#1f7f8e", "#165277", "#0c2148"],
+    moon: ["#ffd7a6", "#ffcfa8", 0.85],
     hill: ["#6a3a72", "#3a2356"],
     sil: "#0b2b4c",
     silD: "#2a6288",
@@ -156,6 +161,7 @@ const WATERS = [
     legend: "meteors",
     sky: ["#0c1030", "#1f2a5e", "#4e5a9a"],
     water: ["#20316c", "#101a46", "#060920"],
+    moon: ["#e3e2ff", "#8c9bff", 0.6],
     hill: ["#2a3568", "#19214c"],
     sil: "#0a1030",
     silD: "#2c3a76",
@@ -195,6 +201,7 @@ const WATERS = [
     legend: "glow",
     sky: ["#2a2358", "#7a4d8f", "#e8a7b8"],
     water: ["#3a7f94", "#234a78", "#141f4c"],
+    moon: ["#ffc4d6", "#ff7fc4", 1.05],
     hill: ["#6a4a86", "#3a2b62"],
     sil: "#182353",
     silD: "#3d5f92",
@@ -233,6 +240,7 @@ const WATERS = [
     legend: "mist",
     sky: ["#1a2347", "#4a5480", "#d3a98a"],
     water: ["#3f7480", "#1d4660", "#0c1d38"],
+    moon: ["#f8dcae", "#a5ddd2", 0.9],
     hill: ["#4c557c", "#262e52"],
     sil: "#0e2440",
     silD: "#34617a",
@@ -272,6 +280,7 @@ const WATERS = [
     legend: "meteors",
     sky: ["#0b1438", "#1f3f6b", "#7fb0b8"],
     water: ["#2a5c80", "#12305c", "#070d28"],
+    moon: ["#d8f7e6", "#8fecc9", 0.85],
     hill: ["#3d5a86", "#1b2c54"],
     sil: "#0b1838",
     silD: "#2e5480",

@@ -2,6 +2,7 @@ import { WATERS } from "./data.js";
 import { S } from "./state.js";
 import { TAU, rng } from "./util.js";
 import { drawFish, fitFish, hangs, mouth } from "./fish.js";
+import { moonBeams, moonPath } from "./moonbeams.js";
 import { startOf, paintSky, paintShore, northern, rainClouds } from "./skies.js";
 import { boat } from "./render.js";
 import { card, catchWords } from "./postcard.js";
@@ -54,20 +55,7 @@ function night(c, w, h, { f, weather }) {
   c.beginPath();
   c.rect(0, SURF, W, H);
   c.clip();
-  c.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 5; i++) {
-    const x = moon - 80 + i * 46,
-      b = c.createLinearGradient(0, SURF, 0, H);
-    b.addColorStop(0, `rgba(190,205,255,${wet ? 0.05 : 0.11})`);
-    b.addColorStop(1, "rgba(190,205,255,0)");
-    c.fillStyle = b;
-    c.beginPath();
-    c.moveTo(x, SURF);
-    c.lineTo(x + 20, SURF);
-    c.lineTo(x - 28, H);
-    c.lineTo(x - 72, H);
-    c.fill();
-  }
+  moonBeams(c, loc, moon, SURF, { t: 40, tall: (H - SURF) * 1.1, strength: wet ? 0.5 : 1.1 });
   c.restore();
   const tide = weather === "glow";
   for (let i = 0; i < (tide ? 90 : 34); i++) {
@@ -100,12 +88,8 @@ function night(c, w, h, { f, weather }) {
   c.fillStyle = "#d9e6ff";
   c.globalAlpha = 0.35;
   c.fillRect(0, SURF, W, 1);
-  c.fillStyle = "#f9efcb";
-  for (let i = 0; i < 5; i++) {
-    const long = 40 - i * 5 + rand() * 12;
-    c.globalAlpha = (wet ? 0.2 : 0.46) - i * 0.05;
-    c.fillRect(moon - long / 2 + (rand() - 0.5) * 12, SURF + 4 + i * 5, long, 1.4);
-  }
+  c.globalAlpha = 1;
+  moonPath(c, loc, moon, SURF, { t: 40, tall: 0.6, strength: wet ? 0.5 : 1.1 });
   c.save();
   c.translate(fx, fy);
   c.scale(way, 1);

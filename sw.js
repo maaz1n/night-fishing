@@ -41,6 +41,7 @@ const FILES = [
   "js/gear.js",
   "js/intro.js",
   "js/looks.js",
+  "js/moonbeams.js",
   "js/moonlight.js",
   "js/lures.js",
   "js/legends.js",

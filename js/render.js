@@ -24,6 +24,7 @@ import {
 } from "./scene.js";
 import { LOCK, stroke, bump, BANDS, stands, lampR, snapAt, slackAt, sign, slipsAt } from "./game.js";
 import { HANG, POOL, beam } from "./voyage.js";
+import { moonBeams, moonPath, wave } from "./moonbeams.js";
 import { northern, LOW, rainClouds } from "./skies.js";
 import { passFar, passUnder, passSurface } from "./passing-art.js";
 import { heave } from "./passing.js";
@@ -50,6 +51,7 @@ import {
 } from "./voyage-art.js";
 
 /* ---------- Render ---------- */
+const SHAFT = 460; // how far down moonlight reaches
 function light(d, x) {
   const amb =
     (S.loc === 4 ? clamp(1 - d / 10, 0, 1) : clamp(1 - d / 34, 0.1, 1)) +
@@ -153,25 +155,13 @@ function render() {
     passFar(c, sy, t);
   }
   // depth shafts of moonlight
-  if (sy > -520) {
+  if (sy > -SHAFT) {
     c.save();
     c.beginPath();
     c.rect(0, Math.max(0, sy), W, H);
     c.clip();
-    c.globalCompositeOperation = "lighter";
-    for (let i = 0; i < 4; i++) {
-      const x = G.moonX - 70 + i * 44 + Math.sin(t * 0.2 + i) * 12;
-      const sg = c.createLinearGradient(0, sy, 0, sy + 430);
-      sg.addColorStop(0, `rgba(190,205,255,${0.09 * (G.wxK === "rain" ? 1 - G.wxA * 0.6 : 1)})`);
-      sg.addColorStop(1, "rgba(190,205,255,0)");
-      c.fillStyle = sg;
-      c.beginPath();
-      c.moveTo(x, sy);
-      c.lineTo(x + 20, sy);
-      c.lineTo(x - 70, sy + 430);
-      c.lineTo(x - 130, sy + 430);
-      c.fill();
-    }
+    const strength = G.wxK === "rain" ? 1 - G.wxA * 0.6 : 1;
+    moonBeams(c, S.loc, G.moonX, sy, { t, u: US, tall: SHAFT, strength, off });
     c.restore();
   }
   if (S.loc === 0) coveFar(c, sy, t, off);
@@ -717,8 +707,7 @@ function gauge(c, x, y) {
   c.stroke();
 }
 // The boat rows through the waves, so they go by with everything else
-const wrap = (x, n) => ((x % n) + n) % n,
-  wave = (x, t) => Math.sin(x * 0.03 + t * 1.1) * 1.7 + Math.sin(x * 0.071 - t * 0.8) * 1.1;
+const wrap = (x, n) => ((x % n) + n) % n;
 function surface(c, sy, t, w, off) {
   c.fillStyle = w.water[0];
   c.beginPath();
@@ -737,14 +726,7 @@ function surface(c, sy, t, w, off) {
     x ? c.lineTo(x, y) : c.moveTo(x, y);
   }
   c.stroke();
-  c.fillStyle = "#f6e3a8";
-  for (let i = 0; i < 7; i++) {
-    c.globalAlpha = 0.34 - 0.04 * i;
-    const ww = (34 - i * 3) * (0.7 + 0.3 * Math.sin(t * 1.5 + i * 2));
-    c.beginPath();
-    c.ellipse(G.moonX + Math.sin(t * 0.8 + i) * 5, sy + 5 + i * 6, ww / 2 + 3, 1.5, 0, 0, TAU);
-    c.fill();
-  }
+  moonPath(c, S.loc, G.moonX, sy, { t, u: US, off });
   c.globalAlpha = 1;
   if (S.loc >= CH2) wayTop(c, sy, t);
   if (S.loc === 1)

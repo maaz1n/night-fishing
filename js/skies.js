@@ -1,6 +1,7 @@
 import { WATERS } from "./data.js";
 import { TAU, calm, clamp, lerp, mix, rng } from "./util.js";
 import { boat } from "./render.js";
+import { moonPath } from "./moonbeams.js";
 
 /* ---------- The sky and the land over each water ---------- */
 // loc: which water. W: how wide the view is. SURF: where the water starts. Sizes are for a view
@@ -811,13 +812,8 @@ function paintPlace(canvas, loc, { wear, far } = {}) {
     boat(c, SURF + 2, 0.6, wear, 1, W * 0.47);
   }
   // the moon on the water
-  c.fillStyle = "#f9efcb";
-  for (let i = 0; i < 6; i++) {
-    const long = 40 - i * 4 + r() * 12;
-    c.globalAlpha = 0.5 - i * 0.06;
-    c.fillRect(moon - long / 2 + (r() - 0.5) * 12, SURF + 6 + i * 6, long, 1.8);
-  }
   c.globalAlpha = 1;
+  moonPath(c, loc, moon, SURF + 1, { t: 40, tall: 0.75, strength: 1.2 });
   if (far) {
     c.fillStyle = "rgba(214,225,236,.56)";
     c.fillRect(0, 0, W, 188);
