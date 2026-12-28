@@ -1305,7 +1305,12 @@ export function museum(el, saveChanges, openSketch, start) {
     show(html);
     if (!fish.length) return;
     if (!lists.has(i)) lists.set(i, { sort: "oldest", query: "", page: 0 });
-    residentList(el.querySelector(".residents"), fish, lists.get(i), resident, {
+    const open = (p) => {
+      // It shows itself for a while, so that it can be found in its tank afterwards.
+      if (BY[p.id].hides) lifeOf(i).show = 8;
+      resident(p);
+    };
+    residentList(el.querySelector(".residents"), fish, lists.get(i), open, {
       display: i === HOLD ? (p) => relocate(p, true) : undefined,
     });
     el.scrollTop = scroll;

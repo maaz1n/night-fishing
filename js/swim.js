@@ -11,6 +11,7 @@ export const newLife = () => ({
   time: 0,
   pick: 0,
   hello: null, // the last tap on a fish
+  nooks: [], // where there is something to look like, as parts of the width and height. See hiding.js
   people: 0, // visitors at the glass
   visitors: [], // where each of them was last drawn
   w: 0,
@@ -117,6 +118,16 @@ const STYLES = {
     rest: [2, 6],
     near: 0.14,
   },
+  // Slow, with long stops wherever it is hiding
+  nothing: {
+    spin: 5,
+    tilt: 0.3,
+    move: "glide",
+    speed: 0.08,
+    agility: 1.8,
+    band: [0.15, 0.88],
+    rest: [8, 15],
+  },
   jelly: {
     tilt: 0.2,
     move: "pulse",
@@ -185,7 +196,7 @@ const STYLES = {
   },
 };
 export const styleOf = (f) =>
-  STYLES[f.id === "goby" ? "goby" : f.form === "ray" && f.o.flat ? "flounder" : f.form] ||
+  STYLES[f.id === "goby" || f.id === "nothing" ? f.id : f.form === "ray" && f.o.flat ? "flounder" : f.form] ||
   STYLES.fish;
 // Half the height of a drawing, for a length of one
 const TALL = { jelly: 0.42, pony: 0.48, octo: 0.44, naut: 0.38, turtle: 0.32, ray: 0.3 };
@@ -347,6 +358,7 @@ export function swim(life, bodies, w, h, time, still = calm, seen = w) {
         }
       }
     }
+    if (s.f.hides && life.nooks.length) Object.assign(s, hide(s, w, h, life));
     s.from = s.x;
     if (g) s.way = g.x < w / 2 ? 1 : -1;
     if (s.style.front) s.way = 1;
@@ -694,12 +706,31 @@ const space = (s, x, y, all) => {
   return least;
 };
 
+// How much of its time the Nothing spends as itself. It takes a week to get used to people.
+const WEEK = 7 * 864e5;
+const brave = (p) => 0.45 * clamp((Date.now() - p.caught) / WEEK, 0, 1);
+// Somewhere else to hide
+function hide(s, w, h, life) {
+  const far = life.nooks.filter((n) => Math.hypot(n.x * w - s.x, n.y * h - s.y) > s.length * 0.8),
+    all = far.length ? far : life.nooks,
+    { x, y } = all[Math.floor(s.rand() * all.length)];
+  return {
+    x: clamp(x * w + (s.rand() - 0.5) * s.length * 0.3, s.x0, s.x1),
+    y: clamp(y * h, s.y0, s.y1),
+  };
+}
+
 // The next place to go: some way off, not steeply up or down, and where there is room.
 function choose(s, w, h, all, life) {
   const { near } = s.style,
     span = near ? w * near : s.x1 - s.x0,
     shy = s.p.personality === "Shy";
   let best = null;
+  if (s.f.hides && life.nooks.length) {
+    s.visit = false;
+    s.bare = s.rand() < brave(s.p);
+    return hide(s, w, h, life);
+  }
   // The curious ones come to see who is at the glass.
   s.visit = s.p.personality === "Curious" && s.rand() < 0.35;
   if (s.visit && !near) {

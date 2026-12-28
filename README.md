@@ -1,6 +1,6 @@
 # Night Fishing
 
-A calm one-thumb fishing game for the browser, made for phones. Lower a line from a lantern-lit boat, sell sketches of your catches to the Night Museum, and release the fish or keep them in your aquarium. There are 64 fish and other sea creatures across eight night waters, and a hidden one in each water that only comes to the right lure. Two strays belong to no water at all.
+A calm one-thumb fishing game for the browser, made for phones. Lower a line from a lantern-lit boat, sell sketches of your catches to the Night Museum, and release the fish or keep them in your aquarium. There are 64 fish and other sea creatures across eight night waters, and a hidden one in each water that only comes to the right lure. Three strays belong to no water at all.
 
 **[Play it here](https://maaz1n.github.io/night-fishing/)**. It can be installed to your home screen and works offline.
 

@@ -67,11 +67,14 @@ const fresh = () => ({
   // the Night Journal: for each thing that has passed by, how many times (n), the water (loc) and the
   // time (at) it was first seen, whether joining in added a line (more), and whether it has been read
   journal: {},
-  // the strays: where the Traveller is, from when and until when, which waters it has written from, and
-  // how many more catches there are before the Follower comes
+  // the strays: where the Traveller is, from when and until when, which waters it has written from, how
+  // many more catches there are before the Follower comes, where the Nothing is, and which waters it has
+  // been caught dressed as
   road: { w: -1, from: 0, till: 0 },
   post: [],
   prowl: 7,
+  nook: { w: -1, from: 0, till: 0 },
+  worn: [],
   peek: 0, // 1 once the feather has gone on, 2 once the glimpse it earns has been seen
 });
 let S = fresh();
@@ -192,6 +195,9 @@ const G = {
   roadT: 30, // how long until the Traveller goes by, if it is in this water
   tail: null, // the Follower, while it is after the fish on the line
   ate: "", // what it had
+  nookT: 8, // how much longer the line has to be down before the Nothing may be there
+  seek: false, // whether render.js is to look for somewhere it could hide
+  spot: null, // what it found
   mate: null, // the companion: its mood and how it sits
   patting: false, // a finger is down on it
 };

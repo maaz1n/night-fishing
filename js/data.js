@@ -1661,6 +1661,13 @@ const STRAYS = [
       "It was never following you. It was following dinner."),
     { stray: true, pays: 3, wants: "Something keeps following me home.", lives: "Wherever there is something to follow" },
   ),
+  // hides: in the museum it keeps near things it can look like
+  Object.assign(
+    F("nothing", undefined, "The Nothing", "fish", 3, 26, 2, 25, 45, 76,
+      { c: "#d3c5b2", b: "#f3eadc", f: "#ab9a83", a: "#8a7762", h: 0.275, tail: "round", fine: "nothing" },
+      "It was very good as the wall. Nobody had ever clapped before."),
+    { stray: true, hides: true, pays: 2, wants: "You can stop looking.", lives: "Right in front of you" },
+  ),
 ];
 const BY = {};
 [...FISH, ...HIDDEN, ...STRAYS].forEach((f) => (BY[f.id] = f));
@@ -1846,6 +1853,15 @@ const FIGHT = {
     sway: 0.8,
     t: "Comes straight at you, holds on, then heads for home. Reel, keep the line in the green, then let go.",
   },
+  stiff: {
+    pace: 0.85,
+    seq: ["dig", "run"],
+    in: 0.8,
+    gap: [1.8, 2.8],
+    len: 0.9,
+    sway: 0.6,
+    t: "Goes stiff and hopes you take it for weed, then bolts. Keep the line in the green, then let go.",
+  },
   // finds from the bottom: nothing swims, it only drags
   haul: { pace: 0.8, tire: 1.2, seq: ["dig"], gap: [2.6, 3.8], len: 1, sway: 0.15, t: "" },
   lampl: {
@@ -1905,6 +1921,7 @@ Object.entries({
   twin: "twin",
   stroll: "traveller",
   jaws: "follower",
+  stiff: "nothing",
 }).forEach(([k, v]) => v.split(" ").forEach((i) => (STYLE[i] = k)));
 // These leap near the boat, on top of their usual moves, and legends do it twice
 const LEAPERS = new Set(

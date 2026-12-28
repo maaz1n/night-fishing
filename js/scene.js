@@ -135,6 +135,9 @@ function enterWater(i, quiet) {
   G.still = G.flare = 0;
   G.tail = null;
   G.roadT = 40;
+  G.nookT = 8;
+  G.seek = false;
+  G.spot = null;
   G.rus = null;
   G.rusT = 3;
   if (!quiet) {

@@ -1,6 +1,8 @@
 import { WATERS } from "./data.js";
+import { copy, drawHiding, newCoat, nooks, putOn } from "./hiding.js";
+import { drawFish } from "./fish.js";
 import { residentLook } from "./looks.js";
-import { calm, rng, TAU } from "./util.js";
+import { calm, clamp, rng, TAU } from "./util.js";
 import { paintOrnament } from "./ornaments.js";
 import { freshness, newLife, standing, swim } from "./swim.js";
 import { ground, paintScene, sceneOf } from "./tank-scenes.js";
@@ -20,6 +22,78 @@ export function atTheGlass(people, w, h, seen, left, t) {
       y = h + size * (1.05 - stay) + Math.sin(t * 0.8 + j) * 0.8;
     return { x, y, size, stay, top: y - size * (j % 3 ? 0.97 : 1.06) };
   });
+}
+
+/* ----- the Nothing in a tank ----- */
+// Find where it could hide, whenever there is something new behind it. It takes a while to notice.
+const NOTICE = 4; // seconds
+function lookAround(life, canvas, tank, { left, view, w, h }) {
+  const key = [tank.habitat, ...tank.decor].join();
+  if (key === life.around) return;
+  if (life.around) life.late = NOTICE;
+  life.around = key;
+  const L = Math.min(view * 0.25, h * 0.2);
+  life.nooks = nooks(canvas, view, h, L, (x, y) => y > h * 0.25 && y < h * 0.86 && x > L * 0.6 && x < view - L * 0.6).map(
+    ({ x, y }) => ({ x: (x + left) / w, y: y / h }),
+  );
+}
+// Now and then it looks like the fish next to it instead, or nearly.
+function ape(s, by, all, size) {
+  if (s.apeT > 0) return;
+  s.apeT = 1;
+  const near = all.find(
+    ({ f, x, y, length, head }) =>
+      f.form === "fish" &&
+      !f.hides &&
+      Math.abs(Math.cos(head)) > 0.9 &&
+      Math.hypot(x - by.x, y - by.y) < (length + by.length) * 1.1,
+  );
+  if (!near) return;
+  const { c, h } = near.f.o,
+    [wide, high] = [1.12, clamp(0.31 / h, 1, 1.8)];
+  s.ape = 5;
+  s.apeT = 50 + 40 * Math.random();
+  putOn(s.coat, size, Math.sign(by.face) || 1, by.tilt * by.face, (q) => {
+    q.fillStyle = c;
+    q.fillRect(-1, -1, 2, 2);
+    // so that its eye is where that of the other would be
+    q.translate(0.262 - 0.31 * wide, -0.045 + h * 0.24 * high);
+    q.scale(wide, high);
+    drawFish(q, near.f, 1, near.beat, "color", null, null);
+  });
+}
+// Returns false once it is quite plain, when it is painted like any other.
+function paintHiding(c, life, by, all, { left, scale, zoom, dt }) {
+  const { p, f, x, y, length, face, beat, tilt, pose } = by,
+    s = life.fish.get(p.uid),
+    size = length * scale,
+    plain = s.picked || s.feeding || s.bare || life.show > 0 || (calm && life.food.length > 0);
+  s.show = clamp((s.show ?? (s.bare ? 1 : 0)) + (plain ? dt / 0.9 : -dt / 1.4), 0, 1);
+  if (calm) s.show = plain ? 1 : 0;
+  s.coat ??= newCoat();
+  s.apeT = (s.apeT ?? 20) - dt;
+  s.ape = plain ? 0 : Math.max(0, (s.ape || 0) - dt);
+  if (s.show >= 1) return false;
+  if (!plain && !calm && !life.late && !s.goal && Math.abs(face) > 0.9) ape(s, by, all, size);
+  copy(s.coat, c, (x - left) * scale, y * scale, size, scale, dt, life.late > 0 || s.ape > 0);
+  if ((s.wink = (s.wink ?? 3) - dt) < -0.4) s.wink = 3 + 3 * Math.random();
+  const open = life.late > 0 || s.ape > 0 || s.goal || s.wink < 0 ? 1 : 0;
+  s.open = (s.open || 0) + (open - (s.open || 0)) * Math.min(1, dt * 12);
+  c.save();
+  c.translate(x, y);
+  drawHiding(c, f, length, beat, pose, {
+    coat: s.coat,
+    face,
+    tilt: tilt * face,
+    dots: scale,
+    open: s.open,
+    look: [0.8 * Math.sign(face), life.late > 0 ? -0.3 : 0.15],
+    show: s.show,
+    // Zoomed out there is no hope of seeing a faint edge.
+    edge: (zoom < 0.7 ? 0.36 : 0.22) + (open ? 0.08 : 0),
+  });
+  c.restore();
+  return true;
 }
 
 // Paint the exhibit independently of the fishing camera and random stream.
@@ -93,6 +167,12 @@ export function paintTank(
       c.restore();
     }
   });
+  const dt = clamp(time - (life.painted ?? time), 0, 0.25),
+    shy = fish.some((p) => p.id === "nothing");
+  life.painted = time;
+  life.late = Math.max(0, (life.late || 0) - dt);
+  life.show = Math.max(0, (life.show || 0) - dt);
+  if (shy) lookAround(life, canvas, tank, { left, view, w, h });
   const density = Math.min(1, Math.sqrt((11 * wide) / Math.max(fish.length, 1)));
   const bodies = fish.map((p) => {
     const f = residentLook(p);
@@ -112,9 +192,11 @@ export function paintTank(
     oval(crumb.x * w, crumb.y * h, 2.4 * size, 1.9 * size, "#ffd287");
   }
   c.globalAlpha = 1;
-  for (const { p, f, x, y, length, face, head, tail, beat, tilt, pose } of swimmers) {
+  for (const by of swimmers) {
+    const { p, f, x, y, length, face, head, tail, beat, tilt, pose } = by;
     if (Math.abs(x - left - view / 2) > view / 2 + length * 1.5) continue;
     if (p.uid === life.pick) glow(x, y, Math.max(30, length * 0.8), "#f6e3a87a");
+    if (f.hides && paintHiding(c, life, by, swimmers, { left, scale, zoom, dt })) continue;
     c.save();
     c.translate(x, y);
     // Side on it leans all the way. From the front the same lean would look far steeper.

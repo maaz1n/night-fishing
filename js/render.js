@@ -39,6 +39,7 @@ import { lakeFar, lakeBed } from "./lake.js";
 import { aboveMud, marshBed, marshFar } from "./marsh.js";
 import { reefFar, reefWall } from "./reef.js";
 import { drawProwler, lampGlow } from "./stray-art.js";
+import { disguised, paintHidden } from "./prowl.js";
 import { guest } from "./strays.js";
 import {
   wayBack,
@@ -222,7 +223,7 @@ function render() {
   for (const o of G.fish) {
     const y = sy + o.d * PPM,
       L = longOf(o);
-    if (y < -L || y > H + L || o.x < -L || o.x > W + L) continue;
+    if (y < -L || y > H + L || o.x < -L || o.x > W + L || disguised(o)) continue;
     const li = o.st === "hooked" ? 1 : light(o.d, o.x),
       kn = o.f.relic || !!S.sp[o.f.id],
       own = dressed(o, o.f, o.look),
@@ -317,6 +318,7 @@ function render() {
   }
   if (S.loc === 1) reeds(c, sy, t);
   if (S.loc >= CH2) wayFront(c, sy, t);
+  paintHidden(c, DPR);
   if (G.dim > 0.01) {
     c.fillStyle = "#070b22";
     c.globalAlpha = G.dim * 0.42;

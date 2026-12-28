@@ -5,10 +5,12 @@ import { A, buzz } from "./audio.js";
 import { has } from "./mastery.js";
 import { dressed } from "./looks.js";
 import { drawFish, longOf, sizeOf } from "./fish.js";
-import { addFish, floorAt, reach } from "./scene.js";
+import { addFish, floorAt, reach, H, SURF, W } from "./scene.js";
+import { copy, drawHiding, newCoat, nooks, putOn } from "./hiding.js";
+import { DISGUISE } from "./stray-art.js";
 import { save } from "./save.js";
 import { setHook } from "./game.js";
-import { FROM, guest, whereabouts } from "./strays.js";
+import { FROM, guest, hideout, whereabouts } from "./strays.js";
 import { toast, UI } from "./ui.js";
 
 /* ---------- The strays on the water ---------- */
@@ -220,3 +222,172 @@ function bite(q, dt) {
 }
 // The fish on the line has got away or come in, so there is nothing to follow.
 export const callOff = () => G.tail && giveUp();
+
+/* ----- the Nothing ----- */
+// It is there already, dressed as whatever is behind it, and blinks now and then. A hook hung level with
+// it, and left still, is more than it can stand. If the hook moves it goes back to being nothing.
+const LEVEL = 1.4, // how far above or below it the hook can be, in metres
+  BESIDE = 230, // and how far to the side, in pixels
+  NERVE = 3, // how many seconds of a still hook it can stand
+  FRIGHTS = 3, // how often it can be disturbed before it goes somewhere else
+  PLAIN = 5.5, // how much there has to be behind it for it to look like. See nooks.
+  PANIC = 0.45; // how long it wears each of the wrong things once it is on the hook
+export const hiding = () => G.fish.find((o) => o.st === "hide");
+function settle({ x, d }) {
+  const o = arrive("nothing", d);
+  if (!o) return;
+  Object.assign(o, {
+    st: "hide",
+    x,
+    home: d,
+    a: 0,
+    dir: x < G.hk ? 1 : -1,
+    // It can be in front of a wall of rock, where others would be moved out of it.
+    wall: d > floorAt(x) - 0.5,
+    nerve: 0,
+    frights: 0,
+    wink: 2,
+    lost: 0,
+    life: 60,
+  });
+}
+const leave = (o) => {
+  G.fish.splice(G.fish.indexOf(o), 1);
+  G.nookT = R(8, 14);
+};
+const say = (text) => {
+  if (S.sp.nothing || UI.sayT > 0) return;
+  UI.say = text;
+  UI.sayT = 2.6;
+};
+export function hideStep(dt) {
+  const o = hiding();
+  if (!o) {
+    if (G.mode !== "wait" || !(G.hung > 1) || UI.open || G.fading || G.fish.some(guest)) return;
+    if (G.spot) {
+      settle(G.spot);
+      G.spot = null;
+    } else if ((G.nookT -= dt) <= 0) {
+      G.nookT = 5;
+      // render.js has the picture, so it does the looking.
+      G.seek = hideout(save) === S.loc;
+    }
+    return;
+  }
+  // It is still there after another fish has been brought in, unless that takes a long time.
+  const y = SURF - G.cam + o.d * PPM;
+  o.lost = y < -40 || y > H + 40 ? o.lost + dt : 0;
+  if (o.lost > 90 || (o.lost && (o.x < 0 || o.x > W))) return leave(o);
+  if (o.going) {
+    o.a -= dt * 1.8;
+    if (o.a <= 0) leave(o);
+    return;
+  }
+  const level = Math.abs(o.d - G.hook) < LEVEL && Math.abs(o.x - G.hk) < BESIDE,
+    before = o.nerve;
+  if (level && G.mode === "wait" && G.hung > 0.3 && !G.cur?.at) {
+    o.nerve += dt;
+    if (before < 0.4 && o.nerve >= 0.4) {
+      A.note(1319, { a: 0.02, d: 0.5, g: 0.03 });
+      say("Something over there just blinked.");
+    }
+  } else if (o.nerve > 0.6 && G.mode === "wait" && !G.hung) {
+    o.nerve = 0;
+    o.wink = 3;
+    say("It went back to being nothing.");
+    if (++o.frights >= FRIGHTS) o.going = true;
+  } else o.nerve = Math.max(0, o.nerve - dt);
+}
+// Its eye and its color, from one moment to the next, wherever it is
+export function pretend(o, dt) {
+  const on = o.st === "hooked",
+    hook = Math.hypot(G.hk - o.x, (G.hook - o.d) * PPM) || 1;
+  if ((o.wink = (o.wink ?? 2) - dt) < -0.45) o.wink = R(2.8, 5);
+  const open = o.st !== "hide" || o.nerve > 0.3 || o.wink < 0 ? 1 : 0;
+  o.open = (o.open || 0) + (open - (o.open || 0)) * Math.min(1, dt * 14);
+  o.look = [(G.hk - o.x) / hook, ((G.hook - o.d) * PPM) / hook];
+  o.panic = on ? (o.panic || 0) + dt : 0;
+  const plain = on && (calm || o.panic > PANIC * 3);
+  o.show = clamp((o.show || 0) + (plain ? dt / 0.9 : -dt / 0.7), 0, 1);
+}
+// Once it is watching, nothing else gets to the hook first. Returns it when it has had enough.
+export function tempted() {
+  const o = hiding();
+  if (!o || o.nerve < NERVE) return null;
+  if (G.cur) G.cur.st = "swim";
+  o.st = "swim";
+  return o;
+}
+export function watched() {
+  const o = hiding();
+  if (!o || o.nerve < 0.5 || G.cur?.at || (G.cur && guest(G.cur))) return false;
+  if (G.cur) G.cur.st = "swim";
+  G.cur = null;
+  return true;
+}
+/* On the picture, after everything it could be behind */
+export const disguised = (o) => o.f.id === "nothing" && !((o.show || 0) >= 1);
+function somewhere(c, sy) {
+  const L = BY.nothing.px,
+    { d0, d1 } = BY.nothing,
+    low = Math.min(d1, reach() + 0.8),
+    all = nooks(c.canvas, W, H, L, (x, y) => {
+      const d = (y - sy) / PPM,
+        aside = Math.abs(x - G.hk);
+      return (
+        d > d0 &&
+        d < Math.min(low, floorAt(x) + 2.5) &&
+        y > 70 &&
+        y < H - 150 &&
+        x > L * 0.6 &&
+        x < W - L * 0.6 &&
+        aside > 78 &&
+        aside < BESIDE - 20 &&
+        Math.abs(d - G.hook) * PPM < 190 &&
+        G.fish.every((o) => Math.hypot(o.x - x, (o.d - d) * PPM) > L * 0.5 + longOf(o) * 0.6)
+      );
+    }),
+    good = all.filter((at) => at.busy > Math.max(PLAIN, all[0].busy * 0.7)),
+    at = good[Math.floor(Math.random() * good.length)];
+  return at ? { x: at.x, d: (at.y - sy) / PPM } : null;
+}
+export function paintHidden(c, dots) {
+  const sy = SURF - G.cam;
+  if (G.seek) {
+    G.seek = false;
+    G.spot = somewhere(c, sy);
+  }
+  for (const o of G.fish) {
+    if (!disguised(o)) continue;
+    const L = longOf(o),
+      y = sy + o.d * PPM,
+      coat = (o.coat ??= newCoat()),
+      dt = clamp(G.t - (o.seen ?? G.t), 0, 0.1),
+      on = o.st === "hooked";
+    o.seen = G.t;
+    if (y < -L || y > H + L) continue;
+    const n = Math.floor(o.panic / PANIC);
+    if (on && !calm && n < 3 && coat.guise !== n) {
+      const wrong = [6, 1, 5, 3].filter((w) => w !== S.loc);
+      coat.guise = n;
+      coat.quick = true;
+      putOn(coat, L * dots, o.dir, o.rot, DISGUISE[wrong[n]]);
+    }
+    copy(coat, c, o.x * dots, y * dots, L * dots, dots, dt, on);
+    if (!on) coat.quick = coat.guise = undefined;
+    c.save();
+    c.translate(o.x, y);
+    c.globalAlpha = o.a;
+    drawHiding(c, o.f, L, o.beat ?? o.p, o.pose, {
+      coat,
+      face: on || o.head === undefined ? o.dir : Math.cos(o.head),
+      tilt: o.rot,
+      dots,
+      open: o.open,
+      look: o.look,
+      show: o.show,
+      edge: o.st === "hide" ? (o.nerve > 0.3 ? 0.32 : 0.2) : 0.36,
+    });
+    c.restore();
+  }
+}

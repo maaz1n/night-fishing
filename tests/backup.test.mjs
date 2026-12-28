@@ -126,6 +126,8 @@ test("files that are damaged, unsafe or something else are refused", () => {
     (s) => (s.post = [8]),
     (s) => (s.post = ["<b>"]),
     (s) => (s.road = { w: "1" }),
+    (s) => (s.worn = ["6"]),
+    (s) => (s.nook = { w: "1" }),
     (s) => (s.aquarium.posters = { kraken: 1 }),
     (s) => (s.aquarium.posters = { sprat: "soon" }),
     (s) => (s.wear.lamp = html),

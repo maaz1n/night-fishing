@@ -2,8 +2,8 @@ import { thread, wash } from "./finery.js";
 import { TAU } from "./util.js";
 
 /* ---------- How the strays look ---------- */
-// drawFish calls these in place of its own parts, as it does for those in finery.js. What the two of
-// them do is in strays.js.
+// drawFish calls these in place of its own parts, as it does for those in finery.js. What they do is in
+// strays.js.
 const INK = "#1a1d38";
 const dot = (c, x, y, a, b = a, turn = 0) => {
   c.moveTo(x + Math.cos(turn) * a, y + Math.sin(turn) * a);
@@ -449,7 +449,218 @@ const follower = {
   },
 };
 
-export const STRAY_ART = { traveller, follower };
+/* ----- The Nothing ----- */
+// What it can be dressed as, painted for a fish one unit long, one for each water in WORN in strays.js
+const fill = (c, color, x, y, w, h) => {
+  c.fillStyle = color;
+  c.fillRect(x, y, w, h);
+};
+const dots = (c, color, places, alpha = 1) => {
+  c.beginPath();
+  for (const [x, y, a, b = a, turn] of places) dot(c, x, y, a, b, turn);
+  paint(c, color, alpha);
+};
+const lines = (c, color, wide, places) => {
+  c.beginPath();
+  for (const [x, y, X, Y] of places) {
+    c.moveTo(x, y);
+    c.lineTo(X, Y);
+  }
+  c.strokeStyle = color;
+  c.lineWidth = wide;
+  c.stroke();
+};
+export const DISGUISE = [
+  // posts of the jetty, with a rope and some mussels
+  (c) => {
+    fill(c, "#37568c", -0.75, -0.6, 1.5, 1.2);
+    fill(c, "#2c477a", 0.18, -0.6, 0.06, 1.2);
+    fill(c, "#2c477a", -0.52, -0.6, 0.05, 1.2);
+    fill(c, "#1b2346", -0.27, -0.6, 0.2, 1.2);
+    fill(c, "#313d68", -0.25, -0.6, 0.045, 1.2);
+    fill(c, "#b99b69", -0.285, -0.13, 0.23, 0.13);
+    lines(c, "#8a6f49", 0.012, [-0.105, -0.07, -0.035].map((y) => [-0.285, y, -0.055, y + 0.012]));
+    dots(c, "#5a6fa8", [[-0.22, 0.1, 0.03, 0.017, 0.6], [-0.13, 0.13, 0.03, 0.017, -0.5], [-0.2, 0.19, 0.03, 0.017, 1.2], [-0.11, 0.21, 0.026, 0.016, 0.3]]);
+    glow(c, 0.32, -0.2, 0.3, "#ffd48a", "60");
+  },
+  // reeds
+  (c) => {
+    fill(c, "#24544a", -0.75, -0.6, 1.5, 1.2);
+    for (const [x, w, color, lean] of [[-0.6, 0.05, "#3f8a58", 0.03], [-0.46, 0.08, "#7fb356", -0.03], [-0.33, 0.05, "#3a7d5b", 0.02], [-0.22, 0.045, "#5f9e55", 0.05], [-0.1, 0.09, "#86ba58", -0.02], [0.04, 0.045, "#3f8a58", 0.03], [0.13, 0.055, "#6aa653", -0.04], [0.27, 0.04, "#356f55", 0.02], [0.42, 0.06, "#4d9356", 0.03]]) {
+      c.beginPath();
+      c.moveTo(x, -0.6);
+      c.lineTo(x + w, -0.6);
+      c.lineTo(x + w + lean, 0.6);
+      c.lineTo(x + lean, 0.6);
+      paint(c, color);
+    }
+  },
+  // the fence on the lake bed, and the stones by it
+  (c) => {
+    fill(c, "#2d5a92", -0.75, -0.6, 1.5, 0.75);
+    fill(c, "#274a7c", -0.75, 0.13, 1.5, 0.5);
+    lines(c, "#7f9fd0", 0.034, [[-0.75, -0.07, 0.6, -0.11], [-0.75, 0.07, 0.6, 0.03]]);
+    lines(c, "#93b2de", 0.055, [[-0.41, 0.26, -0.43, -0.2], [-0.13, 0.26, -0.12, -0.21], [0.13, 0.26, 0.15, -0.23], [0.42, 0.26, 0.41, -0.2]]);
+    dots(c, "#5f7fb5", [[-0.29, 0.22, 0.09, 0.05], [0.02, 0.25, 0.1, 0.05], [0.3, 0.24, 0.08, 0.045]]);
+    dots(c, "#8fabd6", [[-0.31, 0.205, 0.045, 0.014], [0.0, 0.23, 0.05, 0.014]], 0.7);
+  },
+  // the wall of the reef, and a shelf of coral
+  (c) => {
+    fill(c, "#5b3d78", -0.75, -0.6, 1.5, 1.2);
+    dots(c, "#6f5190", [[-0.42, -0.16, 0.09, 0.03], [-0.3, -0.1, 0.07, 0.024], [-0.38, 0.12, 0.08, 0.026], [0.14, -0.19, 0.08, 0.026], [0.38, 0.09, 0.07, 0.024], [0.2, 0.2, 0.08, 0.026]]);
+    c.beginPath();
+    c.moveTo(-0.26, -0.02);
+    c.quadraticCurveTo(-0.09, 0.05, -0.08, 0.3);
+    c.lineTo(0.03, 0.3);
+    c.quadraticCurveTo(0.03, 0.05, 0.2, -0.02);
+    paint(c, "#a05c86");
+    dots(c, "#d98cb2", [[-0.03, -0.03, 0.25, 0.045]]);
+    dots(c, "#b96d97", [[-0.2, -0.03, 0.018, 0.009], [-0.12, -0.045, 0.02, 0.009], [-0.05, -0.02, 0.022, 0.01], [0.04, -0.045, 0.018, 0.008], [0.12, -0.025, 0.022, 0.01]]);
+  },
+  ,
+  // a moonflower, wide open
+  (c) => {
+    fill(c, "#4a68a4", -0.75, -0.6, 1.5, 1.2);
+    lines(c, "#5b9a80", 0.035, [[-0.14, 0.05, -0.3, 0.6], [0.42, -0.6, 0.36, 0.6]]);
+    for (const [n, r, color] of [[9, 0.29, "#d98cb8"], [9, 0.225, "#f3b3d1"], [6, 0.145, "#ffe3ee"]])
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + r * 5;
+        dots(c, color, [[-0.12 + Math.cos(a) * r * 0.55, -0.02 + Math.sin(a) * r * 0.55, r * 0.5, r * 0.24, a]]);
+      }
+    dots(c, "#fff3b8", [[-0.12, -0.02, 0.05]]);
+  },
+  // a wall in the city, with the light on
+  (c) => {
+    fill(c, "#4d7187", -0.75, -0.6, 1.5, 1.2);
+    for (const [x, y, w] of [[-0.6, -0.2, 0.2], [0.2, -0.2, 0.17], [-0.48, -0.02, 0.18], [0.12, -0.02, 0.2], [-0.6, 0.16, 0.24], [0.26, 0.16, 0.2]])
+      fill(c, "#5c839a", x, y - 0.09, w, 0.17);
+    lines(c, "#3c5d72", 0.012, [[-0.75, -0.11, 0.75, -0.11], [-0.75, 0.07, 0.75, 0.07], [-0.75, 0.25, 0.75, 0.25], [-0.4, -0.3, -0.4, -0.11], [0.3, -0.11, 0.3, 0.07], [-0.3, 0.07, -0.3, 0.25], [0.2, 0.07, 0.2, 0.25]]);
+    const arch = (g) => {
+      c.beginPath();
+      c.moveTo(-0.19 - g, 0.15 + g);
+      c.lineTo(-0.19 - g, -0.06);
+      c.arc(-0.08, -0.06, 0.11 + g, Math.PI, 0);
+      c.lineTo(0.03 + g, 0.15 + g);
+    };
+    arch(0.035);
+    paint(c, "#7fa3b5");
+    arch(0);
+    paint(c, "#ffd98a");
+    lines(c, "#6b5a4c", 0.016, [[-0.08, -0.17, -0.08, 0.15], [-0.19, 0.0, 0.03, 0.0]]);
+  },
+];
+// Bits of what it has been that have not come off: x, y, how big, and the blobs that make the shape
+const SCRAPS = [
+  [6, -0.06, -0.12, 0.42, [[0, 0, 0.085, 0.062, 0.1], [0.085, -0.035, 0.04, 0.03], [-0.065, 0.045, 0.03, 0.024]]],
+  [1, -0.12, 0.085, 0.5, [[0, 0, 0.06, 0.045, 0.5], [0.055, 0.045, 0.03, 0.022]]],
+  [3, 0.06, -0.035, 0.36, [[0, 0, 0.045, 0.036, -0.2], [0.05, -0.035, 0.018, 0.015]]],
+];
+// A plump plain fish with loose skin along its back, a curl on its head and a worried brow
+const nothing = {
+  eye: [0.262, -0.045, 0.062],
+  tail(c, k) {
+    const s = 1 + k.w * 0.05 * k.stroke;
+    c.beginPath();
+    c.moveTo(0.04, -0.045);
+    c.bezierCurveTo(-0.05, -0.09, -0.11 * s, -0.17, -0.19 * s, -0.165);
+    c.quadraticCurveTo(-0.185 * s, -0.12, -0.215 * s, -0.09);
+    c.quadraticCurveTo(-0.185 * s, -0.04, -0.222 * s, 0.005);
+    c.quadraticCurveTo(-0.185 * s, 0.045, -0.21 * s, 0.095);
+    c.quadraticCurveTo(-0.18 * s, 0.12, -0.18 * s, 0.165);
+    c.bezierCurveTo(-0.11 * s, 0.165, -0.05, 0.09, 0.04, 0.045);
+    paint(c, k.C("f"));
+    if (k.flat) return;
+    c.beginPath();
+    for (const [y, Y] of [[-0.03, -0.125], [-0.01, -0.045], [0.01, 0.045], [0.03, 0.125]]) {
+      c.moveTo(-0.03, y);
+      c.lineTo(-0.175 * s, Y);
+    }
+    thread(c, INK, 0.007, 0.22);
+  },
+  fins(c, k) {
+    const sway = k.w * 0.016,
+      frill = (from, tucks, m) => {
+        const [x0, y0] = from;
+        c.beginPath();
+        c.moveTo(x0, y0 - m * 0.05);
+        c.lineTo(x0, y0);
+        let [px, py] = from;
+        for (const [x, y, s] of tucks) {
+          c.bezierCurveTo(px - 0.012, py + m * s, x - 0.045 - sway, y + m * s * 1.25, x, y);
+          [px, py] = [x, y];
+        }
+        c.lineTo(px, py - m * 0.06);
+        c.lineTo(0, 0);
+        paint(c, k.C("f"));
+      };
+    frill([0.15, -0.235], [[0.075, -0.25, 0.07], [0, -0.25, 0.085], [-0.075, -0.232, 0.08], [-0.15, -0.195, 0.07], [-0.215, -0.145, 0.055]], -1);
+    frill([0.06, 0.245], [[-0.01, 0.24, 0.045], [-0.08, 0.22, 0.055], [-0.15, 0.18, 0.05], [-0.21, 0.135, 0.04]], 1);
+    c.beginPath();
+    c.moveTo(0.19, -0.22);
+    c.bezierCurveTo(0.18, -0.29, 0.225, -0.355, 0.285, -0.335 + k.w * 0.012);
+    c.bezierCurveTo(0.33, -0.315, 0.305, -0.26, 0.268, -0.285);
+    thread(c, k.C("f"), 0.026);
+  },
+  coat(c) {
+    for (const [w, x, y, size, blobs] of SCRAPS) {
+      c.save();
+      c.translate(x, y);
+      c.beginPath();
+      for (const b of blobs) dot(c, ...b);
+      c.clip();
+      c.scale(size, size);
+      // the part of it that is worth seeing
+      c.translate(w === 1 ? 0.06 : 0.07, 0);
+      DISGUISE[w](c);
+      c.restore();
+    }
+    dots(c, "#ab9a83", [[0.12, -0.12, 0.008], [0.085, -0.095, 0.006], [0.14, -0.08, 0.006], [-0.15, -0.09, 0.007], [0, 0.09, 0.007], [0.03, 0.06, 0.005]], 0.7);
+  },
+  face(c, k) {
+    dots(c, "#ee7f78", [[0.33, 0.062, 0.043, 0.024, -0.1], [0.2, 0.068, 0.034, 0.02, 0.1]], 0.6);
+    // a mouth that does not know what to say
+    c.beginPath();
+    if (k.gulp > 0.15) {
+      dot(c, 0.41, 0.03, 0.013 + 0.01 * k.gulp, 0.009 + 0.018 * k.gulp);
+      paint(c, INK, 0.75);
+    } else {
+      c.moveTo(0.43, 0.022);
+      c.quadraticCurveTo(0.41, 0.012, 0.395, 0.03);
+      c.quadraticCurveTo(0.385, 0.042, 0.37, 0.034);
+      thread(c, INK, 0.011, 0.65);
+    }
+  },
+  side(c, k) {
+    c.save();
+    c.translate(0.1, 0.06);
+    c.rotate(0.35 + k.w * 0.12);
+    c.beginPath();
+    c.moveTo(0.02, -0.035);
+    c.bezierCurveTo(-0.05, -0.05, -0.12, -0.05, -0.165, -0.02);
+    c.quadraticCurveTo(-0.145, 0, -0.16, 0.02);
+    c.quadraticCurveTo(-0.13, 0.03, -0.135, 0.055);
+    c.quadraticCurveTo(-0.04, 0.075, 0.02, 0.03);
+    paint(c, k.C("f"));
+    if (!k.flat) {
+      c.beginPath();
+      for (const [x, y] of [[-0.14, -0.015], [-0.135, 0.018], [-0.115, 0.045]]) {
+        c.moveTo(-0.01, 0);
+        c.lineTo(x, y);
+      }
+      thread(c, INK, 0.006, 0.28);
+    }
+    c.restore();
+  },
+  over(c, k) {
+    if (k.flat) return;
+    c.beginPath();
+    c.moveTo(0.225, -0.135);
+    c.quadraticCurveTo(0.27, -0.165, 0.32, -0.128);
+    thread(c, "#8a7762", 0.015, 0.9);
+  },
+};
+
+export const STRAY_ART = { traveller, follower, nothing };
 
 /* ----- the Follower in dark water ----- */
 // Its fins are see-through, so each picture of it is painted apart and then faded as a whole.

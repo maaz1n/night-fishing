@@ -54,6 +54,7 @@ const FILES = [
   "js/postcard.js",
   "js/postcard-art.js",
   "js/prowl.js",
+  "js/hiding.js",
   "js/seabed.js",
   "js/share.js",
   "js/cove.js",

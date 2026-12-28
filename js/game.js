@@ -34,8 +34,8 @@ import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, cross
 import { passStep, rowPast } from "./passing.js";
 import { companionStep, react, pat, underCompanion } from "./companion.js";
 import { encounter, lureReach, peek } from "./lures.js";
-import { callOff, curious, followed, prowl, scent, travelStep } from "./prowl.js";
-import { guest, meetTraveller } from "./strays.js";
+import { callOff, curious, followed, hideStep, pretend, prowl, scent, tempted, travelStep, watched } from "./prowl.js";
+import { guest, meetNothing, meetTraveller } from "./strays.js";
 
 /* ---------- Rules ---------- */
 const level = () => LEVELS[S.level];
@@ -460,6 +460,7 @@ function step(dt) {
   )
     comeMoonlit();
   travelStep(dt);
+  hideStep(dt);
   if (S.peek === 1 && !UI.open && !G.fading) peek();
   // bottle
   if (G.mode !== "title" && G.mode !== "cross") {
@@ -563,7 +564,8 @@ function step(dt) {
     o.a = Math.min(1, o.a + dt * 0.8);
     if (o.shy > 0) o.shy -= dt;
     // the Follower goes where the fish on the line does
-    if (o.st === "trail") continue;
+    if (o.f.id === "nothing") pretend(o, dt);
+    if (o.st === "trail" || o.st === "hide") continue;
     if (o.life && o.st === "swim" && (o.life -= dt) <= 0) o.leave = true;
     if (o.st === "swim") {
       roam(o, dt, current(o.d), lamp);
@@ -651,7 +653,8 @@ function step(dt) {
     const cover = inReeds(o);
     o.cover = clamp(cover, (o.cover ?? cover) - dt * 2, (o.cover ?? cover) + dt * 2);
     // out of the rock, except to reach a hook that is right beside it
-    if (
+    if (o.wall) o.wall = o.d > floorAt(o.x) - 0.5;
+    else if (
       o.st !== "hooked" &&
       !(o.st === "come" && Math.abs(o.x - G.hk) < longOf(o))
     )
@@ -704,8 +707,9 @@ const legendMet = () => FISH.some((f) => f.w === S.loc && f.r === 3 && S.sp[f.id
 // fish are shy right under the boat: 0 at 4.5 m, rising to 1 at the surface
 const hull = () => clamp(1 - G.hook / 4.5, 0, 1);
 function hookLogic(dt) {
-  const passer = curious(dt);
+  const passer = curious(dt) || tempted();
   if (passer) return lureIn(passer);
+  if (watched()) return;
   if (wayLogic(dt)) return;
   if (!G.cur && S.loc === 2) {
     if (G.up || G.wait < 0.4) return;
@@ -1430,8 +1434,8 @@ function lose(why) {
   G.cur = null;
   if (o.f.relic) dropRelic(o);
   callOff();
-  // the Follower does not come back for another go
-  if (o.f.id === "follower") o.leave = true;
+  // the Follower does not come back for another go, and the Nothing finds somewhere else
+  if (o.f.id === "follower" || o.f.id === "nothing") o.leave = true;
   G.hold = false;
   G.tug = 0;
   G.wait = 0;
@@ -1565,10 +1569,11 @@ function land() {
     S.mus++;
   } else if (ferryN() > mail) G.note = "F" + mail;
   const postcard = f.id === "traveller" ? meetTraveller() : null,
-    ate = f.id === "follower" ? G.ate : "";
+    ate = f.id === "follower" ? G.ate : "",
+    guise = f.id === "nothing" ? meetNothing() : null;
   const star = putUp(f.id);
   save();
-  const card = { star, f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew, trophy, clean, cleanNew, postcard, ate };
+  const card = { star, f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew, trophy, clean, cleanNew, postcard, ate, guise };
   swing(() => {
     A.win(f.r);
     buzz(f.r > 1 ? [60, 60, 60, 60, 140] : 70);

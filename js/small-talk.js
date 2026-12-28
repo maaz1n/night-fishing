@@ -268,6 +268,10 @@ export const ABOUT = {
     "I've moved twice. It's still looking at me.",
     ["Is it hungry?", "Keep hold of my hand."],
   ],
+  nothing: [
+    "I came all this way to see Nothing, and I'd come again.",
+    ["This one's empty.", "The sign says Nothing. So it's right."],
+  ],
   starlit: [
     "I've slept under a sky like that.",
     ["It's got stars on it!", "Count them, and we'll stay until you've finished."],
@@ -342,6 +346,13 @@ const SEEN = [
   ["Do fish carry lamps?", "One does. It's in {water} at the moment, I heard."],
   ["Where do fish go on holiday?", "{Water}, this week. One was seen with a hat."],
 ];
+// The Nothing was last not seen in {empty}.
+const EMPTY = [
+  "I had a good look round {empty}. There was Nothing there.",
+  "My uncle swears there's more of {empty} than there used to be.",
+  ["Did you see anything in {empty}?", "Nothing. It blinked."],
+  ["What's the best thing to do if something stares at your hook?", "Hold still. Stare back."],
+];
 const BEHIND = [
   "Bring them in quickly, my father used to say. He never said why.",
   "I stopped for a rest with one on the line. Only once.",
@@ -391,11 +402,12 @@ const GROWN = [
 ];
 
 const the = (n) => (/^(The |Grandmother)/.test(n) ? n : "The " + n);
-const fill = (line, p, water) => {
+const fill = (line, p, water, empty) => {
   const The = p && the(BY[p.id].name),
     words = {
       ...(p && { The, the: The.replace(/^The/, "the"), name: p.name }),
       ...(water && { Water: water, water: water.replace(/^The/, "the") }),
+      ...(empty && { empty }),
     };
   return line.replace(/\{(\w+)\}/g, (_, k) => words[k]);
 };
@@ -403,9 +415,10 @@ const fill = (line, p, water) => {
 /* What somebody at the glass says next, as one line or two. `p` is a fish they can see, if there is
    one, and `near` is everybody in view, as true for a child. `alone` is for the only fish in the
    exhibit, `school` for how many of its kind are in view and `supper` for food in the water. `water` is
-   where the Traveller is, if anybody has heard, and `behind` is for people who know of the Follower.
+   where the Traveller is, if anybody has heard, `empty` is where the Nothing is, and `behind` is for
+   people who know of the Follower.
    `said` remembers what has been said, so nothing comes round again until the rest has. */
-export function smallTalk(p, near, said, { alone = false, school = 0, supper = false, water = "", behind = false } = {}) {
+export function smallTalk(p, near, said, { alone = false, school = 0, supper = false, water = "", empty = "", behind = false } = {}) {
   const topics = [];
   // Several shares make a subject likelier.
   const add = (lines, shares = 1) => {
@@ -425,6 +438,7 @@ export function smallTalk(p, near, said, { alone = false, school = 0, supper = f
     if (alone) add(ALONE);
     if (supper) add(SUPPER, 2);
     if (water) add(SEEN, 2);
+    if (empty) add(EMPTY);
     if (behind) add(BEHIND);
     add(ANYBODY);
     if (near.includes(true)) add(CHILD);
@@ -444,12 +458,12 @@ export function smallTalk(p, near, said, { alone = false, school = 0, supper = f
   const people = near.map((child, j) => ({ child, j })),
     suits = (v) => (v.child ? !GROWN.includes(line) : !CHILD.includes(line)),
     first = pick(people.filter(suits));
-  if (typeof line === "string") return [{ by: first.j, text: fill(line, p, water) }];
+  if (typeof line === "string") return [{ by: first.j, text: fill(line, p, water, empty) }];
   const second = pick(people.filter((v) => v !== first)),
     [asks, replies] = second.child && !first.child ? [second, first] : [first, second];
   return [
-    { by: asks.j, text: fill(line[0], p, water) },
-    { by: replies.j, text: fill(line[1], p, water) },
+    { by: asks.j, text: fill(line[0], p, water, empty) },
+    { by: replies.j, text: fill(line[1], p, water, empty) },
   ];
 }
 // How long a line stays up, in seconds: long enough to read twice
