@@ -272,3 +272,33 @@ test("the Ferryman brings the ribbon with it, and windows light up beside the Be
     assert.ok(Math.abs(G.win.d - o.d) < 5);
   }
 });
+
+test("a legend does not push aside a myth, a moonlit fish or a hidden kind on its way to the hook", () => {
+  for (const kind of ["traveller", "moonlit", "guppy"])
+    for (let seed = 1; seed <= 5; seed++) {
+      start(0, seed, 0.95);
+      const big = legend("master", 1);
+      Object.assign(big, { spied: true, nerve: 4.5 });
+      hang(big.d);
+      const o = scene.addFish(false, big.d, { ...BY[kind === "moonlit" ? "perch" : kind], w: 0 });
+      Object.assign(o, { x: G.hk - 150, pow: 0.9, lit: kind === "moonlit" });
+      game.lureIn(o);
+      for (let i = 0; i < 300 && !o.at; i++) {
+        game.step(1 / 30);
+        assert.equal(G.cur, o, kind);
+      }
+      assert.ok(o.at, kind);
+    }
+});
+
+test("myths are not held back, and a rare kind never comes instead of one", () => {
+  for (const id of ["traveller", "nothing", "follower"]) {
+    const s = start(0);
+    assert.ok(!holdsBack(BY[id]) && !clueTo(BY[id]));
+    s.hunt.flound = 99;
+    hang(17);
+    const o = scene.addFish(false, 17, { ...BY[id], w: 0 });
+    game.lureIn(o);
+    assert.equal(G.cur, o);
+  }
+});

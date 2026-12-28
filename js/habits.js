@@ -141,10 +141,12 @@ export function habitStep(dt) {
   o.keen = clamp((o.nerve || 0) / PATIENCE, 0, 1);
   o.v = o.keen > 0.1 ? 5 : 16;
 }
+// At the hook already, or too rare a visitor to be pushed aside
+const taken = () => G.cur && (G.cur.at || guest(G.cur) || G.cur.f.hid);
 // Returns the legend when it has made up its mind
 export function persuaded() {
   const o = shadow();
-  if (!o || !(o.nerve >= PATIENCE) || G.cur?.at) return null;
+  if (!o || !(o.nerve >= PATIENCE) || taken()) return null;
   if (G.cur) G.cur.st = "swim";
   o.nerve = 0;
   return o;
@@ -152,7 +154,7 @@ export function persuaded() {
 // While it is making it up, nothing else comes to the hook
 export function considering() {
   const o = shadow();
-  if (!o || !(o.nerve > 0.6) || G.cur?.at) return false;
+  if (!o || !(o.nerve > 0.6) || taken()) return false;
   if (G.cur) G.cur.st = "swim";
   G.cur = null;
   return true;
@@ -173,7 +175,7 @@ function keen(way) {
 export const leader = () => keen("light");
 // The hook has been lifted. true: it has been answered.
 export function stirred() {
-  if (G.cur && (G.cur.at || guest(G.cur))) return false;
+  if (taken()) return false;
   const deep = S.loc === 4,
     ready = !(G.jigCd > 0),
     o = keen("lift") || (deep && ready && arrive(won()));
