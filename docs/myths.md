@@ -1,6 +1,6 @@
 # Myths
 
-Three kinds that belong to no water and need no lure. Nobody has to be lucky to catch them, only to notice something and do the right thing. Nothing in the story, the waters or the museum needs them.
+Four kinds that belong to no water and need no lure. Nobody has to be lucky to catch them, only to notice something and do the right thing, or to keep at it. Nothing in the story, the waters or the museum needs them.
 
 They are `MYTHS` in `js/data.js`, kept out of `FISH` and `HIDDEN`, so the sketchbook's 64, the eight hidden kinds and their rewards, finished waters and the museum's sets are all unchanged. `BY` has them, so the catch card, marks, aquarium and backups treat them like any other kind. They have no `w` there. One in the water is given the `w` of the water it is met in, for its pay and its postcard.
 
@@ -9,6 +9,7 @@ They are `MYTHS` in `js/data.js`, kept out of `FISH` and `HIDDEN`, so the sketch
 | The Traveller | 45 to 80 cm | 6 to 24 m | Half as much again |
 | The Follower | 170 to 260 cm | 10 to 30 m | Three times |
 | The Nothing | 25 to 45 cm | 3 to 26 m | Twice |
+| The One That Got Away | 160 to 240 cm | 8 m or deeper | Two and a half times |
 
 They have the Studied and Trophy marks and the clean catch. They never come moonlit, and there is only one of each, so they always look the same. At the museum they have 16 appeal, as hidden kinds do.
 
@@ -63,8 +64,33 @@ It copies the picture behind it about once a second, a few pixels out of line, s
 - It shows its own colours when it is tapped or fed, and for eight seconds when it is picked from the **Fish** list, so that it can be found.
 - It gets used to people. After a week it spends up to 45% of its rests as itself.
 
+## The One That Got Away
+
+An old, heavy fish with a scarred back and other people's hooks in it. It gets away three times, and keeps your hook each time. The fourth time it can be landed.
+
+| Try | What happens |
+| --- | --- |
+| First | Only a dark shape shows. One long run, and the line goes. |
+| Second | It comes halfway up, its face in the light and your first hook in its lip. It looks at you, and leaves. |
+| Third | It comes right up to the boat, takes a good look at you, and leaves. |
+| Fourth | All three hooks in its lip are yours. The hardest fight outside the legends, and one that can be won. |
+
+- It comes in any water, to a hook at 8 m or deeper. `one` in the save counts down the catches until it does (`wait`): 6 to start with, once a player has 12 catches, then 3 to 5 after it gets away, and 14 to 24 after it is landed.
+- The sign is that every other fish near the hook clears off. Then something glints in the dark. It goes round the line once and bites. There is no trick to it, and moving the hook does not put it off. If the bite is missed it comes round again, and if the line is brought up it comes to the next one.
+- The first three times nothing the player does makes the line snap, slip or go slack for good, and no message tells them what they did wrong. The second and third time it is their reeling that brings it up. Only the hook is lost. This is `G.part`, in `js/got-away.js`.
+- After that it is a fight like any other. Each time it gets away from then on (`more` in the save) it starts more tired and tires sooner, up to four times over.
+- On Easy it gets away three times as well, and then it cannot.
+- The hooks it has kept are in the save (`hooks`), with the water and the time. Its page lists them. So does its place in Myths before it is landed, and the outline there has them in its lip. The feathered fly in its back was there before.
+- There is only one, so it does not come in different sizes. It is a little bigger each time it has been landed, and a trophy from about the fifth time.
+- Its page has its real length and the length people tell, which grows by a third each time it is landed, until it is longer than the harbour.
+- Visitors to the museum talk about it, and what the other fish do, until it is landed.
+- In a tank it is slow, and the others make way for it.
+- It is not on the brass sounder until it is on the line.
+
+With a simulated player who takes a third of a second to react and misreads three moves in ten, on Normal, it was landed 57 to 83% of the time the first time that was possible, against 68 to 93% for the Traveller and the Follower and 3 to 48% for the legend Grandmother Pike. After getting away four more times it was landed 85 to 100% of the time.
+
 ## In the sketchbook
 
 **Myths** is a book of its own at the top of Sketches, once a second water is open. Each has an empty place with an outline and one line, which says nothing about where or how. The Nothing has not even an outline. The rest is for the player, and people at the museum, to work out.
 
-Who they are and where the Traveller is are in `js/myths.js`, what they do on the water is in `js/prowl.js`, how the Nothing hides is in `js/hiding.js`, and how they look is in `js/myth-art.js`.
+Who they are and where the Traveller is are in `js/myths.js`, what they do on the water is in `js/prowl.js` and `js/got-away.js`, how the Nothing hides is in `js/hiding.js`, and how they look is in `js/myth-art.js`.

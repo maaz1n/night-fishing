@@ -38,7 +38,7 @@ import { deepFar, deepWall } from "./deep.js";
 import { lakeFar, lakeBed } from "./lake.js";
 import { aboveMud, marshBed, marshFar } from "./marsh.js";
 import { reefFar, reefWall } from "./reef.js";
-import { drawProwler, lampGlow } from "./myth-art.js";
+import { drawProwler, drawVeteran, lampGlow } from "./myth-art.js";
 import { disguised, paintHidden } from "./prowl.js";
 import { guest } from "./myths.js";
 import {
@@ -237,6 +237,12 @@ function render() {
       c.restore();
       continue;
     }
+    if (o.f.id === "gotaway" && !(o.seen > 0.98)) {
+      c.scale(o.st === "hooked" || o.head === undefined ? o.dir : Math.cos(o.head), 1);
+      drawVeteran(c, L, DPR, o, (q, mode, color) => drawFish(q, own, L, o.beat ?? o.p, mode, color, o.pose));
+      c.restore();
+      continue;
+    }
     // Those that face us never turn, and one on the line goes where that takes it.
     const head = o.st === "hooked" ? null : o.head,
       face = head == null ? o.dir : Math.cos(head),
@@ -427,7 +433,8 @@ function render() {
     if (G.mode === "reel") {
       const gx = clamp(ex, 70, W - 70),
         gy = clamp(hy, 170, H - 150);
-      gauge(c, gx, gy);
+      // out of the way of a face that has come to look at you
+      if (!G.part?.look) gauge(c, gx, gy);
       inkCloud(c, gx, gy, t);
     }
   }

@@ -1668,6 +1668,13 @@ const MYTHS = [
       "It was very good as the wall. Nobody had ever clapped before."),
     { myth: true, hides: true, pays: 2, wants: "You can stop looking.", lives: "Right in front of you" },
   ),
+  // as deep as any line goes
+  Object.assign(
+    F("gotaway", undefined, "The One That Got Away", "fish", 8, 110, 2, 160, 240, 168,
+      { c: "#8a4650", b: "#f0d6b8", f: "#5c2a3c", a: "#e0b35a", h: 0.28, fine: "gotaway" },
+      "It remembers you, too."),
+    { myth: true, pays: 2.5, wants: "It was this big. No, bigger.", lives: "Just off the end of the line" },
+  ),
 ];
 const BY = {};
 [...FISH, ...HIDDEN, ...MYTHS].forEach((f) => (BY[f.id] = f));
@@ -1862,6 +1869,16 @@ const FIGHT = {
     sway: 0.6,
     t: "Goes stiff and hopes you take it for weed, then bolts. Keep the line in the green, then let go.",
   },
+  veteran: {
+    pace: 0.72,
+    tire: 0.8,
+    seq: ["run", "dig", "run"],
+    in: 0.75,
+    gap: [2, 3],
+    len: 1.15,
+    sway: 0.9,
+    t: "Runs, holds on, and runs again. It knows every trick you have. Let go, keep the line in the green, then let go once more.",
+  },
   // finds from the bottom: nothing swims, it only drags
   haul: { pace: 0.8, tire: 1.2, seq: ["dig"], gap: [2.6, 3.8], len: 1, sway: 0.15, t: "" },
   lampl: {
@@ -1922,6 +1939,7 @@ Object.entries({
   stroll: "traveller",
   jaws: "follower",
   stiff: "nothing",
+  veteran: "gotaway",
 }).forEach(([k, v]) => v.split(" ").forEach((i) => (STYLE[i] = k)));
 // These leap near the boat, on top of their usual moves, and legends do it twice
 const LEAPERS = new Set(

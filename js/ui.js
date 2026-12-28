@@ -54,7 +54,7 @@ import { paintPage, paintBlank } from "./passing-art.js";
 import { CARD_ICON, showPostcard } from "./postcard.js";
 import { catchPostcard } from "./postcard-art.js";
 import { tell } from "./intro.js";
-import { ALL_CARDS, ALL_WORN, CARDS, HIDEOUTS, WORN, cards, hideout, myths, mythNew, mythsOpen, worn } from "./myths.js";
+import { ALL_CARDS, ALL_WORN, CARDS, FLY, HIDEOUTS, WORN, cards, hideout, myths, mythNew, mythsOpen, told, worn } from "./myths.js";
 import { paintDisguise } from "./hiding.js";
 import { chart, paintRelic } from "./voyage-art.js";
 import { paintPlace } from "./skies.js";
@@ -124,6 +124,12 @@ const disguises = () => {
   const got = worn();
   return `<h2 class="sec">Disguises, ${got.length} of ${HIDEOUTS}</h2>${got.map((w) => `<article class="sent worn"><canvas data-worn="${w}" aria-hidden="true"></canvas><h3>${WATERS[w].name}</h3><p>${WORN[w]}</p></article>`).join("")}${got.length === HIDEOUTS ? `<article class="sent"><h3>Afterwards</h3><p>${ALL_WORN}</p></article>` : `<p class="lead">It looks like something else in every water it hides in.</p>`}`;
 };
+// The hooks the One That Got Away has kept, where it took them and when
+const day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const hooks = () =>
+  `<h2 class="sec">Your hooks</h2>${S.one.hooks.map(({ w, at }) => `<article class="sent"><h3>${WATERS[w].name}</h3><p>${day(at)}</p></article>`).join("")}<article class="sent"><h3>A feathered one, in its back</h3><p>${FLY}</p></article><p class="lead">You offered to take them out. It wouldn’t hear of it.</p>`;
+// How many of them it has, on its empty place in the book
+const KEEPS = ["", "It has one of your hooks.", "It has two of your hooks.", "It has all three of your hooks."];
 // A water's hidden kind, under the other eight. It says more as the water's page fills, and once
 // its lure is in the tackle box.
 function hiddenEntry(f) {
@@ -556,7 +562,7 @@ const UI = {
       ${first ? '<div class="first-sketch"><canvas></canvas><canvas class="ink"></canvas></div>' : "<canvas></canvas>"}
       ${tags.length ? `<p class="new">${tags.join("<br>")}</p>` : ""}
       <h2>${f.name}</h2>
-      ${e.isNew ? `<p class="note">${f.note}</p>` : e.postcard || e.guise ? `<p class="note">${(e.postcard || e.guise).text}</p>` : ""}
+      ${e.isNew ? `<p class="note">${f.note}</p>` : e.postcard || e.guise || e.tale ? `<p class="note">${(e.postcard || e.guise || e.tale).text}</p>` : ""}
       <dl>
         <div><dt>Length</dt><dd>${e.cm} cm</dd></div>
         <div><dt>Kind</dt><dd class="kind${f.hid || f.myth ? "h" : f.r}">${kindOf(f)}</dd></div>
@@ -786,7 +792,9 @@ const UI = {
       // There is not even an outline of the Nothing.
       for (const cv of B.querySelectorAll("[data-myth]")) {
         const f = BY[cv.dataset.myth];
-        if (S.sp[f.id] || !f.hides) paintInto(cv, f, !!S.sp[f.id]);
+        // The outline of the One That Got Away has your hooks in it, once it has.
+        const pose = f.id === "gotaway" && !S.sp[f.id] ? { power: 0.35, turn: 0, gulp: 0, blink: 0, hooks: S.one.hooks.length } : undefined;
+        if (S.sp[f.id] || !f.hides) paintInto(cv, f, !!S.sp[f.id], 1, 0.3, pose);
       }
       return;
     }
@@ -893,8 +901,7 @@ const UI = {
   journal(B) {
     $("sh").textContent = "Night Journal";
     const got = written().sort((a, b) => S.journal[b.id].at - S.journal[a.id].at),
-      left = PASSING.filter((k) => !S.journal[k.id]),
-      day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      left = PASSING.filter((k) => !S.journal[k.id]);
     B.innerHTML = `<p class="lead">${
       !got.length
         ? "Not everything out here is a fish. Now and then something goes by, and all there is to do is look up."
@@ -933,10 +940,11 @@ const UI = {
         : "Some belong to no water and care for no lure. People at the museum may have heard something."
     }</p><div class="grid">${MYTHS.map((f) => {
       const e = S.sp[f.id],
+        kept = f.id === "gotaway" ? S.one.hooks.length : 0,
         art = `<canvas data-myth="${f.id}" aria-hidden="true"></canvas>`;
       return e
         ? `<button class="fishb hid" data-f="${f.id}">${art}<b>${f.name}</b>${marks(f)}<span>${e.w ? "" : "New. "}${e.best} cm best${home(f.id) ? " · On display" : ""}</span></button>`
-        : `<div class="fishb blank">${art}<b>${f.hides ? "Nothing here" : "Not yet seen"}</b><span>${f.wants}</span></div>`;
+        : `<div class="fishb blank">${art}<b>${f.hides ? "Nothing here" : kept ? "Not yet landed" : "Not yet seen"}</b><span>${KEEPS[kept] || f.wants}</span></div>`;
     }).join("")}</div><button class="wide alt" id="toBook" style="margin-top:18px">Back to sketchbook</button>`;
     B.querySelectorAll("button.fishb").forEach(
       (b) =>
@@ -968,7 +976,7 @@ const UI = {
       goal = (k, title, value, text) =>
         `<div class="row"><h3>${mark(k, has(f, k))}${title}</h3><p>${value}</p><p style="grid-column:1/-1">${text}</p></div>`;
     B.innerHTML = `<canvas style="width:100%;height:170px;display:block"></canvas><p class="letter" style="margin:8px 0 14px">${e ? f.note : f.r === 3 ? `Something large. It rises with ${WXN[WATERS[f.w].legend]}.` : "Only an outline so far."}</p>
-  <div class="row"><h3>Lives at</h3><p>${livesAt(f)}</p></div><div class="row"><h3>Kind</h3><p>${kindOf(f)}</p></div>${f.hid ? `<div class="row"><h3>Comes to</h3><p>${lureFor(f).name}</p></div>` : ""}${e ? `<div class="row"><h3>On the line</h3><p style="grid-column:1/-1">${styleOf(f).t}${["", " Leaps near the boat. Let go until it is back in the water.", " Leaps twice near the boat. Let go until it is back in the water."][leapsOf(f)]}${LEVELS[S.level].wild && f.r > 1 ? " On Hard it mixes up its moves, and finds a second wind near the boat." : ""}</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${home(f.id) || "Not on display"}</p></div>` : ""}${goal("studied", "Studies", `${st} of 3`, st === 3 ? `Caught ${e.n} times. You know this one well.` : `Caught ${e.n} ${e.n === 1 ? "time" : "times"}. Next study at ${STUDIES[st - 1]}, with a coin bonus.`)}${goal("trophy", "Largest", `${e.best} cm`, has(f, "trophy") ? "A trophy." : `A trophy is ${trophyCm(f)} cm or longer. ${st > 1 ? "You know where to look for the big ones now." : "The big ones are easier to find after the second study."}`)}${goal("clean", CLEAN, e.c ? `${fmt(e.c)} ${e.c === 1 ? "time" : "times"}` : "Not yet", "Keep the line in the green and answer its moves, all the way in. It has to put up a fight first.")}${f.r < 3 && !f.myth && !e.m ? goal("moonlit", "Moonlit", "Not yet", S.open > 2 ? (f.hid ? `Now and then a pale one swims by, if the ${lureFor(f).name.toLowerCase()} is on the line.` : "Now and then a pale one swims by. A message says how deep.") : `Pale ones are seen once you can reach ${WATERS[2].name}.`) : ""}` : ""}${e && e.m ? `<div class="row"><h3>${mark("moonlit", true)}Moonlit</h3><button class="buy alt" id="toPale">See the sketch</button><p style="grid-column:1/-1">Caught ${times(e.m)}. It is in your Moonlit Sketchbook.</p></div>` : ""}${e && f.id === "traveller" ? postcards() : ""}${e && f.id === "nothing" ? disguises() : ""}<button class="wide alt" style="margin-top:18px">${this.from != null ? "Back to the museum" : f.myth ? "Back to myths" : "Back to sketchbook"}</button>`;
+  <div class="row"><h3>Lives at</h3><p>${livesAt(f)}</p></div><div class="row"><h3>Kind</h3><p>${kindOf(f)}</p></div>${f.hid ? `<div class="row"><h3>Comes to</h3><p>${lureFor(f).name}</p></div>` : ""}${e ? `<div class="row"><h3>On the line</h3><p style="grid-column:1/-1">${styleOf(f).t}${["", " Leaps near the boat. Let go until it is back in the water.", " Leaps twice near the boat. Let go until it is back in the water."][leapsOf(f)]}${LEVELS[S.level].wild && f.r > 1 ? " On Hard it mixes up its moves, and finds a second wind near the boat." : ""}</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${home(f.id) || "Not on display"}</p></div>` : ""}${goal("studied", "Studies", `${st} of 3`, st === 3 ? `Caught ${e.n} times. You know this one well.` : `Caught ${e.n} ${e.n === 1 ? "time" : "times"}. Next study at ${STUDIES[st - 1]}, with a coin bonus.`)}${goal("trophy", "Largest", `${e.best} cm`, has(f, "trophy") ? "A trophy." : `A trophy is ${trophyCm(f)} cm or longer. ${st > 1 ? "You know where to look for the big ones now." : "The big ones are easier to find after the second study."}`)}${f.id === "gotaway" ? `<div class="row"><h3>As they tell it</h3><p>${told()}</p></div>` : ""}${goal("clean", CLEAN, e.c ? `${fmt(e.c)} ${e.c === 1 ? "time" : "times"}` : "Not yet", "Keep the line in the green and answer its moves, all the way in. It has to put up a fight first.")}${f.r < 3 && !f.myth && !e.m ? goal("moonlit", "Moonlit", "Not yet", S.open > 2 ? (f.hid ? `Now and then a pale one swims by, if the ${lureFor(f).name.toLowerCase()} is on the line.` : "Now and then a pale one swims by. A message says how deep.") : `Pale ones are seen once you can reach ${WATERS[2].name}.`) : ""}` : ""}${e && e.m ? `<div class="row"><h3>${mark("moonlit", true)}Moonlit</h3><button class="buy alt" id="toPale">See the sketch</button><p style="grid-column:1/-1">Caught ${times(e.m)}. It is in your Moonlit Sketchbook.</p></div>` : ""}${e && f.id === "traveller" ? postcards() : ""}${e && f.id === "nothing" ? disguises() : ""}${e && f.id === "gotaway" ? hooks() : ""}<button class="wide alt" style="margin-top:18px">${this.from != null ? "Back to the museum" : f.myth ? "Back to myths" : "Back to sketchbook"}</button>`;
     this.paintBook(B);
     if (e && e.m)
       $("toPale").onclick = () => {

@@ -1,15 +1,16 @@
 import { MYTHS, WATERS } from "./data.js";
 import { S } from "./state.js";
-import { pick } from "./util.js";
+import { R, pick } from "./util.js";
 
 /* ---------- Myths ---------- */
-// Three kinds that belong to no water and need no lure. The Traveller is in one water at a time and
+// Four kinds that belong to no water and need no lure. The Traveller is in one water at a time and
 // moves on. The Follower comes up behind a fish that is being reeled in. The Nothing is in one water at
-// a time as well, and looks like whatever is behind it. This is who they are and where they have got to.
-// What they do on the water is in prowl.js, and how the Nothing hides is in hiding.js.
+// a time as well, and looks like whatever is behind it. The One That Got Away has your hooks. This is who
+// they are and where they have got to. What they do on the water is in prowl.js and got-away.js, and how
+// the Nothing hides is in hiding.js.
 export const myths = () => MYTHS.filter((f) => S.sp[f.id]);
 export const mythNew = () => myths().filter((f) => !S.sp[f.id].w);
-export const mythsOpen = () => S.open > 1 || myths().length > 0;
+export const mythsOpen = () => S.open > 1 || myths().length > 0 || S.one.hooks.length > 0;
 // Those that go by only now and then. Nothing else comes for the hook while one of them is about.
 // The Nothing does not count until it has given itself away.
 export const guest = (o) => !!(o.legend || o.lit || (o.f.myth && o.st !== "hide"));
@@ -64,6 +65,7 @@ export const rumours = (save) => ({
   water: WATERS[whereabouts(save)]?.name,
   behind: S.caught >= FROM && !S.sp.follower,
   empty: WATERS[hideout(save)]?.name,
+  gone: S.caught >= FROM && !S.sp.gotaway,
 });
 // It has been caught. It writes a card if it has not yet written one from here, and moves on. Returns
 // the card.
@@ -108,4 +110,31 @@ export function meetNothing() {
   if (first) S.worn.push(w);
   S.nook = onward(S.nook, PLACES, S.worn, Date.now(), WALK);
   return first ? { w, text: WORN[w] } : null;
+}
+
+/* ----- The One That Got Away ----- */
+// `one` in the save has how many more catches there are before it comes (wait), the hooks it has taken,
+// each with its water and when that was, and how often it has got loose since it ran out of those (more).
+export const ESCAPES = 3; // and the time after that it can be landed
+export const FLY = "Not yours. Somebody else has been trying too.";
+// A fish has been caught.
+export function oneFewer() {
+  if (S.caught >= FROM && S.one.wait > 0) S.one.wait--;
+}
+export function gotLoose() {
+  const { one } = S;
+  if (one.hooks.length < ESCAPES) one.hooks.push({ w: S.loc, at: Date.now() });
+  else one.more++;
+  one.wait = Math.round(R(3, 5));
+}
+// It has been landed. Returns what people say about that, once there is more to say.
+export function meetGotAway() {
+  S.one.wait = Math.round(R(14, 24));
+  S.one.more = 0;
+  return S.sp.gotaway.n > 1 ? { text: `At the museum they say it was ${told()}.` } : null;
+}
+// How long it is by now, to hear people tell it. It is longer every time it is landed.
+export function told({ n, best } = S.sp.gotaway) {
+  const m = (best * 1.35 ** n) / 100;
+  return m < 10 ? `${m.toFixed(1)} metres` : m < 30 ? `${Math.round(m)} metres` : "longer than the harbour";
 }

@@ -272,6 +272,10 @@ export const ABOUT = {
     "I came all this way to see Nothing, and I'd come again.",
     ["This one's empty.", "The sign says Nothing. So it's right."],
   ],
+  gotaway: [
+    "I was told it was bigger. It's looking at me as if I said that aloud.",
+    ["Do the hooks hurt?", "I think they're medals."],
+  ],
   starlit: [
     "I've slept under a sky like that.",
     ["It's got stars on it!", "Count them, and we'll stay until you've finished."],
@@ -358,6 +362,13 @@ const BEHIND = [
   "I stopped for a rest with one on the line. Only once.",
   ["Why does he keep looking behind him?", "Something had his supper, years ago. Hook and all."],
 ];
+// What people say of the One That Got Away, until it has been landed
+const ESCAPED = [
+  "When all the others clear off at once, that's when to hold on to your rod.",
+  "My brother had it right up to the boat. He tells it every supper.",
+  ["How big was it?", "How long have you got?"],
+  ["Did your dad ever catch it?", "Three times nearly. He says it was getting tired."],
+];
 const TOGETHER = [
   "How do they all know when to turn?",
   ["Which one's in charge?", "They've been wondering that too."],
@@ -416,9 +427,9 @@ const fill = (line, p, water, empty) => {
    one, and `near` is everybody in view, as true for a child. `alone` is for the only fish in the
    exhibit, `school` for how many of its kind are in view and `supper` for food in the water. `water` is
    where the Traveller is, if anybody has heard, `empty` is where the Nothing is, and `behind` is for
-   people who know of the Follower.
+   people who know of the Follower. `gone` is for the One That Got Away, while it still does.
    `said` remembers what has been said, so nothing comes round again until the rest has. */
-export function smallTalk(p, near, said, { alone = false, school = 0, supper = false, water = "", empty = "", behind = false } = {}) {
+export function smallTalk(p, near, said, { alone = false, school = 0, supper = false, water = "", empty = "", behind = false, gone = false } = {}) {
   const topics = [];
   // Several shares make a subject likelier.
   const add = (lines, shares = 1) => {
@@ -440,6 +451,7 @@ export function smallTalk(p, near, said, { alone = false, school = 0, supper = f
     if (water) add(SEEN, 2);
     if (empty) add(EMPTY);
     if (behind) add(BEHIND);
+    if (gone) add(ESCAPED);
     add(ANYBODY);
     if (near.includes(true)) add(CHILD);
     if (near.includes(false)) add(GROWN);

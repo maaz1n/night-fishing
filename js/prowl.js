@@ -15,7 +15,7 @@ import { toast, UI } from "./ui.js";
 
 /* ---------- The myths on the water ---------- */
 // A myth belongs to whichever water it is met in.
-function arrive(id, d) {
+export function arrive(id, d) {
   const o = addFish(false, d, { ...BY[id], w: S.loc });
   o.pow = 0.9; // so that it has a pose, and its lantern is lit
   o.v = 16;

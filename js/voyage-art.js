@@ -537,8 +537,8 @@ function sounder(c, t) {
   c.fillRect(x - 10, sweep, 26, 1.5);
   for (const o of G.fish) {
     if (o.x < 0 || o.x > W) continue;
-    // Whatever is following your fish is not on it, and nor is the Nothing.
-    if ((o.f.id === "follower" || o.f.id === "nothing") && o.st !== "hooked") continue;
+    // Of the myths, only the Traveller has nothing to hide.
+    if (o.f.myth && o.f.id !== "traveller" && o.st !== "hooked") continue;
     const big = guest(o),
       nw = !S.sp[o.f.id],
       hid = o.f.hid && !o.peek;

@@ -69,12 +69,13 @@ const fresh = () => ({
   journal: {},
   // the myths: where the Traveller is, from when and until when, which waters it has written from, how
   // many more catches there are before the Follower comes, where the Nothing is, and which waters it has
-  // been caught dressed as
+  // been caught dressed as. For `one`, see myths.js
   road: { w: -1, from: 0, till: 0 },
   post: [],
   prowl: 7,
   nook: { w: -1, from: 0, till: 0 },
   worn: [],
+  one: { wait: 6, hooks: [], more: 0 },
   peek: 0, // 1 once the feather has gone on, 2 once the glimpse it earns has been seen
 });
 let S = fresh();
@@ -89,6 +90,7 @@ function adopt(o) {
   S = Object.assign(f, JSON.parse(JSON.stringify(o)));
   S.up = Object.assign(fresh().up, S.up);
   S.aquarium = Object.assign(fresh().aquarium, S.aquarium);
+  S.one = Object.assign(fresh().one, S.one);
   if (!Object.hasOwn(LEVELS, S.level)) S.level = "normal";
   // Easy hook and Calm line used to be switches of their own. Easy now does both.
   if (S.gentle || S.calm) S.level = "easy";
@@ -198,6 +200,8 @@ const G = {
   nookT: 8, // how much longer the line has to be down before the Nothing may be there
   seek: false, // whether render.js is to look for somewhere it could hide
   spot: null, // what it found
+  visit: null, // the One That Got Away, from when the other fish clear off until it is hooked or gone
+  part: null, // the part it plays on the line, until it can be landed
   mate: null, // the companion: its mood and how it sits
   patting: false, // a finger is down on it
 };

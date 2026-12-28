@@ -35,7 +35,8 @@ import { passStep, rowPast } from "./passing.js";
 import { companionStep, react, pat, underCompanion } from "./companion.js";
 import { encounter, lureReach, peek } from "./lures.js";
 import { callOff, curious, followed, hideStep, pretend, prowl, scent, tempted, travelStep, watched } from "./prowl.js";
-import { guest, meetNothing, meetTraveller } from "./myths.js";
+import { breakaway, grapple, offTheLine, veil, visited, visitStep, weary } from "./got-away.js";
+import { guest, meetGotAway, meetNothing, meetTraveller, oneFewer } from "./myths.js";
 
 /* ---------- Rules ---------- */
 const level = () => LEVELS[S.level];
@@ -393,6 +394,7 @@ function setHook() {
   G.hookedAt = G.hook;
   if (!o.f.relic) startle(G.hk, G.hook, 120, o);
   scent(o);
+  grapple(o);
   buzz(60);
   A.note(440, { d: 0.2, g: 0.15, to: 700 });
 }
@@ -461,6 +463,7 @@ function step(dt) {
     comeMoonlit();
   travelStep(dt);
   hideStep(dt);
+  visitStep(dt);
   if (S.peek === 1 && !UI.open && !G.fading) peek();
   // bottle
   if (G.mode !== "title" && G.mode !== "cross") {
@@ -504,7 +507,8 @@ function step(dt) {
         G.tick = 0.16;
       }
       const o = G.cur;
-      if (o && o.at) {
+      // The One That Got Away comes up with it.
+      if (o && o.at && o.f.id !== "gotaway") {
         o.st = "flee";
         o.shy = 9;
         o.dir = o.x < G.hk ? -1 : 1;
@@ -565,7 +569,9 @@ function step(dt) {
     if (o.shy > 0) o.shy -= dt;
     // the Follower goes where the fish on the line does
     if (o.f.id === "nothing") pretend(o, dt);
-    if (o.st === "trail" || o.st === "hide") continue;
+    else if (o.f.id === "gotaway") veil(o, dt);
+    // these are moved by whoever put them there
+    if (o.st === "trail" || o.st === "hide" || o.st === "circle") continue;
     if (o.life && o.st === "swim" && (o.life -= dt) <= 0) o.leave = true;
     if (o.st === "swim") {
       roam(o, dt, current(o.d), lamp);
@@ -707,10 +713,11 @@ const legendMet = () => FISH.some((f) => f.w === S.loc && f.r === 3 && S.sp[f.id
 // fish are shy right under the boat: 0 at 4.5 m, rising to 1 at the surface
 const hull = () => clamp(1 - G.hook / 4.5, 0, 1);
 function hookLogic(dt) {
+  if (visited()) return;
   const passer = curious(dt) || tempted();
   if (passer) return lureIn(passer);
   if (watched()) return;
-  if (wayLogic(dt)) return;
+  if (!G.visit && wayLogic(dt)) return;
   if (!G.cur && S.loc === 2) {
     if (G.up || G.wait < 0.4) return;
     G.still += (dt * (1 - hull() * 0.8) * (G.wx === "rain" ? 1.3 : 1) * (1 + S.up.lure * 0.07)) / 3.5;
@@ -916,6 +923,8 @@ function liven(o, dt) {
     o.pose = { power: o.pow, turn: 0, gulp: clamp(o.gasp, 0, 1), blink: o.lids };
     // what only the myths have: a lit lantern, and a mouth with something in it
     if (o.f.myth) Object.assign(o.pose, { lamp: true, gape: o.gape, held: o.held });
+    if (o.f.id === "gotaway")
+      Object.assign(o.pose, { hooks: o.hooks, glint: true, blink: Math.max(o.lids, (on && G.part?.blink) || 0) });
   }
   // tails keep time with the speed
   const pace = Math.abs(o.vx ?? o.v) / (o.v || 20);
@@ -928,6 +937,8 @@ function liven(o, dt) {
 function bearing(o, k) {
   const t = G.t,
     vert = hangs(o.f);
+  // it hangs level while it looks at you
+  if (G.part?.look && !k) return -0.12 * o.dir;
   if (k === "leap") {
     // nose up out of the water, over the top, and in head first
     const u = G.leap ? clamp((LEAP - G.phT - RISE) / AIR, 0, 1) : 0;
@@ -1039,7 +1050,7 @@ function rodStep(dt) {
 const slipsAt = () => {
   const { slips } = level(),
     { f } = G.cur;
-  return slips ? styleOf(f).slips || slips[f.r] : 0;
+  return slips && !G.part ? styleOf(f).slips || slips[f.r] : 0;
 };
 // What each move wants from the line, for a player who has just got it wrong
 const ANSWER = {
@@ -1124,7 +1135,7 @@ function startMove(o, P) {
   })[k]();
 }
 function reel(dt) {
-  if (prowl(dt)) return;
+  if (prowl(dt) || breakaway(dt)) return;
   // The fish has stamina. While it lasts it keeps making its moves, and each move wants a different answer from the line.
   const o = G.cur,
     F = styleOf(o.f),
@@ -1323,7 +1334,7 @@ function reel(dt) {
   G.sta = Math.max(
     0,
     G.sta -
-      (dt * (k ? (well ? 1.7 : 0.12) : well ? 1 : 0.35) * g * (F.tire || 1)) /
+      (dt * (k ? (well ? 1.7 : 0.12) : well ? 1 : 0.35) * g * (F.tire || 1) * weary(o)) /
         ((4.2 + o.f.r * 3.4 + o.q * 2.6 + tough() * 0.8) * level().stamina),
   );
   // it takes a breath before it puffs up or pulls in time
@@ -1374,7 +1385,8 @@ function reel(dt) {
   }
   G.slack = G.ten < 0.1 ? G.slack + dt : Math.max(0, G.slack - dt * 0.7);
   if (followed()) G.slack = Math.min(G.slack, slackAt() * 0.8);
-  if (level().give === Infinity) {
+  // The line holds until the One That Got Away has shown what it came to show.
+  if (level().give === Infinity || G.part) {
     G.slack = Math.min(G.slack, 0.9);
     if (G.ten >= 1) {
       G.strain = 0;
@@ -1401,7 +1413,7 @@ function reel(dt) {
     });
   if (G.hook <= 0.5) land();
 }
-// why: "snap" too tight, "slack" too loose, "hook" misread too often
+// why: "snap" too tight, "slack" too loose, "hook" misread too often, "gone" nothing could have held it
 function lose(why) {
   const o = G.cur,
     k = G.ph;
@@ -1434,6 +1446,7 @@ function lose(why) {
   G.cur = null;
   if (o.f.relic) dropRelic(o);
   callOff();
+  offTheLine(o);
   // the Follower does not come back for another go, and the Nothing finds somewhere else
   if (o.f.id === "follower" || o.f.id === "nothing") o.leave = true;
   G.hold = false;
@@ -1441,7 +1454,7 @@ function lose(why) {
   G.wait = 0;
   G.cool = 0.35;
   G.jx = 0;
-  if (why === "snap") {
+  if (why === "snap" || why === "gone") {
     G.mode = "raise";
     G.snapped = true;
     A.note(900, { to: 140, d: 0.22, g: 0.22, type: "triangle" });
@@ -1485,6 +1498,7 @@ function land() {
     x = G.hk + (G.jx || 0);
   G.fish.splice(G.fish.indexOf(o), 1);
   callOff();
+  G.visit = null;
   // It is paid for and saved here, before it is swung in, so closing the page cannot lose it.
   const swing = (show) => {
     if (calm) return show();
@@ -1564,16 +1578,18 @@ function land() {
   S.coins += pay + bonus;
   S.earned += pay + bonus;
   S.caught++;
+  oneFewer();
   if (S.mus < NOTE_AT.length && S.letters >= NOTE_AT[S.mus]) {
     G.note = "M" + S.mus;
     S.mus++;
   } else if (ferryN() > mail) G.note = "F" + mail;
   const postcard = f.id === "traveller" ? meetTraveller() : null,
     ate = f.id === "follower" ? G.ate : "",
-    guise = f.id === "nothing" ? meetNothing() : null;
+    guise = f.id === "nothing" ? meetNothing() : null,
+    tale = f.id === "gotaway" ? meetGotAway() : null;
   const star = putUp(f.id);
   save();
-  const card = { star, f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew, trophy, clean, cleanNew, postcard, ate, guise };
+  const card = { star, f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew, trophy, clean, cleanNew, postcard, ate, guise, tale };
   swing(() => {
     A.win(f.r);
     buzz(f.r > 1 ? [60, 60, 60, 60, 140] : 70);
@@ -1629,6 +1645,7 @@ function awayPay() {
 
 export {
   better,
+  lose,
   lureIn,
   learnt,
   setHook,

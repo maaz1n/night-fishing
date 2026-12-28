@@ -660,7 +660,364 @@ const nothing = {
   },
 };
 
-export const MYTH_ART = { traveller, follower, nothing };
+/* ----- The One That Got Away ----- */
+// An old heavy fish with other people's hooks in it. The three in its lip are yours, one for each time it
+// got away, and `hooks` in its pose is how many there are so far.
+// The line of its mouth, from the front to the corner
+const GRIN = [[0.458, -0.008], [0.42, 0.012], [0.36, 0.05], [0.296, 0.032]];
+const grinAt = (x) => {
+  const on = (u, k) => {
+    const v = 1 - u;
+    return v ** 3 * GRIN[0][k] + 3 * u * v * v * GRIN[1][k] + 3 * u * u * v * GRIN[2][k] + u ** 3 * GRIN[3][k];
+  };
+  let a = 0,
+    b = 1;
+  for (let i = 0; i < 12; i++) {
+    const u = (a + b) / 2;
+    if (on(u, 0) > x) a = u;
+    else b = u;
+  }
+  return on(a, 1);
+};
+// at: where it goes in. lean: which way it trails. long and r: its shank, and how wide it bends. line: the
+// color of what is left of the line, which runs `far` back and hangs `drop` down. on: what it carries.
+const lip = (x) => [x, grinAt(x)];
+const KEPT = [
+  { at: lip(0.446), lean: 0.72, long: 0.082, r: 0.028, metal: "#e6ecf6", line: "#c8892b", far: 0.33, drop: 0.1, on: "float" },
+  { at: lip(0.312), lean: 1.02, long: 0.06, r: 0.026, metal: "#dba63f", line: "#3f8fa6", far: 0.17, drop: 0.085 },
+  { at: lip(0.372), lean: 0.86, long: 0.066, r: 0.027, metal: "#b9c4d6", line: "#b9503f", far: 0.1, drop: 0.06, on: "spoon" },
+];
+// Somebody else's fly, in the fin on its back since before you came
+const FLY = { at: [-0.03, -0.285], lean: 0.95, long: 0.07, r: 0.022, metal: "#e6c15c", line: "#c8892b", far: 0.09, drop: 0.02, on: "fly" };
+const FEATHERS = [[0.5, "#4f8f9c"], [0.1, "#8fd0c8"], [-0.3, "#f0d9a0"]];
+const CARRIED = {
+  float(c, k, as) {
+    c.rotate(-0.4 + k.w * 0.08);
+    c.beginPath();
+    c.moveTo(-0.055, 0);
+    c.lineTo(0.05, 0);
+    thread(c, as("#3a2c22"), 0.008);
+    c.beginPath();
+    dot(c, 0, 0, 0.034, 0.027);
+    paint(c, as("#f6efe0"));
+    if (k.flat) return;
+    c.clip();
+    c.fillStyle = "#d9524f";
+    c.fillRect(-0.04, -0.04, 0.04, 0.08);
+    c.globalAlpha *= 0.35;
+    c.fillStyle = "#fff";
+    c.fillRect(-0.04, -0.018, 0.08, 0.009);
+  },
+  spoon(c, k, as) {
+    c.beginPath();
+    dot(c, 0, 0.04, 0.018, 0.033);
+    paint(c, as("#eef2f8"));
+    if (k.flat) return;
+    c.clip();
+    c.beginPath();
+    dot(c, 0.013, 0.04, 0.014, 0.036);
+    paint(c, "#d9524f");
+  },
+  fly(c, k, as) {
+    for (const [turn, color] of FEATHERS) {
+      c.save();
+      c.translate(0, -0.022);
+      c.rotate(Math.PI / 2 + turn);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.quadraticCurveTo(0.03, -0.019, 0.08, 0);
+      c.quadraticCurveTo(0.03, 0.019, 0, 0);
+      c.restore();
+      paint(c, as(color));
+    }
+    c.beginPath();
+    c.moveTo(0, -0.036);
+    c.lineTo(0, -0.018);
+    thread(c, as("#c8483a"), 0.016);
+  },
+};
+function kept(c, k, hook, i) {
+  const { at, lean, long, r, metal, line, far, drop, on } = hook,
+    fly = hook === FLY,
+    x = at[0],
+    // the fin on its back sways, less at its foot than at its tips
+    y = at[1] + (fly ? k.w * 0.006 : 0),
+    turn = lean + k.w * 0.03 + Math.sin(k.t * 1.7 + i * 1.3) * 0.025,
+    as = (color) => (k.flat ? k.C("f") : color),
+    // How far round the bend it goes in. Its mouth hides the rest, so that it comes straight out over the lip.
+    from = fly ? Math.PI : 4.45,
+    px = r * Math.cos(from) - r,
+    py = r * Math.sin(from),
+    // the eye at the end of it, and along the line from there
+    ex = x - px * Math.cos(turn) - (long - py) * Math.sin(turn),
+    ey = y - px * Math.sin(turn) + (long - py) * Math.cos(turn),
+    along = (u) => [ex - far * u, ey + drop * Math.sin(u * 2.3) + Math.sin(k.t * 2.4 - u * 6 + i) * 0.014 * u],
+    carry = () => {
+      c.save();
+      CARRIED[on](c, k, as);
+      c.restore();
+    };
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(ex, ey);
+  for (let j = 1; j <= 14; j++) c.lineTo(...along(j / 14));
+  thread(c, as(line), 0.0065);
+  if (on === "float") {
+    c.save();
+    c.translate(...along(1));
+    carry();
+    c.restore();
+  }
+  c.save();
+  c.translate(x, y);
+  c.rotate(turn);
+  c.translate(-px, -py);
+  // The bend comes out of its mouth and round the lip, and the shank trails behind. On a shape there is
+  // no mouth to see, so all of it shows.
+  c.beginPath();
+  c.arc(-r, 0, r, k.flat || k.shape ? Math.PI : from, TAU);
+  c.lineTo(0, long - 0.009);
+  if (!k.flat) thread(c, INK, 0.0155, 0.32);
+  thread(c, as(metal), 0.0095);
+  if (!k.flat) {
+    // light along the bend
+    c.beginPath();
+    c.arc(-r, 0, r + 0.0015, Math.max(4.3, from + 0.35), 5.9);
+    thread(c, "#fff", 0.003, 0.6);
+  }
+  c.beginPath();
+  dot(c, 0, long, 0.0088);
+  thread(c, as(metal), 0.006);
+  c.translate(0, long);
+  if (on && on !== "float") carry();
+  c.restore();
+  if (fly && !k.flat) {
+    // where it goes into the fin
+    c.beginPath();
+    dot(c, x, y, 0.0085, 0.006);
+    paint(c, "#2b0f20", 0.9);
+  }
+}
+// Roses off old wallpaper, half worn away: where, how big and how far turned
+const ROSES = [
+  [0.045, -0.15, 0.052, 0.2],
+  [-0.085, -0.09, 0.045, 1],
+  [0.085, -0.035, 0.038, 2],
+  [-0.03, 0.01, 0.036, 0.6],
+  [-0.2, -0.035, 0.032, 1.5],
+  [-0.17, -0.12, 0.024, 0.2],
+  [0.15, -0.2, 0.03, 1.1],
+];
+function rose(c, color, x, y, s, turn) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(turn);
+  c.beginPath();
+  for (let i = 0; i < 5; i++) dot(c, Math.cos((i / 5) * TAU) * s * 0.55, Math.sin((i / 5) * TAU) * s * 0.55, s * 0.46);
+  paint(c, "#c9807a", 0.3);
+  c.beginPath();
+  for (let i = 0; i <= 26; i++) {
+    const a = (i / 26) * TAU * 1.6,
+      q = (s * 0.82 * i) / 26;
+    c.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+  }
+  thread(c, color, 0.006, 0.5);
+  c.restore();
+}
+// The rays of a fin, each from its foot to its tip
+const rays = (c, list, wide, alpha) => {
+  c.beginPath();
+  for (const [x, y, X, Y] of list) {
+    c.moveTo(x, y);
+    c.lineTo(X, Y);
+  }
+  thread(c, "#d9a08a", wide, alpha);
+};
+const gotaway = {
+  eye: [0.272, -0.088, 0.05],
+  body(c) {
+    c.beginPath();
+    c.moveTo(-0.37, -0.05);
+    c.bezierCurveTo(-0.23, -0.08, -0.17, -0.232, 0.02, -0.27);
+    c.bezierCurveTo(0.14, -0.294, 0.25, -0.258, 0.33, -0.18);
+    c.bezierCurveTo(0.38, -0.132, 0.425, -0.1, 0.446, -0.045);
+    c.quadraticCurveTo(0.456, -0.012, 0.45, 0.004);
+    // its chin sticks out
+    c.bezierCurveTo(0.475, -0.03, 0.522, -0.02, 0.52, 0.03);
+    c.bezierCurveTo(0.515, 0.125, 0.37, 0.232, 0.16, 0.25);
+    c.bezierCurveTo(-0.07, 0.268, -0.22, 0.1, -0.37, 0.05);
+    c.closePath();
+  },
+  tail(c, k) {
+    // somebody nearly had it by the tail
+    c.beginPath();
+    c.moveTo(0.04, -0.05);
+    c.bezierCurveTo(-0.05, -0.07, -0.12, -0.17, -0.2, -0.235);
+    c.quadraticCurveTo(-0.215, -0.17, -0.2, -0.125);
+    for (const at of [[-0.155, -0.115], [-0.182, -0.085], [-0.142, -0.055], [-0.188, -0.035]]) c.lineTo(...at);
+    c.quadraticCurveTo(-0.185, 0.06, -0.225, 0.13);
+    c.lineTo(-0.2, 0.15);
+    c.lineTo(-0.225, 0.215);
+    c.bezierCurveTo(-0.12, 0.17, -0.05, 0.07, 0.04, 0.05);
+    paint(c, k.C("f"));
+    if (k.flat) return;
+    rays(c, [[-0.02, -0.03, -0.175, -0.18], [-0.03, -0.018, -0.14, -0.09], [-0.03, 0.005, -0.165, 0.02], [-0.03, 0.02, -0.18, 0.09], [-0.02, 0.035, -0.18, 0.165]], 0.007, 0.35);
+  },
+  fins(c, k) {
+    // spines, with the skin torn between two of them
+    const s = k.w * 0.012;
+    c.beginPath();
+    c.moveTo(0.2, -0.23);
+    c.quadraticCurveTo(0.17, -0.3, 0.135, -0.362 + s);
+    c.quadraticCurveTo(0.115, -0.33, 0.075, -0.335);
+    c.lineTo(0.05, -0.388 + s);
+    c.quadraticCurveTo(0.03, -0.35, 0.012, -0.272); // the tear
+    c.lineTo(-0.03, -0.355 + s);
+    c.quadraticCurveTo(-0.045, -0.31, -0.085, -0.305);
+    c.lineTo(-0.112, -0.335 + s);
+    c.quadraticCurveTo(-0.125, -0.28, -0.16, -0.262);
+    c.lineTo(-0.195, -0.275 + s);
+    c.quadraticCurveTo(-0.2, -0.2, -0.24, -0.12);
+    c.lineTo(0, -0.1);
+    paint(c, k.C("f"));
+    if (!k.flat)
+      rays(c, [[0.17, -0.24, 0.135, -0.35], [0.1, -0.24, 0.052, -0.375], [0.02, -0.24, -0.03, -0.342], [-0.06, -0.22, -0.111, -0.322], [-0.13, -0.18, -0.193, -0.263]], 0.009, 0.4);
+    c.beginPath();
+    c.moveTo(-0.02, 0.2);
+    c.quadraticCurveTo(-0.08, 0.29, -0.17, 0.315 - s);
+    c.lineTo(-0.155, 0.265);
+    c.lineTo(-0.2, 0.255);
+    c.quadraticCurveTo(-0.17, 0.18, -0.2, 0.09);
+    paint(c, k.C("f"));
+  },
+  coat(c, k) {
+    // belly
+    c.beginPath();
+    c.moveTo(0.6, 0.045);
+    c.bezierCurveTo(0.33, 0.045, 0.26, 0.09, 0.14, 0.105);
+    c.bezierCurveTo(-0.02, 0.125, -0.2, 0.075, -0.38, 0.012);
+    c.lineTo(-0.38, 0.5);
+    c.lineTo(0.6, 0.5);
+    paint(c, k.o.b);
+    // light along its back, and shade below
+    c.beginPath();
+    c.moveTo(-0.33, -0.05);
+    c.bezierCurveTo(-0.2, -0.09, -0.15, -0.22, 0.02, -0.253);
+    c.bezierCurveTo(0.14, -0.276, 0.24, -0.243, 0.32, -0.166);
+    thread(c, "#fff", 0.026, 0.13);
+    c.beginPath();
+    c.moveTo(0.53, 0.05);
+    c.bezierCurveTo(0.51, 0.13, 0.37, 0.236, 0.16, 0.254);
+    c.bezierCurveTo(-0.07, 0.272, -0.22, 0.104, -0.37, 0.054);
+    thread(c, INK, 0.05, 0.1);
+    for (const at of ROSES) rose(c, k.o.f, ...at);
+    // scars: a line that ran across its back, and something with claws
+    c.beginPath();
+    c.moveTo(-0.09, -0.24);
+    c.quadraticCurveTo(-0.02, -0.15, 0.1, -0.1);
+    thread(c, "#eac0a8", 0.009, 0.75);
+    c.beginPath();
+    for (const u of [0.2, 0.42, 0.64, 0.84]) {
+      const x = -0.09 + 0.14 * u + 0.05 * u * u,
+        y = -0.24 + 0.18 * u - 0.04 * u * u;
+      c.moveTo(x + 0.017, y - 0.02);
+      c.lineTo(x - 0.013, y + 0.021);
+    }
+    for (const x of [-0.25, -0.222, -0.194]) {
+      c.moveTo(x + 0.01, -0.03);
+      c.quadraticCurveTo(x - 0.006, 0.01, x + 0.002, 0.045);
+    }
+    thread(c, "#eac0a8", 0.007, 0.72);
+  },
+  face(c) {
+    c.beginPath();
+    c.arc(0.05, -0.015, 0.152, -0.85, 0.85);
+    thread(c, INK, 0.013, 0.38);
+    // its lower lip
+    c.lineCap = "round";
+    for (const [color, wide] of [["#a85f5b", 0.036], ["#dc9d88", 0.028]]) {
+      c.beginPath();
+      c.moveTo(0.499, 0.006);
+      c.bezierCurveTo(0.44, 0.024, 0.38, 0.071, 0.303, 0.051);
+      thread(c, color, wide);
+    }
+  },
+  side(c, k) {
+    const s = k.w * 0.03;
+    c.beginPath();
+    c.moveTo(0.125, 0.05);
+    c.quadraticCurveTo(0.02, 0.055, -0.065, 0.145 + s);
+    c.lineTo(-0.03, 0.15);
+    c.lineTo(-0.045, 0.185 + s);
+    c.quadraticCurveTo(0.09, 0.195, 0.14, 0.095);
+    c.closePath();
+    paint(c, k.C("f"));
+    if (!k.flat) rays(c, [[0.105, 0.078, -0.03, 0.128], [0.105, 0.078, 0, 0.155], [0.105, 0.078, 0.035, 0.172]], 0.007, 0.4);
+  },
+  over(c, k) {
+    if (!k.flat) {
+      // a heavy lid, and a bag under it
+      const [x, y, r] = gotaway.eye;
+      c.save();
+      c.beginPath();
+      dot(c, x, y, r * 1.08);
+      c.clip();
+      c.beginPath();
+      c.moveTo(x - r * 1.3, y - r * 1.3);
+      c.lineTo(x + r * 1.3, y - r * 1.3);
+      c.lineTo(x + r * 1.3, y - r * 0.02);
+      c.quadraticCurveTo(x, y - r * 0.42, x - r * 1.3, y - r * 0.34);
+      paint(c, "#63303f");
+      c.restore();
+      c.beginPath();
+      c.moveTo(x - r * 1.05, y - r * 0.36);
+      c.quadraticCurveTo(x, y - r * 0.44, x + r * 1.06, y - r * 0.06);
+      thread(c, INK, 0.01, 0.75);
+      c.beginPath();
+      c.moveTo(x - r, y + r * 1.12);
+      c.quadraticCurveTo(x, y + r * 1.62, x + r * 0.9, y + r * 1.12);
+      thread(c, INK, 0.008, 0.3);
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(x - r * 1.15, y - r * 1.5);
+      c.quadraticCurveTo(x + r * 0.1, y - r * 1.75, x + r * 1.2, y - r * 0.92);
+      thread(c, "#3d1c2b", 0.026);
+      c.beginPath();
+      c.moveTo(...GRIN[0]);
+      c.bezierCurveTo(...GRIN[1], ...GRIN[2], ...GRIN[3]);
+      c.quadraticCurveTo(0.274, 0.026, 0.268, 0);
+      thread(c, "#2c1a33", 0.0125);
+    }
+    // The hooks come out of the gap between its lips, so they go over the lower half of that line. In dark
+    // water they still catch the light.
+    const lit = k.flat && k.pose?.glint ? { ...k, flat: false, shape: true } : k,
+      n = k.pose?.hooks ?? KEPT.length;
+    kept(c, lit, FLY, 3);
+    for (const i of [1, 2, 0]) if (i < n) kept(c, lit, KEPT[i], i);
+    if (k.flat) return;
+    // One tooth that never fitted. It grows out of the gap as well.
+    c.save();
+    c.translate(0.408, grinAt(0.408) + 0.002);
+    c.rotate(-0.36);
+    c.beginPath();
+    c.moveTo(-0.0125, 0);
+    c.bezierCurveTo(-0.0125, -0.014, -0.006, -0.026, 0.003, -0.031);
+    c.bezierCurveTo(0.009, -0.024, 0.0125, -0.012, 0.0125, 0);
+    c.quadraticCurveTo(0, 0.0035, -0.0125, 0);
+    paint(c, "#fbf3dc");
+    // shade down one side
+    c.clip();
+    c.beginPath();
+    c.moveTo(0.003, -0.034);
+    c.quadraticCurveTo(0.006, -0.014, 0.004, 0.006);
+    c.lineTo(0.02, 0.006);
+    c.lineTo(0.02, -0.034);
+    paint(c, "#dccda6", 0.8);
+    c.restore();
+  },
+};
+
+export const MYTH_ART = { traveller, follower, nothing, gotaway };
 
 /* ----- the Follower in dark water ----- */
 // Its fins are see-through, so each picture of it is painted apart and then faded as a whole.
@@ -689,4 +1046,19 @@ export function drawProwler(c, L, dots, { a, dim }, draw) {
   c.beginPath();
   c.ellipse(x, y, 2.6, 2, 0, 0, TAU);
   paint(c, "#f4ffd0");
+}
+
+/* ----- The One That Got Away in dark water ----- */
+// A shape with one eye, half shut, and the light on its hooks. `seen` is how much of it the lamp shows.
+export function drawVeteran(c, L, dots, { a, seen = 0, blink = 0 }, draw) {
+  apart(c, L, dots, a * 0.9 * (1 - seen * 0.6), (q) => draw(q, "flat", "#081430"));
+  apart(c, L, dots, a * seen, (q) => draw(q, "color", null));
+  const [x, y, r] = [0.272 * L, -0.08 * L, 0.022 * L * (1 - blink)];
+  c.globalAlpha = a * (1 - seen);
+  c.beginPath();
+  c.ellipse(x, y, 0.036 * L, r, 0.12, 0, TAU);
+  paint(c, "#f6edc8");
+  c.beginPath();
+  c.ellipse(x + 0.01 * L, y, 0.016 * L, r, 0, 0, TAU);
+  paint(c, "#081430");
 }

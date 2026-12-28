@@ -1,5 +1,6 @@
 import { BY, GEAR, WATERS } from "./data.js";
 import { S, fresh } from "./state.js";
+import { ESCAPES } from "./myths.js";
 import { save } from "./save.js";
 import { handOver, today } from "./share.js";
 
@@ -27,7 +28,7 @@ const plain = (v, k) =>
 function sound(o) {
   const f = fresh();
   if (!alike(o, f) || o.v !== 1 || !plain(o)) return false;
-  const { sp = {}, up = {}, open = 1, loc = 0, aquarium = {}, journal = {}, road = {}, post = [], nook = {}, worn = [] } = o,
+  const { sp = {}, up = {}, open = 1, loc = 0, aquarium = {}, journal = {}, road = {}, post = [], nook = {}, worn = [], one = {} } = o,
     { tanks = {}, fish = [], levels = {}, posters = {} } = aquarium;
   return (
     alike(up, f.up) &&
@@ -42,6 +43,9 @@ function sound(o) {
     ) &&
     alike(road, f.road) &&
     alike(nook, f.nook) &&
+    alike(one, f.one) &&
+    (one.hooks || []).length <= ESCAPES &&
+    (one.hooks || []).every((h) => isObj(h) && whole(h.w, 0, WATERS.length - 1) && Number.isFinite(h.at)) &&
     [...post, ...worn].every((w) => whole(w, 0, WATERS.length - 1)) &&
     alike(aquarium, f.aquarium) &&
     Object.entries(tanks).every(([i, t]) => whole(+i, 0, WATERS.length - 1) && isObj(t)) &&

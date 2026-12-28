@@ -133,7 +133,7 @@ function enterWater(i, quiet) {
   buildWater();
   stock(true);
   G.still = G.flare = 0;
-  G.tail = null;
+  G.tail = G.visit = G.part = null;
   G.roadT = 40;
   G.nookT = 8;
   G.seek = false;

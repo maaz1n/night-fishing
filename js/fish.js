@@ -1148,6 +1148,7 @@ const ABOVE = {
   traveller: 0.17,
   follower: 0.17,
   nothing: 0.09,
+  gotaway: 0.13,
 };
 const mouth = (f) => MOUTH[f.form] || [0.5, 0],
   hangs = (f) => HANGS.includes(f.form);

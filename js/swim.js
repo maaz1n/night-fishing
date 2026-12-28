@@ -128,6 +128,17 @@ const STYLES = {
     band: [0.15, 0.88],
     rest: [8, 15],
   },
+  // Slow and heavy. It does not move over for anybody.
+  gotaway: {
+    spin: 5,
+    tilt: 0.22,
+    move: "glide",
+    speed: 0.05,
+    agility: 1.1,
+    band: [0.35, 0.86],
+    rest: [2, 7],
+    grand: true,
+  },
   jelly: {
     tilt: 0.2,
     move: "pulse",
@@ -196,7 +207,7 @@ const STYLES = {
   },
 };
 export const styleOf = (f) =>
-  STYLES[f.id === "goby" || f.id === "nothing" ? f.id : f.form === "ray" && f.o.flat ? "flounder" : f.form] ||
+  STYLES[["goby", "nothing", "gotaway"].includes(f.id) ? f.id : f.form === "ray" && f.o.flat ? "flounder" : f.form] ||
   STYLES.fish;
 // Half the height of a drawing, for a length of one
 const TALL = { jelly: 0.42, pony: 0.48, octo: 0.44, naut: 0.38, turtle: 0.32, ray: 0.3 };
@@ -459,8 +470,8 @@ function step(life, all, size, w, h) {
     s.act = act;
     s.feeding = act === feast;
     const [vx, vy, agility] = act(s, now, size, w, h, all, life);
-    // The others make way for the one being looked at.
-    if (act === attend) {
+    // The others make way for the one being looked at, and for a grand one.
+    if (act === attend || s.style.grand) {
       s.px *= 0.2;
       s.py *= 0.2;
     }
