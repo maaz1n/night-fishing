@@ -2,13 +2,15 @@ import { WATERS } from "./data.js";
 import { TAU, calm, clamp, lerp, mix, rng } from "./util.js";
 import { boat } from "./render.js";
 import { moonPath } from "./moonbeams.js";
+import { paintClouds, nearBank } from "./clouds.js";
 
 /* ---------- The sky and the land over each water ---------- */
 // loc: which water. W: how wide the view is. SURF: where the water starts. Sizes are for a view
 // about 390 wide, so a wider one shows more of the shore.
 
 const startOf = (loc) => rng(loc * 7919 + 17);
-// The sky with its moon. Returns where across the moon is.
+// The sky with its moon. Returns where across the moon is, and a test of whether a star at x, y is
+// behind a cloud.
 function paintSky(c, loc, W, SURF, US, r) {
   const w = WATERS[loc];
   const g = c.createLinearGradient(0, 0, 0, SURF);
@@ -17,15 +19,8 @@ function paintSky(c, loc, W, SURF, US, r) {
   g.addColorStop(1, w.sky[2]);
   c.fillStyle = g;
   c.fillRect(0, 0, W, SURF + 4);
-  // painted cloud strokes. Ember Reef has clouds of its own, in front of the moon
-  for (let i = 0; i < 7 && loc !== 3; i++) {
-    c.globalAlpha = 0.07;
-    c.fillStyle = "#fff";
-    c.beginPath();
-    c.ellipse(r() * W, SURF * (0.35 + r() * 0.5), W * (0.15 + r() * 0.25), 4 + r() * 9, 0, 0, TAU);
-    c.fill();
-  }
-  c.globalAlpha = 1;
+  // the shore is drawn with what follows these, and would come out different without them
+  for (let i = 0; i < 28 && loc !== 3; i++) r();
   // moon
   const mr = (loc === 4 ? 44 : 27) * US,
     mx = W * (loc === 4 ? 0.7 : 0.77),
@@ -50,89 +45,7 @@ function paintSky(c, loc, W, SURF, US, r) {
     c.arc(mx + p[0] * mr, my + p[1] * mr, p[2] * mr, 0, TAU);
     c.fill();
   });
-  if (loc === 3) emberClouds(c, W, SURF);
-  return mx;
-}
-/* ----- the clouds over Ember Reef ----- */
-const clear = (color, a) => mix(color, color, 0).replace("rgb", "rgba").replace(")", `,${a})`);
-// A heap of cloud with its foot lost in the haze, and a lit edge on the side of the moon
-function heap(c, x, y, long, high, foot, [lit, body, shade], seed) {
-  const r = rng(seed),
-    n = Math.max(6, Math.round(long / 13)),
-    puffs = [],
-    // every puff, moved and sized by a part of itself
-    trace = (dx, dy, wide, tall) => {
-      c.beginPath();
-      for (const [u, v, q] of puffs) {
-        c.moveTo(u + q * (dx + wide), v + q * dy);
-        c.ellipse(u + q * dx, v + q * dy, q * wide, q * tall, 0, 0, TAU);
-      }
-    };
-  for (let i = 0; i <= n; i++) {
-    const t = i / n,
-      up = Math.sin(Math.PI * (0.06 + t * 0.88)) ** 1.25 * (0.6 + r() * 0.5),
-      // never so small that it stands apart from the next
-      q = Math.max(high * (0.2 + 0.2 * up + r() * 0.07), (long / n) * 1.15),
-      u = (t * 2 - 1) * long;
-    puffs.push([x + u, y - up * high * 0.72, q]);
-    if (up > 0.5) puffs.push([x + u * 0.9 + (r() - 0.5) * 8, y - up * high * 0.3, q * 1.35]);
-  }
-  const edge = c.createLinearGradient(0, y - high, 0, y + foot),
-    fill = c.createLinearGradient(0, y - high * 0.9, 0, y + foot);
-  edge.addColorStop(0, lit);
-  edge.addColorStop(0.55, clear(lit, 0.9));
-  edge.addColorStop(1, clear(lit, 0));
-  fill.addColorStop(0, body);
-  fill.addColorStop(0.6, clear(shade, 0.8));
-  fill.addColorStop(1, clear(shade, 0));
-  c.save();
-  trace(0, 0, 1.12, 1);
-  c.rect(x - long * 0.96, y - high * 0.12, long * 1.92, high * 0.2);
-  c.clip();
-  c.fillStyle = edge;
-  c.fillRect(x - long * 2, y - high * 2, long * 4, high * 2 + foot);
-  // the shaded part is the same shape, a little down and away from the light
-  trace(-0.2, 0.3, 1.08, 0.98);
-  c.fillStyle = fill;
-  c.fill();
-  c.restore();
-}
-// A thin cloud high up: level beneath, a few soft swells on top, and nothing at either end
-function wisp(c, x, y, long, high, light, dark, a, seed) {
-  const r = rng(seed),
-    turn = r() * TAU,
-    f = 5 + r() * 3,
-    g = c.createLinearGradient(0, y - high, 0, y + high * 0.25);
-  g.addColorStop(0, clear(dark, a));
-  g.addColorStop(1, clear(light, a));
-  c.fillStyle = g;
-  c.beginPath();
-  c.moveTo(x - long, y);
-  for (let i = 1; i < 40; i++) {
-    const t = i / 40,
-      swell = 0.62 + 0.24 * Math.sin(t * f + turn) + 0.16 * Math.sin(t * f * 2.3 + turn * 2);
-    c.lineTo(x + (t * 2 - 1) * long, y - high * Math.sin(Math.PI * t) ** 0.9 * swell);
-  }
-  c.lineTo(x + long, y);
-  c.quadraticCurveTo(x, y + high * 0.42, x - long, y);
-  c.fill();
-}
-function emberClouds(c, W, SURF) {
-  const k = SURF / 350,
-    far = ["#cb8099", "#ac648f", "#d9868c"],
-    near = ["#dd949d", "#97528c", "#cb777f"];
-  for (const [x, y, long, high, foot, colors, seed] of [
-    [0.02, 0.8, 0.2, 62, 26, far, 2],
-    [0.5, 0.84, 0.17, 36, 26, far, 9],
-    [1, 0.8, 0.2, 56, 26, far, 6],
-    [0.27, 0.86, 0.21, 58, 24, near, 4],
-    [0.76, 0.87, 0.2, 50, 24, near, 12],
-    [0.55, 0.9, 0.12, 22, 24, near, 5],
-  ])
-    heap(c, x * W, y * SURF, long * W, high * k, foot * k, colors, seed);
-  // one of these crosses the foot of the moon
-  wisp(c, W * 0.72, SURF * 0.45, W * 0.27, 9 * k, "#e7a9b0", "#8c5a94", 0.55, 3);
-  wisp(c, W * 0.2, SURF * 0.5, W * 0.24, 7 * k, "#c98aa8", "#7c4c8e", 0.4, 6);
+  return { moon: mx, clouded: paintClouds(c, loc, W, SURF, { y: my, r: mr }) };
 }
 /* ----- the palms of Ember Reef ----- */
 // Each leaf: which way it grows in half turns, how long it is, and how far its tip drops
@@ -503,20 +416,8 @@ function paintShore(c, loc, W, SURF, r) {
     }
   }
   if (loc === 3) emberReef(c, W, w, base, ridge);
-  if (loc === 4) {
-    c.globalAlpha = 0.55;
-    for (let i = 0; i < 8; i++) {
-      c.fillStyle = w.hill[i % 2];
-      const x = any(),
-        y = base - 14 - r() * 34;
-      for (let k = 0; k < 5; k++) {
-        c.beginPath();
-        c.ellipse(x + k * 22 - 44, y - (2 - Math.abs(k - 2)) * 5, 26, 10, 0, 0, TAU);
-        c.fill();
-      }
-    }
-    c.globalAlpha = 1;
-  }
+  // no land out here, only clouds
+  if (loc === 4) nearBank(c, loc, W, SURF);
   if (loc === 5) moonflowerBay(c, W, w, r, base, ridge);
   if (loc === 6) sunkenCity(c, W, w, any, r, base, ridge);
   if (loc === 7) auroraSound(c, W, w, base, ridge);
@@ -775,13 +676,15 @@ function paintPlace(canvas, loc, { wear, far } = {}) {
   canvas.width = Math.round(w * d);
   canvas.height = Math.round(h * d);
   c.scale(d * k, d * k);
-  const moon = paintSky(c, loc, W, SURF, 1, r);
+  const { moon, clouded } = paintSky(c, loc, W, SURF, 1, r);
   northern(c, loc, W, SURF, 2);
   paintShore(c, loc, W, SURF, r);
   c.fillStyle = "#fff";
   for (let i = 0; i < 46; i++) {
     c.globalAlpha = 0.25 + 0.5 * r();
-    c.fillRect(r() * W, r() * SURF * 0.5, 1.7, 1.7);
+    const x = r() * W,
+      y = r() * SURF * 0.5;
+    if (!clouded(x + 0.85, y + 0.85)) c.fillRect(x, y, 1.7, 1.7);
   }
   const spark = { 1: "#f4f08a", 3: "#ffd0a0", 5: "#ffd3ea" }[loc];
   if (spark)

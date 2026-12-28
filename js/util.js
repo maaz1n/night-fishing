@@ -38,4 +38,4 @@ const tapGuard = (ms = 400) => {
 };
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
-export { $, R, clamp, lerp, pick, TAU, rng, fmt, mix, seen, seenIn, complete, reunited, onRoute, tapGuard, calm };
+export { $, R, clamp, lerp, pick, TAU, rng, fmt, hex, mix, seen, seenIn, complete, reunited, onRoute, tapGuard, calm };

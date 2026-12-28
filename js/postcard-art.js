@@ -20,11 +20,13 @@ function night(c, w, h, { f, weather }) {
     rand = rng(loc * 53 + 9),
     wet = weather === "rain";
   c.scale(k, k);
-  const moon = paintSky(c, loc, W, SURF, 1, r);
+  const { moon, clouded } = paintSky(c, loc, W, SURF, 1, r);
   c.fillStyle = "#fff";
   for (let i = 0; i < 60; i++) {
     c.globalAlpha = 0.25 + 0.5 * rand();
-    c.fillRect(rand() * W, rand() * SURF * 0.7, 1, 1);
+    const x = rand() * W,
+      y = rand() * SURF * 0.7;
+    if (!clouded(x + 0.5, y + 0.5)) c.fillRect(x, y, 1, 1);
   }
   c.globalAlpha = 1;
   if (wet) rainClouds(c, loc, W, SURF, k, 0, 1);

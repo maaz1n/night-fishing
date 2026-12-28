@@ -98,7 +98,8 @@ function buildWater() {
   bg.height = (SURF + 4) * DPR;
   let c = bg.getContext("2d");
   c.scale(DPR, DPR);
-  G.moonX = paintSky(c, S.loc, W, SURF, US, r);
+  const { moon, clouded } = paintSky(c, S.loc, W, SURF, US, r);
+  G.moonX = moon;
   // The land slides by as the boat rows, more slowly than the water. It has a picture of its own,
   // a quarter of a screen wider on each side.
   shore = document.createElement("canvas");
@@ -110,6 +111,7 @@ function buildWater() {
   paintShore(c, S.loc, W, SURF, r);
   stars = [];
   for (let i = 0; i < 64; i++) stars.push([r() * W, r() * SURF * 0.62, 0.6 + r() * 1.1, r() * TAU]);
+  stars = stars.filter(([x, y, size]) => !clouded(x + size / 2, y + size / 2));
   clearBeds();
 }
 function enterWater(i, quiet) {
