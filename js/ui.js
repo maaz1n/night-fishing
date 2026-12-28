@@ -34,7 +34,7 @@ import {
   DECOR,
   WXN,
   HIDDEN,
-  STRAYS,
+  MYTHS,
   LURES,
 } from "./data.js";
 import { RELICS } from "./relics.js";
@@ -54,7 +54,7 @@ import { paintPage, paintBlank } from "./passing-art.js";
 import { CARD_ICON, showPostcard } from "./postcard.js";
 import { catchPostcard } from "./postcard-art.js";
 import { tell } from "./intro.js";
-import { ALL_CARDS, ALL_WORN, CARDS, HIDEOUTS, WORN, cards, hideout, strays, strayNew, straysOpen, worn } from "./strays.js";
+import { ALL_CARDS, ALL_WORN, CARDS, HIDEOUTS, WORN, cards, hideout, myths, mythNew, mythsOpen, worn } from "./myths.js";
 import { paintDisguise } from "./hiding.js";
 import { chart, paintRelic } from "./voyage-art.js";
 import { paintPlace } from "./skies.js";
@@ -112,8 +112,8 @@ function pageBack(button, go) {
   back.onclick = button.onclick = go;
   back.focus({ preventScroll: true });
 }
-const kindOf = (f) => (f.hid ? "Hidden" : f.stray ? "Stray" : RAR[f.r]);
-const livesAt = (f) => `${f.stray ? f.lives : WATERS[f.w].name}, ${f.d0} to ${f.d1} m`;
+const kindOf = (f) => (f.hid ? "Hidden" : f.myth ? "Myth" : RAR[f.r]);
+const livesAt = (f) => `${f.myth ? f.lives : WATERS[f.w].name}, ${f.d0} to ${f.d1} m`;
 // What the Traveller has written, one card for each water it was met in
 const postcards = () => {
   const got = cards();
@@ -536,7 +536,7 @@ const UI = {
       tags = [];
     const p = specimen(f, e.cm, e.q, e.weather);
     if (e.isNew && f.hid) tags.push("Hidden discovery");
-    else if (e.isNew && f.stray) tags.push("A stray for your sketchbook");
+    else if (e.isNew && f.myth) tags.push("A myth for your sketchbook");
     else if (e.isNew) tags.push(first ? "Your first sketch" : "New in your sketchbook");
     else if (e.litNew) tags.push("First moonlit sketch of its kind");
     if (e.trophy) tags.push("First trophy of its kind");
@@ -559,7 +559,7 @@ const UI = {
       ${e.isNew ? `<p class="note">${f.note}</p>` : e.postcard || e.guise ? `<p class="note">${(e.postcard || e.guise).text}</p>` : ""}
       <dl>
         <div><dt>Length</dt><dd>${e.cm} cm</dd></div>
-        <div><dt>Kind</dt><dd class="kind${f.hid || f.stray ? "h" : f.r}">${kindOf(f)}</dd></div>
+        <div><dt>Kind</dt><dd class="kind${f.hid || f.myth ? "h" : f.r}">${kindOf(f)}</dd></div>
         ${first ? "" : `<div><dt>You earned</dt><dd class="earned">+${total}</dd></div>`}
       </dl>
       ${first ? `<p class="lead">The Night Museum paid you <b class="earned">${total} coins</b>.</p>` : ""}
@@ -698,7 +698,7 @@ const UI = {
     const books =
       (paleOpen() ? inside("toMoonlit", "Moonlit Sketchbook", paleNew().length, paleSeen(), PALE.length) : "") +
       (journalOpen() ? inside("toJournal", "Night Journal", unreadPages(), written().length, PASSING.length) : "") +
-      (straysOpen() ? inside("toStrays", "Strays", strayNew().length, strays().length, STRAYS.length) : "");
+      (mythsOpen() ? inside("toMyths", "Myths", mythNew().length, myths().length, MYTHS.length) : "");
     if (books) h += `<div class="books">${books}</div>`;
     h += tabRow(tabs, this.tab);
     if (this.tab === 99) {
@@ -756,10 +756,10 @@ const UI = {
         A.tap();
         this.leaveBook(B, "journal");
       };
-    if ($("toStrays"))
-      $("toStrays").onclick = () => {
+    if ($("toMyths"))
+      $("toMyths").onclick = () => {
         A.tap();
-        this.leaveBook(B, "strays");
+        this.leaveBook(B, "myths");
       };
   },
   // The waters along the top of a book, with the open page's tab in view
@@ -782,10 +782,10 @@ const UI = {
       B.querySelectorAll("[data-blank]").forEach((cv) => paintBlank(cv, cv.dataset.blank));
       return;
     }
-    if (this.open === "strays") {
+    if (this.open === "myths") {
       // There is not even an outline of the Nothing.
-      for (const cv of B.querySelectorAll("[data-stray]")) {
-        const f = BY[cv.dataset.stray];
+      for (const cv of B.querySelectorAll("[data-myth]")) {
+        const f = BY[cv.dataset.myth];
         if (S.sp[f.id] || !f.hides) paintInto(cv, f, !!S.sp[f.id]);
       }
       return;
@@ -924,16 +924,16 @@ const UI = {
     }
   },
   // Those that belong to no water. An empty place says only that there is something to find, or not
-  strays(B) {
-    $("sh").textContent = "Strays";
-    const n = strays().length;
+  myths(B) {
+    $("sh").textContent = "Myths";
+    const n = myths().length;
     B.innerHTML = `<p class="lead">${
-      n === STRAYS.length
+      n === MYTHS.length
         ? "They still come and go as they please."
         : "Some belong to no water and care for no lure. People at the museum may have heard something."
-    }</p><div class="grid">${STRAYS.map((f) => {
+    }</p><div class="grid">${MYTHS.map((f) => {
       const e = S.sp[f.id],
-        art = `<canvas data-stray="${f.id}" aria-hidden="true"></canvas>`;
+        art = `<canvas data-myth="${f.id}" aria-hidden="true"></canvas>`;
       return e
         ? `<button class="fishb hid" data-f="${f.id}">${art}<b>${f.name}</b>${marks(f)}<span>${e.w ? "" : "New. "}${e.best} cm best${home(f.id) ? " · On display" : ""}</span></button>`
         : `<div class="fishb blank">${art}<b>${f.hides ? "Nothing here" : "Not yet seen"}</b><span>${f.wants}</span></div>`;
@@ -952,10 +952,10 @@ const UI = {
     this.paintBook(B);
     pageBack($("toBook"), () => {
       A.tap();
-      this.returnToBook(B, "#toStrays");
+      this.returnToBook(B, "#toMyths");
     });
-    if (strayNew().length) {
-      for (const f of strays()) S.sp[f.id].w = 1;
+    if (mythNew().length) {
+      for (const f of myths()) S.sp[f.id].w = 1;
       save();
       this.refresh();
     }
@@ -968,7 +968,7 @@ const UI = {
       goal = (k, title, value, text) =>
         `<div class="row"><h3>${mark(k, has(f, k))}${title}</h3><p>${value}</p><p style="grid-column:1/-1">${text}</p></div>`;
     B.innerHTML = `<canvas style="width:100%;height:170px;display:block"></canvas><p class="letter" style="margin:8px 0 14px">${e ? f.note : f.r === 3 ? `Something large. It rises with ${WXN[WATERS[f.w].legend]}.` : "Only an outline so far."}</p>
-  <div class="row"><h3>Lives at</h3><p>${livesAt(f)}</p></div><div class="row"><h3>Kind</h3><p>${kindOf(f)}</p></div>${f.hid ? `<div class="row"><h3>Comes to</h3><p>${lureFor(f).name}</p></div>` : ""}${e ? `<div class="row"><h3>On the line</h3><p style="grid-column:1/-1">${styleOf(f).t}${["", " Leaps near the boat. Let go until it is back in the water.", " Leaps twice near the boat. Let go until it is back in the water."][leapsOf(f)]}${LEVELS[S.level].wild && f.r > 1 ? " On Hard it mixes up its moves, and finds a second wind near the boat." : ""}</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${home(f.id) || "Not on display"}</p></div>` : ""}${goal("studied", "Studies", `${st} of 3`, st === 3 ? `Caught ${e.n} times. You know this one well.` : `Caught ${e.n} ${e.n === 1 ? "time" : "times"}. Next study at ${STUDIES[st - 1]}, with a coin bonus.`)}${goal("trophy", "Largest", `${e.best} cm`, has(f, "trophy") ? "A trophy." : `A trophy is ${trophyCm(f)} cm or longer. ${st > 1 ? "You know where to look for the big ones now." : "The big ones are easier to find after the second study."}`)}${goal("clean", CLEAN, e.c ? `${fmt(e.c)} ${e.c === 1 ? "time" : "times"}` : "Not yet", "Keep the line in the green and answer its moves, all the way in. It has to put up a fight first.")}${f.r < 3 && !f.stray && !e.m ? goal("moonlit", "Moonlit", "Not yet", S.open > 2 ? (f.hid ? `Now and then a pale one swims by, if the ${lureFor(f).name.toLowerCase()} is on the line.` : "Now and then a pale one swims by. A message says how deep.") : `Pale ones are seen once you can reach ${WATERS[2].name}.`) : ""}` : ""}${e && e.m ? `<div class="row"><h3>${mark("moonlit", true)}Moonlit</h3><button class="buy alt" id="toPale">See the sketch</button><p style="grid-column:1/-1">Caught ${times(e.m)}. It is in your Moonlit Sketchbook.</p></div>` : ""}${e && f.id === "traveller" ? postcards() : ""}${e && f.id === "nothing" ? disguises() : ""}<button class="wide alt" style="margin-top:18px">${this.from != null ? "Back to the museum" : f.stray ? "Back to strays" : "Back to sketchbook"}</button>`;
+  <div class="row"><h3>Lives at</h3><p>${livesAt(f)}</p></div><div class="row"><h3>Kind</h3><p>${kindOf(f)}</p></div>${f.hid ? `<div class="row"><h3>Comes to</h3><p>${lureFor(f).name}</p></div>` : ""}${e ? `<div class="row"><h3>On the line</h3><p style="grid-column:1/-1">${styleOf(f).t}${["", " Leaps near the boat. Let go until it is back in the water.", " Leaps twice near the boat. Let go until it is back in the water."][leapsOf(f)]}${LEVELS[S.level].wild && f.r > 1 ? " On Hard it mixes up its moves, and finds a second wind near the boat." : ""}</p></div>${S.aquarium.serial ? `<div class="row"><h3>At the museum</h3><p>${home(f.id) || "Not on display"}</p></div>` : ""}${goal("studied", "Studies", `${st} of 3`, st === 3 ? `Caught ${e.n} times. You know this one well.` : `Caught ${e.n} ${e.n === 1 ? "time" : "times"}. Next study at ${STUDIES[st - 1]}, with a coin bonus.`)}${goal("trophy", "Largest", `${e.best} cm`, has(f, "trophy") ? "A trophy." : `A trophy is ${trophyCm(f)} cm or longer. ${st > 1 ? "You know where to look for the big ones now." : "The big ones are easier to find after the second study."}`)}${goal("clean", CLEAN, e.c ? `${fmt(e.c)} ${e.c === 1 ? "time" : "times"}` : "Not yet", "Keep the line in the green and answer its moves, all the way in. It has to put up a fight first.")}${f.r < 3 && !f.myth && !e.m ? goal("moonlit", "Moonlit", "Not yet", S.open > 2 ? (f.hid ? `Now and then a pale one swims by, if the ${lureFor(f).name.toLowerCase()} is on the line.` : "Now and then a pale one swims by. A message says how deep.") : `Pale ones are seen once you can reach ${WATERS[2].name}.`) : ""}` : ""}${e && e.m ? `<div class="row"><h3>${mark("moonlit", true)}Moonlit</h3><button class="buy alt" id="toPale">See the sketch</button><p style="grid-column:1/-1">Caught ${times(e.m)}. It is in your Moonlit Sketchbook.</p></div>` : ""}${e && f.id === "traveller" ? postcards() : ""}${e && f.id === "nothing" ? disguises() : ""}<button class="wide alt" style="margin-top:18px">${this.from != null ? "Back to the museum" : f.myth ? "Back to myths" : "Back to sketchbook"}</button>`;
     this.paintBook(B);
     if (e && e.m)
       $("toPale").onclick = () => {
@@ -984,8 +984,8 @@ const UI = {
         this.from = null;
         return;
       }
-      if (f.stray) {
-        this.open = "strays";
+      if (f.myth) {
+        this.open = "myths";
         this.re();
         B.querySelector(`[data-f="${f.id}"]`).focus({ preventScroll: true });
         return;

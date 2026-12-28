@@ -40,10 +40,10 @@ function shift(color, turn, light) {
   );
 }
 
-// This kind as one fish of it looks. There is only one of each legend and stray, and what the ferry
+// This kind as one fish of it looks. There is only one of each legend and myth, and what the ferry
 // left is not alive, so those stay as they are. So does the kind itself, in the sketchbook.
 export function dress(f, look) {
-  if (!look || f.r === 3 || f.stray || f.relic) return f;
+  if (!look || f.r === 3 || f.myth || f.relic) return f;
   const r = rng(look),
     turn = r() * 2 - 1,
     warm = r() * 2 - 1,

@@ -1,9 +1,9 @@
 import { thread, wash } from "./finery.js";
 import { TAU } from "./util.js";
 
-/* ---------- How the strays look ---------- */
+/* ---------- How the myths look ---------- */
 // drawFish calls these in place of its own parts, as it does for those in finery.js. What they do is in
-// strays.js.
+// myths.js.
 const INK = "#1a1d38";
 const dot = (c, x, y, a, b = a, turn = 0) => {
   c.moveTo(x + Math.cos(turn) * a, y + Math.sin(turn) * a);
@@ -450,7 +450,7 @@ const follower = {
 };
 
 /* ----- The Nothing ----- */
-// What it can be dressed as, painted for a fish one unit long, one for each water in WORN in strays.js
+// What it can be dressed as, painted for a fish one unit long, one for each water in WORN in myths.js
 const fill = (c, color, x, y, w, h) => {
   c.fillStyle = color;
   c.fillRect(x, y, w, h);
@@ -660,7 +660,7 @@ const nothing = {
   },
 };
 
-export const STRAY_ART = { traveller, follower, nothing };
+export const MYTH_ART = { traveller, follower, nothing };
 
 /* ----- the Follower in dark water ----- */
 // Its fins are see-through, so each picture of it is painted apart and then faded as a whole.

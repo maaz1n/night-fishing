@@ -47,4 +47,4 @@ All the marks in a water earn coins, 1,400 times what the water multiplies price
 
 The rules are in `js/mastery.js`, the glasses are in `DECOR` in `js/data.js`, and their colours are in `LAMP` in `js/boat-art.js`, which also draws every lantern and most of the boat's trims.
 
-The hidden kinds have the same three marks, shown under each water, but they do not count toward finishing it. See [lures.md](lures.md). The strays have a book of their own. See [strays.md](strays.md).
+The hidden kinds have the same three marks, shown under each water, but they do not count toward finishing it. See [lures.md](lures.md). The myths have a book of their own. See [myths.md](myths.md).

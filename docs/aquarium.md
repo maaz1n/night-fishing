@@ -54,7 +54,7 @@ For lists of five or more fish, search by species or nickname and sort by catch 
 - Personalities, in `NATURES`: curious fish visit the glass and notice food first. Dreamy ones drift and rest for longer. Playful ones dart, chase others and twirl when tapped. Shy ones keep to the plants, back away from a tap and come late to meals. Fish in a school swim as one, whatever their personality.
 - Movement runs in steps of a sixtieth of a second, so it is the same at any frame rate. After a long gap the fish carry on from where they were.
 - With reduced motion everyone holds a well spaced place.
-- The Nothing looks like whatever is behind it. See [strays.md](strays.md).
+- The Nothing looks like whatever is behind it. See [myths.md](myths.md).
 
 Each resident keeps the shade and markings it had in the water, from `look` in the save. Fish kept before looks were saved take theirs from `uid`.
 

@@ -21,8 +21,8 @@ const earned = {
   moonlit: (f, e) => e.m > 0,
   clean: (f, e) => e.c > 0,
 };
-// Legends and strays never come up moonlit.
-export const marksOf = (f) => Object.keys(MARKS).filter((k) => k !== "moonlit" || (f.r < 3 && !f.stray));
+// Legends and myths never come up moonlit.
+export const marksOf = (f) => Object.keys(MARKS).filter((k) => k !== "moonlit" || (f.r < 3 && !f.myth));
 export const has = (f, k) => !!S.sp[f.id] && earned[k](f, S.sp[f.id]);
 
 // How far along a water is: for each mark, how many kinds have it and how many can.

@@ -6,7 +6,7 @@ import { A } from "./audio.js";
 import { W, H, SURF, US, floorAt, span } from "./scene.js";
 import { splash } from "./game.js";
 import { toast, UI } from "./ui.js";
-import { guest } from "./strays.js";
+import { guest } from "./myths.js";
 
 /* ---------- Things that pass by ---------- */
 // Now and then something goes past the boat. None of it pays, and none of it can be missed by

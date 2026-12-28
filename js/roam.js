@@ -5,7 +5,7 @@ import { longOf } from "./fish.js";
 import { G } from "./state.js";
 import { R, calm, clamp, lerp } from "./util.js";
 import { W, floorAt, stray, walks, full, SCHOOL } from "./scene.js";
-import { guest } from "./strays.js";
+import { guest } from "./myths.js";
 
 /* ---------- How fish get about in open water ---------- */
 // The aquarium has walls and the same fish all night, so it moves them its own way, in swim.js.
@@ -63,7 +63,7 @@ export function carry(o, dt) {
 // Speeds here are parts of a fish's usual speed, v.
 const DART = 0.18, // how often a rest ends in a dart
   BURST = 0.3; // how long a squid pushes for, in seconds
-// Legends, moonlit fish, strays and those on their way out keep going.
+// Legends, moonlit fish, myths and those on their way out keep going.
 const steady = (o) => guest(o) || o.leave || o.peek;
 // Swim for a while, rest, and swim on. Nobody stops out of sight.
 function mood(o, dt) {

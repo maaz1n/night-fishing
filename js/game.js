@@ -35,7 +35,7 @@ import { passStep, rowPast } from "./passing.js";
 import { companionStep, react, pat, underCompanion } from "./companion.js";
 import { encounter, lureReach, peek } from "./lures.js";
 import { callOff, curious, followed, hideStep, pretend, prowl, scent, tempted, travelStep, watched } from "./prowl.js";
-import { guest, meetNothing, meetTraveller } from "./strays.js";
+import { guest, meetNothing, meetTraveller } from "./myths.js";
 
 /* ---------- Rules ---------- */
 const level = () => LEVELS[S.level];
@@ -723,7 +723,7 @@ function hookLogic(dt) {
       if (D > sense(S.up.lure) * 2.6 * lureReach()) continue;
       const q =
         (o.legend ? 20 : 0) +
-        (o.lit || o.f.stray ? 12 : 0) +
+        (o.lit || o.f.myth ? 12 : 0) +
         o.f.r * 0.75 +
         o.q * 1.7 +
         (S.sp[o.f.id] ? 0 : 1.2) +
@@ -914,8 +914,8 @@ function liven(o, dt) {
     to("gasp", !on || shut ? 0 : 0.2 + 0.6 * tight + tired * 0.35 * Math.sin(G.t * 5), 9);
     to("lids", k === "puff" || (on && G.strain > 0) ? 0.6 : k ? 0 : tired * 0.42, 9);
     o.pose = { power: o.pow, turn: 0, gulp: clamp(o.gasp, 0, 1), blink: o.lids };
-    // what only the strays have: a lit lantern, and a mouth with something in it
-    if (o.f.stray) Object.assign(o.pose, { lamp: true, gape: o.gape, held: o.held });
+    // what only the myths have: a lit lantern, and a mouth with something in it
+    if (o.f.myth) Object.assign(o.pose, { lamp: true, gape: o.gape, held: o.held });
   }
   // tails keep time with the speed
   const pace = Math.abs(o.vx ?? o.v) / (o.v || 20);

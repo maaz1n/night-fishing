@@ -1,12 +1,12 @@
 import { drawFish } from "./fish.js";
-import { DISGUISE } from "./stray-art.js";
+import { DISGUISE } from "./myth-art.js";
 import { clamp, TAU } from "./util.js";
 
 /* ---------- How the Nothing hides ---------- */
 // It copies the picture behind it onto its own skin, a few pixels out of line, about once a second. So
 // when it swims off it is still wearing the last place for a moment. Where it goes, and when it is found
 // out, is in prowl.js for the water and in swim.js for the museum.
-const EYE = { x: 0.262, y: -0.045, r: 0.062 }, // as in stray-art.js
+const EYE = { x: 0.262, y: -0.045, r: 0.062 }, // as in myth-art.js
   ROOM = 0.72, // half the size of its picture, for a length of one
   OUT = [4, 3], // how far out of line the copy is, in pixels
   CHANGE = 1.1, // seconds between copies

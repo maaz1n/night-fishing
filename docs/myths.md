@@ -1,10 +1,10 @@
-# Strays
+# Myths
 
 Three kinds that belong to no water and need no lure. Nobody has to be lucky to catch them, only to notice something and do the right thing. Nothing in the story, the waters or the museum needs them.
 
-They are `STRAYS` in `js/data.js`, kept out of `FISH` and `HIDDEN`, so the sketchbook's 64, the eight hidden kinds and their rewards, finished waters and the museum's sets are all unchanged. `BY` has them, so the catch card, marks, aquarium and backups treat them like any other kind. They have no `w` there. One in the water is given the `w` of the water it is met in, for its pay and its postcard.
+They are `MYTHS` in `js/data.js`, kept out of `FISH` and `HIDDEN`, so the sketchbook's 64, the eight hidden kinds and their rewards, finished waters and the museum's sets are all unchanged. `BY` has them, so the catch card, marks, aquarium and backups treat them like any other kind. They have no `w` there. One in the water is given the `w` of the water it is met in, for its pay and its postcard.
 
-| Stray | Length | Depth | Pay, against a rare fish |
+| Myth | Length | Depth | Pay, against a rare fish |
 | --- | --- | --- | --- |
 | The Traveller | 45 to 80 cm | 6 to 24 m | Half as much again |
 | The Follower | 170 to 260 cm | 10 to 30 m | Three times |
@@ -65,6 +65,6 @@ It copies the picture behind it about once a second, a few pixels out of line, s
 
 ## In the sketchbook
 
-**Strays** is a book of its own at the top of Sketches, once a second water is open. Each has an empty place with an outline and one line, which says nothing about where or how. The Nothing has not even an outline. The rest is for the player, and people at the museum, to work out.
+**Myths** is a book of its own at the top of Sketches, once a second water is open. Each has an empty place with an outline and one line, which says nothing about where or how. The Nothing has not even an outline. The rest is for the player, and people at the museum, to work out.
 
-Who they are and where the Traveller is are in `js/strays.js`, what they do on the water is in `js/prowl.js`, how the Nothing hides is in `js/hiding.js`, and how they look is in `js/stray-art.js`.
+Who they are and where the Traveller is are in `js/myths.js`, what they do on the water is in `js/prowl.js`, how the Nothing hides is in `js/hiding.js`, and how they look is in `js/myth-art.js`.

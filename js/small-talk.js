@@ -338,7 +338,7 @@ const HIDDEN = [
   "It isn't in any of my books.",
   ["What's that one?", "I was hoping you'd know."],
 ];
-// What people have heard about the strays: where the Traveller was last seen, in {water}, and why
+// What people have heard about the myths: where the Traveller was last seen, in {water}, and why
 // nobody should dawdle with a fish on the line
 const SEEN = [
   "There's a light going about in {water}. Nobody's holding it.",
@@ -433,7 +433,7 @@ export function smallTalk(p, near, said, { alone = false, school = 0, supper = f
     if (p.lit) add(MOONLIT, 2);
     if (p.grade === 3) add(TROPHY);
     if (f.r === 3) add(LEGEND);
-    if (f.hid || f.stray) add(HIDDEN, 2);
+    if (f.hid || f.myth) add(HIDDEN, 2);
     if (school > 2 && schooling(p.id)) add(TOGETHER, 2);
     if (alone) add(ALONE);
     if (supper) add(SUPPER, 2);

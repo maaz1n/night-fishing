@@ -9,7 +9,7 @@ import { paintOrnament } from "./ornaments.js";
 import { newLife, dropFood, greet } from "./swim.js";
 import { bubble, askTitle, askFrom, askLine, askGoal, askThanks } from "./visitors.js";
 import { reading, smallTalk } from "./small-talk.js";
-import { rumours } from "./strays.js";
+import { rumours } from "./myths.js";
 import { A } from "./audio.js";
 import {
   newStars,
@@ -314,7 +314,7 @@ export function catchNote(p, saveChanges) {
         lead("Keep a fish to welcome visitors. You’re paid either way.<br>Catch its kind again and your sketch brings it a crowd.");
   if (same.length) lines.push(`Best one you keep: ${same[0].cm} cm, ${appeal(same[0])} appeal`);
   if (desk) lines.push(`Size range: ${f.c0}–${f.c1} cm`);
-  if (desk >= 2 && !f.stray) lines.push(`Prefers ${WATERS[f.w].name} scenery`);
+  if (desk >= 2 && !f.myth) lines.push(`Prefers ${WATERS[f.w].name} scenery`);
   const asked = askedFor(p);
   return (
     opening +
@@ -1386,7 +1386,7 @@ export function museum(el, saveChanges, openSketch, start) {
         `<h3>${displayName(p)}</h3>` +
         lead(info(p)) +
         lead(
-          `${p.personality} · ${BY[p.id].stray ? "A stray" : WATERS[BY[p.id].w].name} · ${WXN[p.weather] || "clear skies"} · ${new Date(p.caught).toLocaleDateString()}`,
+          `${p.personality} · ${BY[p.id].myth ? "A myth" : WATERS[BY[p.id].w].name} · ${WXN[p.weather] || "clear skies"} · ${new Date(p.caught).toLocaleDateString()}`,
         ) +
         lead(
           `${fmt(Math.floor(p.visitors))} visitors attracted · ${fmt(Math.floor(p.earned))} coins earned`,
@@ -1403,7 +1403,7 @@ export function museum(el, saveChanges, openSketch, start) {
       "Release this fish?",
       (b) =>
         lead(
-          `Release ${name(p)} ${BY[p.id].stray ? "and let it go its own way" : `back into ${WATERS[BY[p.id].w].name}`}? You won’t be paid again, and this cannot be undone.`,
+          `Release ${name(p)} ${BY[p.id].myth ? "and let it go its own way" : `back into ${WATERS[BY[p.id].w].name}`}? You won’t be paid again, and this cannot be undone.`,
         ) +
         b(
           "Release for good",

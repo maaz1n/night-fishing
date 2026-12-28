@@ -41,10 +41,10 @@ const { G } = state;
 const { UI } = await import("../js/ui.js");
 const game = await import("../js/game.js");
 const scene = await import("../js/scene.js");
-const strays = await import("../js/strays.js");
+const myths = await import("../js/myths.js");
 const prowl = await import("../js/prowl.js");
 const { nooks } = await import("../js/hiding.js");
-const { DISGUISE } = await import("../js/stray-art.js");
+const { DISGUISE } = await import("../js/myth-art.js");
 const { newLife, swim, dropFood, greet } = await import("../js/swim.js");
 const { smallTalk } = await import("../js/small-talk.js");
 const { rng } = await import("../js/util.js");
@@ -115,7 +115,7 @@ test("while it hides it keeps still, does not bite and is in nobody's way", () =
   start();
   const o = found(18);
   const { x, d } = o;
-  assert.ok(!strays.guest(o));
+  assert.ok(!myths.guest(o));
   tick(30, still(14));
   assert.ok(G.fish.includes(o));
   assert.deepEqual([o.x, o.d, o.st], [x, d, "hide"]);
@@ -151,7 +151,7 @@ test("a still hook level with it is more than it can stand", () => {
     assert.deepEqual(s.worn, [6]);
     assert.equal(s.sp.nothing.n, 1);
     assert.notEqual(s.nook.w, 6);
-    assert.equal(strays.hideout(noop), null); // on its way
+    assert.equal(myths.hideout(noop), null); // on its way
   }
 });
 
@@ -200,24 +200,24 @@ test("if it gets away it hides again as it goes", () => {
 
 test("it has a disguise in every water with something to look like, and nowhere else", () => {
   const s = start();
-  const places = WATERS.map((_, w) => w).filter((w) => strays.WORN[w]);
+  const places = WATERS.map((_, w) => w).filter((w) => myths.WORN[w]);
   assert.deepEqual(places, [0, 1, 2, 3, 5, 6]);
-  assert.equal(strays.HIDEOUTS, 6);
+  assert.equal(myths.HIDEOUTS, 6);
   for (const w of WATERS.keys())
-    assert.equal(typeof DISGUISE[w], strays.WORN[w] ? "function" : "undefined");
+    assert.equal(typeof DISGUISE[w], myths.WORN[w] ? "function" : "undefined");
   // It goes to the ones it has not been caught in first.
   const met = [];
   for (let k = 0; k < 7; k++) {
     s.loc = s.nook.w;
-    const guise = strays.meetNothing();
+    const guise = myths.meetNothing();
     if (guise) met.push(guise.w);
   }
   assert.deepEqual([...met].sort(), places);
   // It only goes where the player can.
   s.open = 2;
-  for (let k = 0; k < 20; k++) assert.ok(strays.hideout(noop, 1e13 + k * 1e8) < 2);
+  for (let k = 0; k < 20; k++) assert.ok(myths.hideout(noop, 1e13 + k * 1e8) < 2);
   s.open = 1;
-  assert.equal(strays.hideout(noop), null);
+  assert.equal(myths.hideout(noop), null);
 });
 
 test("it finds the busiest places in a picture, and only where it can go", () => {
@@ -324,7 +324,7 @@ test("visitors have heard where there is Nothing", () => {
       { id: "nothing", personality: "Shy" },
       [true, false],
       said,
-      strays.rumours(noop),
+      myths.rumours(noop),
     ))
       all.add(text);
   const talk = [...all].join("\n");

@@ -7,14 +7,14 @@ import { dressed } from "./looks.js";
 import { drawFish, longOf, sizeOf } from "./fish.js";
 import { addFish, floorAt, reach, H, SURF, W } from "./scene.js";
 import { copy, drawHiding, newCoat, nooks, putOn } from "./hiding.js";
-import { DISGUISE } from "./stray-art.js";
+import { DISGUISE } from "./myth-art.js";
 import { save } from "./save.js";
 import { setHook } from "./game.js";
-import { FROM, guest, hideout, whereabouts } from "./strays.js";
+import { FROM, guest, hideout, whereabouts } from "./myths.js";
 import { toast, UI } from "./ui.js";
 
-/* ---------- The strays on the water ---------- */
-// A stray belongs to whichever water it is met in.
+/* ---------- The myths on the water ---------- */
+// A myth belongs to whichever water it is met in.
 function arrive(id, d) {
   const o = addFish(false, d, { ...BY[id], w: S.loc });
   o.pow = 0.9; // so that it has a pose, and its lantern is lit

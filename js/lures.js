@@ -4,7 +4,7 @@ import { R, clamp, TAU, onRoute, calm } from "./util.js";
 import { A } from "./audio.js";
 import { has, marksOf } from "./mastery.js";
 import { addFish, beside, homeward, floorAt } from "./scene.js";
-import { guest } from "./strays.js";
+import { guest } from "./myths.js";
 
 /* ---------- Lures and the hidden kinds ---------- */
 // The rules are in docs/lures.md.

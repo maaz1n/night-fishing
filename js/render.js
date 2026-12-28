@@ -38,9 +38,9 @@ import { deepFar, deepWall } from "./deep.js";
 import { lakeFar, lakeBed } from "./lake.js";
 import { aboveMud, marshBed, marshFar } from "./marsh.js";
 import { reefFar, reefWall } from "./reef.js";
-import { drawProwler, lampGlow } from "./stray-art.js";
+import { drawProwler, lampGlow } from "./myth-art.js";
 import { disguised, paintHidden } from "./prowl.js";
-import { guest } from "./strays.js";
+import { guest } from "./myths.js";
 import {
   wayBack,
   sighting,

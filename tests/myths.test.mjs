@@ -1,4 +1,4 @@
-// The strays. Run with node --test tests/strays.test.mjs. No browser, audio or storage.
+// The myths. Run with node --test tests/myths.test.mjs. No browser, audio or storage.
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -26,13 +26,13 @@ const { G } = state;
 const { UI } = await import("../js/ui.js");
 const game = await import("../js/game.js");
 const scene = await import("../js/scene.js");
-const strays = await import("../js/strays.js");
+const myths = await import("../js/myths.js");
 const { appeal, values } = await import("../js/aquarium.js");
 const { marksOf, progress, PALE } = await import("../js/mastery.js");
 const { ABOUT, smallTalk } = await import("../js/small-talk.js");
 const { catchWords } = await import("../js/postcard.js");
 const { rng, seen, complete } = await import("../js/util.js");
-const { BY, FISH, HIDDEN, STRAYS, WATERS, styleOf } = await import("../js/data.js");
+const { BY, FISH, HIDDEN, MYTHS, WATERS, styleOf } = await import("../js/data.js");
 const initial = structuredClone(G);
 let cards = [];
 UI.card = (e) => cards.push(e);
@@ -83,11 +83,11 @@ function land() {
   });
 }
 
-test("strays are kept apart from everything that is counted", () => {
+test("myths are kept apart from everything that is counted", () => {
   start();
   assert.equal(FISH.length, 64);
   assert.equal(HIDDEN.length, 8);
-  for (const f of STRAYS) {
+  for (const f of MYTHS) {
     assert.equal(BY[f.id], f);
     assert.ok(!FISH.includes(f) && !HIDDEN.includes(f) && !PALE.includes(f));
     assert.deepEqual(marksOf(f), ["studied", "trophy"]);
@@ -97,7 +97,7 @@ test("strays are kept apart from everything that is counted", () => {
     // every water is deep enough for them
     for (const w of WATERS) assert.ok(w.floor > f.d0 + 6);
   }
-  for (const f of STRAYS) state.S.sp[f.id] = { n: 12, best: f.c1, w: 1 };
+  for (const f of MYTHS) state.S.sp[f.id] = { n: 12, best: f.c1, w: 1 };
   assert.equal(seen(), 0);
   assert.ok(!complete());
   assert.ok(WATERS.every((_, w) => progress(w).every((p) => p.n === 0)));
@@ -106,7 +106,7 @@ test("strays are kept apart from everything that is counted", () => {
 test("at the museum they draw a crowd and leave sets alone", () => {
   start();
   const eight = FISH.filter((f) => f.w === 0).map((f, i) => ({ id: f.id, cm: 10, grade: 0, tank: 0, uid: i + 1 })),
-    extra = STRAYS.map((f, i) => ({ id: f.id, cm: 100, grade: 0, tank: 0, uid: 20 + i })),
+    extra = MYTHS.map((f, i) => ({ id: f.id, cm: 100, grade: 0, tank: 0, uid: 20 + i })),
     tanks = { 0: { habitat: 0, fed: 0, decor: [] } },
     v = values([...eight, ...extra], tanks);
   for (const p of eight) assert.ok(v.get(p).bonuses.some(([k]) => k === "Complete set"));
@@ -119,7 +119,7 @@ test("at the museum they draw a crowd and leave sets alone", () => {
 test("the Traveller is in one water at a time, and moves on", () => {
   const s = start();
   let saved = 0;
-  const at = (now) => strays.whereabouts(() => saved++, now);
+  const at = (now) => myths.whereabouts(() => saved++, now);
   s.open = 1;
   assert.equal(at(1e9), null);
   s.open = 8;
@@ -179,14 +179,14 @@ test("it writes once from each water, and goes to the ones it has not written fr
   const order = [];
   for (let k = 0; k < 9; k++) {
     s.loc = s.road.w = k ? (s.road.w >= 0 ? s.road.w : 0) : 0;
-    const card = strays.meetTraveller();
+    const card = myths.meetTraveller();
     if (card) order.push(card.w);
-    assert.equal(strays.whereabouts(noop), null); // on its way
+    assert.equal(myths.whereabouts(noop), null); // on its way
     assert.notEqual(s.road.w, s.loc);
   }
   assert.deepEqual([...order].sort(), [0, 1, 2, 3, 4, 5, 6, 7]);
-  assert.equal(strays.cards().length, 8);
-  assert.ok(strays.CARDS.every((c) => c.length > 20) && strays.CARDS.length === WATERS.length);
+  assert.equal(myths.cards().length, 8);
+  assert.ok(myths.CARDS.every((c) => c.length > 20) && myths.CARDS.length === WATERS.length);
 });
 
 test("landing the Traveller pays by the water, and brings its card", () => {
@@ -293,7 +293,7 @@ test("visitors say where the Traveller is, and stop warning of the Follower once
   const hear = () => {
     const all = new Set();
     for (let k = 0, said = []; k < 400; k++)
-      for (const { text } of smallTalk({ id: "perch", personality: "Shy" }, [true, false], said, strays.rumours(noop)))
+      for (const { text } of smallTalk({ id: "perch", personality: "Shy" }, [true, false], said, myths.rumours(noop)))
         all.add(text);
     return [...all].join("\n");
   };
@@ -308,7 +308,7 @@ test("visitors say where the Traveller is, and stop warning of the Follower once
   assert.doesNotMatch(talk, /Long Deep|He never said why/);
 });
 
-test("older saves are given what the strays need",  () => {
+test("older saves are given what the myths need",  () => {
   start();
   const old = JSON.parse(JSON.stringify(state.S));
   delete old.road;

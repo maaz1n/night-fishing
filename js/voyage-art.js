@@ -6,7 +6,7 @@ import { asCatch, drawRelic } from "./relics.js";
 import { DPR, W, H, US, SURF, reach, span, offset, adrift, floorAt } from "./scene.js";
 import { stems, POOL, beam, paradeX, houseX, RIBBON, WINDOWS, HANG, CROSS, WATCH_TIME } from "./voyage.js";
 import { EAVES, OVER, roof, storey } from "./city.js";
-import { guest } from "./strays.js";
+import { guest } from "./myths.js";
 
 /* ---------- Painting the ferry route ---------- */
 const PINK = "#f6b3d2";

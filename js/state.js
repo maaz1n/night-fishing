@@ -67,7 +67,7 @@ const fresh = () => ({
   // the Night Journal: for each thing that has passed by, how many times (n), the water (loc) and the
   // time (at) it was first seen, whether joining in added a line (more), and whether it has been read
   journal: {},
-  // the strays: where the Traveller is, from when and until when, which waters it has written from, how
+  // the myths: where the Traveller is, from when and until when, which waters it has written from, how
   // many more catches there are before the Follower comes, where the Nothing is, and which waters it has
   // been caught dressed as
   road: { w: -1, from: 0, till: 0 },

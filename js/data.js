@@ -1645,32 +1645,32 @@ const HIDDEN = [
     "When the ribbon of light goes by under falling stars, sailors say a piece of the night sky swims along with it. It follows anything that turns like the moon.",
   ),
 ];
-/* Strays belong to no water and need no lure. Like the hidden kinds they are kept out of FISH, and so
+/* Myths belong to no water and need no lure. Like the hidden kinds they are kept out of FISH, and so
    out of everything that counts the 64. pays: how much more than a rare fish they are worth. wants:
    what the sketchbook says before one is caught. lives: where it can be found. */
-const STRAYS = [
+const MYTHS = [
   Object.assign(
     F("traveller", undefined, "The Traveller", "fish", 6, 24, 2, 45, 80, 78,
       { c: "#e0a56a", b: "#fbe8c8", f: "#a8643f", a: "#ffd98a", h: 0.235, tail: "round", dors: "long", fine: "traveller" },
       "Its first time away from home. It has packed a hat."),
-    { stray: true, pays: 1.5, wants: "A small light, going somewhere.", lives: "Never the same water for long" },
+    { myth: true, pays: 1.5, wants: "A small light, going somewhere.", lives: "Never the same water for long" },
   ),
   Object.assign(
     F("follower", undefined, "The Follower", "fish", 10, 30, 2, 170, 260, 172,
       { c: "#191c3d", b: "#4b5288", f: "#10122b", a: "#b9c6ee", g: "#e4f5a8", h: 0.2, fine: "follower" },
       "It was never following you. It was following dinner."),
-    { stray: true, pays: 3, wants: "Something keeps following me home.", lives: "Wherever there is something to follow" },
+    { myth: true, pays: 3, wants: "Something keeps following me home.", lives: "Wherever there is something to follow" },
   ),
   // hides: in the museum it keeps near things it can look like
   Object.assign(
     F("nothing", undefined, "The Nothing", "fish", 3, 26, 2, 25, 45, 76,
       { c: "#d3c5b2", b: "#f3eadc", f: "#ab9a83", a: "#8a7762", h: 0.275, tail: "round", fine: "nothing" },
       "It was very good as the wall. Nobody had ever clapped before."),
-    { stray: true, hides: true, pays: 2, wants: "You can stop looking.", lives: "Right in front of you" },
+    { myth: true, hides: true, pays: 2, wants: "You can stop looking.", lives: "Right in front of you" },
   ),
 ];
 const BY = {};
-[...FISH, ...HIDDEN, ...STRAYS].forEach((f) => (BY[f.id] = f));
+[...FISH, ...HIDDEN, ...MYTHS].forEach((f) => (BY[f.id] = f));
 // How each kind behaves on the line. seq: moves in order, gap: rest after the sequence, in: rest between its moves, len: how long moves last, sway: how far it swims about, slips: how many slips it takes on Hard if not the usual number
 // run: takes line, let go. rush: swims at you, reel. dig: holds on, keep steady tension until it comes loose. puff: swells, wait. beat: pulls in time. twist: jerks the line, short taps.
 const FIGHT = {
@@ -2366,7 +2366,7 @@ export {
   TOOLS,
   LURES,
   HIDDEN,
-  STRAYS,
+  MYTHS,
   ODD,
   WX,
   WXN,

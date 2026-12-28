@@ -1,18 +1,18 @@
-import { STRAYS, WATERS } from "./data.js";
+import { MYTHS, WATERS } from "./data.js";
 import { S } from "./state.js";
 import { pick } from "./util.js";
 
-/* ---------- Strays ---------- */
+/* ---------- Myths ---------- */
 // Three kinds that belong to no water and need no lure. The Traveller is in one water at a time and
 // moves on. The Follower comes up behind a fish that is being reeled in. The Nothing is in one water at
 // a time as well, and looks like whatever is behind it. This is who they are and where they have got to.
 // What they do on the water is in prowl.js, and how the Nothing hides is in hiding.js.
-export const strays = () => STRAYS.filter((f) => S.sp[f.id]);
-export const strayNew = () => strays().filter((f) => !S.sp[f.id].w);
-export const straysOpen = () => S.open > 1 || strays().length > 0;
+export const myths = () => MYTHS.filter((f) => S.sp[f.id]);
+export const mythNew = () => myths().filter((f) => !S.sp[f.id].w);
+export const mythsOpen = () => S.open > 1 || myths().length > 0;
 // Those that go by only now and then. Nothing else comes for the hook while one of them is about.
 // The Nothing does not count until it has given itself away.
-export const guest = (o) => !!(o.legend || o.lit || (o.f.stray && o.st !== "hide"));
+export const guest = (o) => !!(o.legend || o.lit || (o.f.myth && o.st !== "hide"));
 
 // Catches before the Follower can come at all
 export const FROM = 12;
