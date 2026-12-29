@@ -355,19 +355,6 @@ const master = {
   },
   side: (c, k) => paddle(c, k, "f", k.o.a),
   top(c, k) {
-    if (!k.flat) {
-      // a gold shoulder, with a fringe, over his fin
-      c.beginPath();
-      for (let i = 0; i < 6; i++) {
-        c.moveTo(0.085 + i * 0.018, 0.028);
-        c.lineTo(0.077 + i * 0.019, 0.056);
-      }
-      thread(c, k.o.a, 0.009);
-      c.beginPath();
-      oval(c, 0.13, 0.018, 0.058, 0.02, 0.06);
-      wash(c, k, "a", 1);
-      thread(c, INK, 0.006, 0.3);
-    }
     // his cap
     c.save();
     c.translate(0.25, -k.h * 0.79);
@@ -421,24 +408,7 @@ const master = {
     c.restore();
   },
   over(c, k) {
-    // whiskers he has had longer than the pier
-    const droop = k.w * 0.008 + k.gulp * 0.012;
-    c.beginPath();
-    c.moveTo(0.488, 0.012);
-    c.bezierCurveTo(0.45, -0.012, 0.4, 0.006, 0.365, 0.05);
-    c.quadraticCurveTo(0.335, 0.088, 0.285, 0.085 + droop);
-    c.quadraticCurveTo(0.315, 0.128 + droop, 0.375, 0.115 + droop);
-    c.quadraticCurveTo(0.46, 0.098, 0.488, 0.012);
-    c.fillStyle = k.flat ? k.C("f") : "#f4f1fa";
-    c.fill();
     if (k.flat) return;
-    thread(c, INK, 0.006, 0.3);
-    c.beginPath();
-    c.moveTo(0.462, 0.026);
-    c.quadraticCurveTo(0.42, 0.04, 0.37, 0.09 + droop);
-    c.moveTo(0.448, 0.055);
-    c.quadraticCurveTo(0.42, 0.075, 0.39, 0.1 + droop);
-    thread(c, INK, 0.006, 0.22);
     c.beginPath();
     c.moveTo(0.262, -0.098);
     c.quadraticCurveTo(0.31, -0.128, 0.358, -0.092);

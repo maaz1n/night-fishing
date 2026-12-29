@@ -575,10 +575,10 @@ test("each personality shows", () => {
 });
 
 test("curious and playful fish are first to a meal, and shy ones last", () => {
-  // Where everyone happens to be matters more in any one meal, so look at the middle of forty.
+  // Where everyone happens to be matters more in any one meal, so look at the middle of many.
   const usual = (mood) => {
     const first = [];
-    for (let k = 0; k < 40; k++) {
+    for (let k = 0; k < 160; k++) {
       const life = newLife(),
         fish = bodies(["bream", "master", "perch", "roach"]);
       fish.forEach((b, j) => {
@@ -590,32 +590,36 @@ test("curious and playful fish are first to a meal, and shy ones last", () => {
       const mine = dine(life, fish, 15, 15).find(([uid]) => uid === fish[0].p.uid);
       first.push(mine ? mine[1] : 15);
     }
-    return first.sort((a, b) => a - b)[20];
+    return first.sort((a, b) => a - b)[80];
   };
   const [curious, dreamy, playful, shy] = moods.map(usual);
-  assert.ok(Math.max(curious, playful) < dreamy && dreamy < shy, [curious, dreamy, playful, shy]);
+  assert.ok(Math.max(curious, playful) < dreamy && dreamy < shy, [curious, dreamy, playful, shy].join(" "));
 });
 
 test("a wide tank gives everyone more room without making them faster", () => {
   const ids = mixed.slice(0, 24),
     // The size they have on one screen of a tank with room to spare
     fish = bodies(ids.slice(0, 11), 390, 780);
+  // Two fish that rest side by side count for a lot in any one tank, so add up a dozen.
   const travel = (wide) => {
-    const life = newLife(),
-      last = new Map();
     let far = 0,
       close = 0;
-    for (let i = 0; i < 60 * 60; i++) {
-      const seen = swim(life, fish, 390 * wide, 780, i / 60, false, 390);
-      for (const s of seen) {
-        assert.ok(s.x >= 0 && s.x <= 390 * wide);
-        if (last.has(s.p.uid)) far = Math.max(far, Math.abs(s.x - last.get(s.p.uid)));
-        last.set(s.p.uid, s.x);
+    for (let k = 0; k < 12; k++) {
+      const life = newLife(),
+        last = new Map(),
+        crowd = fish.map((b) => ({ ...b, p: { ...b.p, uid: b.p.uid + k * 50 } }));
+      for (let i = 0; i < 60 * 60; i++) {
+        const seen = swim(life, crowd, 390 * wide, 780, i / 60, false, 390);
+        for (const s of seen) {
+          assert.ok(s.x >= 0 && s.x <= 390 * wide);
+          if (last.has(s.p.uid)) far = Math.max(far, Math.abs(s.x - last.get(s.p.uid)));
+          last.set(s.p.uid, s.x);
+        }
+        for (const a of seen)
+          for (const b of seen)
+            if (a.p.uid < b.p.uid && Math.hypot(a.x - b.x, a.y - b.y) < (a.length + b.length) / 3)
+              close++;
       }
-      for (const a of seen)
-        for (const b of seen)
-          if (a.p.uid < b.p.uid && Math.hypot(a.x - b.x, a.y - b.y) < (a.length + b.length) / 3)
-            close++;
     }
     return { far, close };
   };
