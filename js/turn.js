@@ -173,11 +173,11 @@ function solid(f, k, W, H) {
 // Three canvases for each size: the picture, what becomes of it, and the shape of that. Small fish stay cheap this way,
 // as drawing from a canvas costs as much as all of it.
 const desks = new Map();
-const canvas = (k) => {
+const canvas = (k, read = true) => {
   const cv = document.createElement("canvas");
   cv.width = Math.round(2 * WIDE * k) * FINE;
   cv.height = Math.round(0.85 * k) * 2;
-  return cv.getContext("2d", { willReadFrequently: true });
+  return cv.getContext("2d", { willReadFrequently: read });
 };
 
 // Where each slice of the body is, from the tail at 0 to the nose: across, and towards the glass
@@ -217,54 +217,90 @@ export function bend(form, head, tail, n, step) {
 // How far its nose is to the right of its middle, for a length of one
 export const noseAt = (form, head, tail) => bend(form, head, tail, 34, 0.04).x[29];
 
+// Worked out for every dot across, and kept so that they are not made anew for every fish
+let lines = { wide: 0 };
+const linesFor = (W) => {
+  if (lines.wide < W)
+    lines = {
+      wide: W,
+      depth: new Float32Array(W),
+      cos: new Float32Array(W + 1),
+      sin: new Float32Array(W + 1),
+      light: new Float64Array(W),
+    };
+  return lines;
+};
 // Paint what the glass shows of a picture W by H once it is wrapped and bent. Both are RGBA.
+// This runs for every dot of every fish on its way round, so it is written to be quick.
 export function wrap(from, to, W, H, scale, { body, out }, { x, z, angle }, sway) {
-  const depth = new Float32Array(W),
-    cos = Float32Array.from(angle, Math.cos),
-    sin = Float32Array.from(angle, Math.sin),
+  const { depth, cos, sin, light } = linesFor(W),
     middle = W / 2 - 0.5;
+  for (let i = 0; i <= W; i++) {
+    cos[i] = Math.cos(angle[i]);
+    sin[i] = Math.sin(angle[i]);
+  }
+  for (let i = 0; i < W; i++) light[i] = 1 - DEPTH * clamp(-z[i], 0, 0.6);
   // From a to b, across one row, in the color of dot p
-  const span = (line, p, alpha, a, b, near, light) => {
-    const first = Math.max(0, Math.ceil(Math.min(a, b) * scale + middle)),
-      last = Math.min(W, Math.ceil(Math.max(a, b) * scale + middle));
+  const span = (line, p, alpha, a, b, near, lit) => {
+    const lo = (a < b ? a : b) * scale + middle,
+      hi = (a < b ? b : a) * scale + middle,
+      first = lo <= 0 ? 0 : Math.ceil(lo),
+      last = hi >= W ? W : Math.ceil(hi);
     for (let j = first; j < last; j++) {
       const q = (line + j) * 4,
         under = to[q + 3],
-        over = !under || near > depth[j];
+        over = under === 0 || near > depth[j];
       if (over) depth[j] = near;
       else if (under === 255) continue;
+      if (under === 0 || (over && alpha === 255)) {
+        // Nothing shows through, as for nearly every dot
+        to[q] = (from[p] * lit + 0.5) | 0;
+        to[q + 1] = (from[p + 1] * lit + 0.5) | 0;
+        to[q + 2] = (from[p + 2] * lit + 0.5) | 0;
+        to[q + 3] = alpha;
+        continue;
+      }
       // Where the upper one is not solid, the lower one shows through.
       const top = (over ? alpha : under) / 255,
         low = ((over ? under : alpha) / 255) * (1 - top),
         mine = (over ? top : low) / (top + low);
       for (let n = 0; n < 3; n++)
-        to[q + n] = Math.round(from[p + n] * light * mine + to[q + n] * (1 - mine));
+        to[q + n] = Math.round(from[p + n] * lit * mine + to[q + n] * (1 - mine));
       to[q + 3] = Math.round((top + low) * 255);
     }
   };
   for (let row = 0; row < H; row++) {
-    const line = row * W,
-      // An eel's thickness is measured from the middle of its back.
-      at = (map, i) => {
-        const lift = sway ? row - sway[i] : row;
-        return lift >= 0 && lift < H ? map[lift * W + i] : 0;
-      };
-    depth.fill(-Infinity);
-    for (let i = 0; i < W; i++) {
+    const line = row * W;
+    let start = 0,
+      stop = W;
+    while (start < W && !from[(line + start) * 4 + 3]) start++;
+    if (start === W) continue;
+    while (!from[(line + stop - 1) * 4 + 3]) stop--;
+    // An eel's thickness is measured from the middle of its back.
+    const at = (map, i) => {
+      const lift = sway ? row - sway[i] : row;
+      return lift >= 0 && lift < H ? map[lift * W + i] : 0;
+    };
+    depth.fill(-Infinity, 0, W);
+    for (let i = start; i < stop; i++) {
       const p = (line + i) * 4,
         alpha = from[p + 3];
       if (!alpha) continue;
-      const light = 1 - DEPTH * clamp(-z[i], 0, 0.6),
-        t = at(out, i),
+      const lit = light[i],
+        t = sway ? at(out, i) : out[line + i],
         ends = i + 1 === W || !from[p + 7],
-        starts = !i || !from[p - 1];
-      const next = ends ? 0 : at(out, i + 1);
-      for (let flank = 1; flank >= -1; flank -= 2) {
-        const a = x[i] - flank * sin[i] * t,
-          b = ends ? a + cos[i] / scale : x[i + 1] - flank * sin[i + 1] * next;
-        // The other flanks are turned away from the glass.
-        if ((b - a) * flank > 0) span(line, p, alpha, a, b, z[i] + flank * cos[i] * t, light);
-      }
+        starts = !i || !from[p - 1],
+        next = ends ? 0 : sway ? at(out, i + 1) : out[line + i + 1],
+        aside = sin[i] * t,
+        beside = sin[i + 1] * next,
+        toward = cos[i] * t,
+        // the flank we would see if it faced right, then the other. One turned away from the glass is left out.
+        a = x[i] - aside,
+        b = ends ? a + cos[i] / scale : x[i + 1] - beside,
+        a2 = x[i] + aside,
+        b2 = ends ? a2 + cos[i] / scale : x[i + 1] + beside;
+      if (b > a) span(line, p, alpha, a, b, z[i] + toward, lit);
+      if (b2 < a2) span(line, p, alpha, a2, b2, z[i] - toward, lit);
       if (ends || starts) {
         // Close the body between its two flanks. The very edge is faint, so look further in.
         let n = i;
@@ -276,7 +312,7 @@ export function wrap(from, to, W, H, scale, { body, out }, { x, z, angle }, sway
         }
         const half = Math.abs(sin[n] * at(body, n));
         const q = (line + n) * 4;
-        span(line, q, from[q + 3], x[n] - half, x[n] + half, z[n], light);
+        span(line, q, from[q + 3], x[n] - half, x[n] + half, z[n], lit);
       }
     }
   }
@@ -286,12 +322,83 @@ const EDGE = 2;
 // Whether it is far enough round for that to show
 export const turning = (head, tail) => Math.max(Math.sin(head), Math.sin(tail)) >= STRAIGHT;
 
+const brush = (f, t, pose) => (q, l, mode, part) =>
+    drawFish(q, f, l, t, mode, null, part ? { ...pose, part } : pose),
+  sizeFor = (L, dots) => SIZES.find((n) => n >= L * dots) || SIZES.at(-1),
+  desk = (k) => {
+    if (!desks.has(k)) desks.set(k, [canvas(k), canvas(k), canvas(k)]);
+    return desks.get(k);
+  };
+// Wrap and bend one, on a `sheet` of its own if it has one
+function bendOne(f, k, t, pose, head, tail, paint, sheet = desk(k)[1]) {
+  const W = Math.round(2 * WIDE * k) * FINE,
+    H = Math.round(tall(f) * k) * 2,
+    [side] = desk(k);
+  side.setTransform(1, 0, 0, 1, 0, 0);
+  side.clearRect(0, 0, W, H);
+  side.setTransform(FINE, 0, 0, 1, W / 2, H / 2);
+  // What it has only one of would come out on both its sides, so that is painted afterwards.
+  paint(side, k, "paper", MYTH_ART[f.o.fine]?.loose ? "bare" : undefined);
+  const from = side.getImageData(0, 0, W, H),
+    to = side.createImageData(W, H);
+  let sway;
+  if (f.form === "eel") {
+    const { wave } = coil(f.o, t, pose ? 0.45 + 0.65 * pose.power : 1);
+    sway = Int16Array.from({ length: W }, (_, i) =>
+      Math.round(wave(clamp(0.5 - ((i + 0.5) / (k * FINE) - WIDE), 0, 1)) * k),
+    );
+  }
+  const bent = bend(f.form, head, tail, W, 1 / (k * FINE));
+  wrap(from.data, to.data, W, H, k * FINE, solid(f, k, W, H), bent, sway);
+  // A taller fish may have been here before, and its last row must not show at the edge.
+  sheet.clearRect(0, 0, W, sheet.canvas.height);
+  sheet.putImageData(to, 0, 0);
+  return { k, W, H, sheet, bent };
+}
+
+/* ----- many at once ----- */
+// Bending one takes a slow phone several milliseconds, and in a tank there may be nine on their way
+// round. So each keeps its last picture, and only as many are bent anew as there is time for: those in
+// sight first, and of those the one that has waited longest. They all still move every time.
+const SPARE = 9; // milliseconds
+// `all` is { who, f, L, t, pose, head, tail, seen } for each one on its way round, and `kept` a Map that
+// holds their pictures from one painting to the next.
+export function freshen(kept, all, dots, spare = SPARE) {
+  const start = performance.now(),
+    here = new Set(all.map((o) => o.who)),
+    free = [];
+  for (const [who, own] of kept)
+    if (!here.has(who)) {
+      free.push(own);
+      kept.delete(who);
+    }
+  const waiting = all.map((o) => {
+    const k = sizeFor(o.L, dots),
+      own = kept.get(o.who);
+    return { ...o, k, own, first: !own || own.k !== k || own.f !== o.f };
+  });
+  waiting.sort((a, b) => b.first - a.first || b.seen - a.seen || (a.own?.at || 0) - (b.own?.at || 0));
+  let done = 0;
+  for (const o of waiting) {
+    // One that has just begun has no picture yet
+    if (!o.first && done && performance.now() - start > spare) break;
+    let sheet = o.own?.k === o.k ? o.own.sheet : null;
+    if (!sheet) {
+      const n = free.findIndex((own) => own.k === o.k);
+      sheet = n < 0 ? canvas(o.k, false) : free.splice(n, 1)[0].sheet;
+    }
+    const own = bendOne(o.f, o.k, o.t, o.pose, o.head, o.tail, brush(o.f, o.t, o.pose), sheet);
+    kept.set(o.who, Object.assign(own, { f: o.f, at: start }));
+    if (!o.first) done++;
+  }
+}
 // Draw a fish whose head and tail point where they do. `dots` is how many there are to a pixel.
 // In dark water it is a shape in one color with some of its own showing: `shade` has that color
 // (col) and how solid the shape (under) and the fish (over) are. One that is painted some other way brings
 // its own `paint`, which is given a canvas, a length, and what to leave out or paint by itself.
-export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null) {
-  const paint = shade?.paint || ((q, l, mode, part) => drawFish(q, f, l, t, mode, null, part ? { ...pose, part } : pose)),
+// `kept` is the picture freshen() keeps of it, if there is one.
+export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null, kept = null) {
+  const paint = shade?.paint || brush(f, t, pose),
     under = shade?.under || 0;
   if (!turning(head, tail) || f.form === "ray") {
     c.save();
@@ -310,32 +417,9 @@ export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null
     c.restore();
     return;
   }
-  const k = SIZES.find((n) => n >= L * dots) || SIZES.at(-1),
-    W = Math.round(2 * WIDE * k) * FINE,
-    H = Math.round(tall(f) * k) * 2;
-  if (!desks.has(k)) desks.set(k, [canvas(k), canvas(k), canvas(k)]);
-  const [side, sheet, dark] = desks.get(k);
-  side.setTransform(1, 0, 0, 1, 0, 0);
-  side.clearRect(0, 0, W, H);
-  side.setTransform(FINE, 0, 0, 1, W / 2, H / 2);
-  // What it has only one of would come out on both its sides, so that is painted afterwards.
-  const loose = MYTH_ART[f.o.fine]?.loose;
-  paint(side, k, "paper", loose ? "bare" : undefined);
-  const from = side.getImageData(0, 0, W, H),
-    to = sheet.createImageData(W, H);
-  let sway;
-  if (f.form === "eel") {
-    const { wave } = coil(f.o, t, pose ? 0.45 + 0.65 * pose.power : 1);
-    sway = Int16Array.from({ length: W }, (_, i) =>
-      Math.round(wave(clamp(0.5 - ((i + 0.5) / (k * FINE) - WIDE), 0, 1)) * k),
-    );
-  }
-  const bent = bend(f.form, head, tail, W, 1 / (k * FINE));
-  const thick = solid(f, k, W, H);
-  wrap(from.data, to.data, W, H, k * FINE, thick, bent, sway);
-  // A taller fish may have been here before, and its last row must not show at the edge.
-  sheet.clearRect(0, 0, W, sheet.canvas.height);
-  sheet.putImageData(to, 0, 0);
+  const { k, W, H, sheet, bent } = kept || bendOne(f, sizeFor(L, dots), t, pose, head, tail, paint),
+    dark = desk(k)[2],
+    loose = MYTH_ART[f.o.fine]?.loose;
   const w = (W / FINE / k) * L,
     h = (H / k) * L;
   if (under) {
@@ -356,7 +440,7 @@ export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null
   // The light around it stays as it is. Only the fish goes round.
   halo(c, f, L);
   c.drawImage(sheet.canvas, 0, 0, W, H, -w / 2, -h / 2, w, h);
-  if (loose) paint(c, L, "paper", { spot: spotOn(bent, thick.body, W, H, k) });
+  if (loose) paint(c, L, "paper", { spot: spotOn(bent, solid(f, k, W, H).body, W, H, k) });
 }
 // Where a spot on the picture is now, and how wide something there looks. `side` is 1 for the side we see when it
 // faces right, -1 for the other and 0 for the middle. `yaw` is how far it sticks out sideways when it faces us.

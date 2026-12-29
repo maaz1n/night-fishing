@@ -6,7 +6,7 @@ import { calm, clamp, rng, TAU } from "./util.js";
 import { paintOrnament } from "./ornaments.js";
 import { freshness, newLife, standing, swim } from "./swim.js";
 import { ground, paintScene, sceneOf } from "./tank-scenes.js";
-import { drawTurning } from "./turn.js";
+import { drawTurning, freshen, turning } from "./turn.js";
 
 const FIREFLIES = 8;
 // Every third visitor is a child.
@@ -101,13 +101,14 @@ function paintHiding(c, life, by, all, { left, scale, zoom, dt }) {
 // A tank can be several screens wide. Then the canvas is a window onto it, `left` from its left end.
 // Given the width of a whole `screen`, the canvas shows the same tank from end to end, zoomed out.
 // With `near` as well it is not zoomed out, so the canvas can take in more than the screen does.
+// The canvas can also reach past the screen, which then starts at `eye`.
 // `frame` is whether to paint a premium frame around the canvas.
 export function paintTank(
   canvas,
   tank,
   fish,
   time,
-  { life = newLife(), people = 0, wide = 1, left = 0, screen = 0, near = false, frame = true } = {},
+  { life = newLife(), people = 0, wide = 1, left = 0, eye = left, screen = 0, near = false, frame = true } = {},
 ) {
   const box = canvas.getBoundingClientRect();
   if (!box.width || !box.height) return [];
@@ -192,16 +193,28 @@ export function paintTank(
     oval(crumb.x * w, crumb.y * h, 2.4 * size, 1.9 * size, "#ffd287");
   }
   c.globalAlpha = 1;
+  const inside = (x, length) => Math.abs(x - left - view / 2) <= view / 2 + length * 1.5;
+  life.bent ??= new Map();
+  freshen(
+    life.bent,
+    swimmers
+      .filter(({ f, x, length, head, tail }) => inside(x, length) && !f.hides && f.form !== "ray" && turning(head, tail))
+      .map(({ p, f, x, length: L, beat, pose, head, tail }) => ({
+        who: p, f, L, t: beat, pose, head, tail,
+        seen: !screen || Math.abs(x - eye - seen / 2) < seen / 2 + L * 0.6 ? 1 : 0,
+      })),
+    scale,
+  );
   for (const by of swimmers) {
     const { p, f, x, y, length, face, head, tail, beat, tilt, pose } = by;
-    if (Math.abs(x - left - view / 2) > view / 2 + length * 1.5) continue;
+    if (!inside(x, length)) continue;
     if (p.uid === life.pick) glow(x, y, Math.max(30, length * 0.8), "#f6e3a87a");
     if (f.hides && paintHiding(c, life, by, swimmers, { left, scale, zoom, dt })) continue;
     c.save();
     c.translate(x, y);
     // Side on it leans all the way. From the front the same lean would look far steeper.
     c.rotate(tilt * face);
-    drawTurning(c, f, length, beat, pose, head, tail, scale);
+    drawTurning(c, f, length, beat, pose, head, tail, scale, null, life.bent.get(p));
     c.restore();
   }
   c.restore();

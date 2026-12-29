@@ -676,7 +676,7 @@ export function museum(el, saveChanges, openSketch, start) {
         from = clamp(Math.round(left + ahead - screen / 2), 0, screen * (wide - 2));
         last = left;
         cv.style.transform = `translateX(${from}px)`;
-        Object.assign(view, { left: from, near: true, frame: false });
+        Object.assign(view, { left: from, eye: left, near: true, frame: false });
       }
       swimmers = paintTank(cv, a.tanks[i], residents(i), time, view);
       talk?.(time, swimmers, pan.scrollLeft, from);
