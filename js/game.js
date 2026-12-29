@@ -13,6 +13,7 @@ import {
   H,
   SURF,
   US,
+  ROOM,
   span,
   offset,
   beside,
@@ -125,7 +126,7 @@ function better(d, n) {
   return b;
 }
 /* ----- rowing ----- */
-const ROW = 0.11, // of the whole run in a second
+const ROW = 0.09, // of the whole run in a second
   SLOW = 0.1, // how far from either end the boat starts to ease off
   TURN = Math.PI * 2;
 // the fastest the boat may go with this much of the run left ahead of it
@@ -771,7 +772,8 @@ function hookLogic(dt) {
     if (G.up) return;
     const cu = Math.abs(current(G.hook)),
       jig = G.jig > 0,
-      s = sense(S.up.lure) * (G.wx === "rain" ? 1.25 : 1) * (jig ? 1.3 : 1) * lureReach();
+      // fish are further apart than they might be, and notice it from as much further off
+      s = sense(S.up.lure) * Math.sqrt(ROOM) * (G.wx === "rain" ? 1.25 : 1) * (jig ? 1.3 : 1) * lureReach();
     let best = null,
       bd = 1e9;
     for (const o of G.fish) {

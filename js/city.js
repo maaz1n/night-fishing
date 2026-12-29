@@ -219,7 +219,8 @@ const bench = (c, wood, iron) => {
 };
 
 /* ----- laying it out ----- */
-const lampAt = () => along(0) - 106 * US;
+// beside the house that stands under the boat at its closest to the shore
+const lampAt = () => along(0) - W * 0.2 - 48 * US;
 function plan() {
   const rand = rng(1109),
     [from, to] = reachOf(),

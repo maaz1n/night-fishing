@@ -216,7 +216,8 @@ for (const f of FISH.filter((f) => f.r === 3)) {
       const fish = G.fish;
       clean(d);
       G.fish = fish.filter((q) => q === o);
-      if (!trick) tick(way === "still" ? 3 : 12, watch);
+      // the ribbon can come up to the hook by itself, and that is the trick in Aurora Sound
+      if (!trick) tick(way === "still" ? 3 : 12, () => ((G.ride = 0), watch()));
       else if (way === "still") tick(12, watch);
       else TRICKS[w](d);
       watch();

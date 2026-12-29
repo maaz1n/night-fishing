@@ -101,7 +101,7 @@ test("each new water falls away sooner and further than the last", () => {
   }
 });
 
-test("holding an arrow rows the boat from one end to the other in about ten seconds", () => {
+test("holding an arrow rows the boat from one end to the other in about twelve seconds", () => {
   start();
   G.row = -1;
   tick(8);
@@ -113,10 +113,31 @@ test("holding an arrow rows the boat from one end to the other in about ten seco
     tick(0.1);
     t += 0.1;
   }
-  assert.ok(t > 8 && t < 11, `${t}`);
+  assert.ok(t > 10 && t < 13, `${t}`);
   G.row = 0;
   tick(1);
   assert.equal(G.at, 1);
+});
+
+// There used to be over thirty in view at once in Moonflower Bay and Aurora Sound.
+each("there is room between the fish, and always a few about", (loc) => {
+  let of = 0;
+  for (const at of [0, 0.25, 0.5, 0.75, 1]) {
+    let seen = 0, n = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      start(seed, loc);
+      anchor(at);
+      tick(10, () => {
+        // the busiest screenful, from the surface down
+        const ds = G.fish.filter((o) => o.x > 0 && o.x < scene.W).map((o) => o.d);
+        seen += Math.max(0, ...ds.map((top) => ds.filter((d) => d >= top && d < top + scene.H / 30).length));
+        n++;
+      });
+    }
+    assert.ok(seen / n > 1.5 && seen / n < 24, `${seen / n} at ${at}`);
+    of += seen / n / 5;
+  }
+  assert.ok(of < 18, `${of}`);
 });
 
 test("the boat only rows with the line up and nothing open, and everything goes by together", () => {
@@ -130,6 +151,7 @@ test("the boat only rows with the line up and nothing open, and everything goes 
   start();
   const fish = scene.addFish(false, 10, FISH.find((f) => f.id === "parrot"));
   Object.assign(fish, { v: 0, x: 200, back: 9 });
+  G.fish = [fish]; // with nobody to make way for
   G.row = 1;
   tick(1);
   assert.ok(Math.abs(fish.x - (200 - (G.at - 0.5) * scene.span())) < 1e-6);
@@ -300,7 +322,7 @@ test("the hanging lantern comes up with the sea bed as the boat rows in", () => 
   G.at = 1;
   G.hang = { d: 40, a: 1 };
   G.row = -1;
-  tick(12);
+  tick(14);
   assert.equal(G.at, 0);
   assert.ok(G.hang.d < scene.floorAt(G.hx));
 });

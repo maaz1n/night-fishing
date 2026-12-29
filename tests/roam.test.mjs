@@ -119,7 +119,7 @@ test("one that gives up on the hook swims back to its depth, leaning into it", (
     // nose up on the way up, whichever way it faces
     assert.equal(o.dir, dir);
     assert.equal(Math.sign(lean), -Math.sign(deep) * dir);
-    tick(20);
+    tick(20, () => (o.x = 195)); // it takes a new depth if it goes out of sight
     assert.ok(Math.abs(o.d - o.home) < 0.6);
   }
 });
@@ -269,7 +269,7 @@ test("the bold gather at the edge of the lamp, and the shy keep out of it", () =
       hang(2, 10);
       state.S.up.lamp = 0;
       const r = game.lampR();
-      tick(8, () => {
+      tick(12, () => {
         if (Math.hypot(o.x - G.hk, (o.d - G.hook) * 30) < r * 1.05) near[bold]++;
       });
     }
@@ -313,6 +313,7 @@ test("fish have a look before they bite, the rare and shy for longest, and all o
     let sum = 0;
     for (let seed = 1; seed <= 12; seed++) {
       const o = alone(loc, id, 20, { bold, dir: seed % 2 ? 1 : -1 });
+      G.at = 0.8; // where it is deeper than that
       // its nose starts as far from the hook, whatever its size
       o.x = G.hk - 110 - o.f.px / 2;
       Math.random = rng(seed);

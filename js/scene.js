@@ -44,8 +44,11 @@ function resize() {
 // The boat keeps its place on the screen and the sea moves under it, so x is always a place on the
 // screen. G.at is how far out the boat is, from 0 to 1.
 const START = 0.5, // where it sets out from
+  // How many times wider each water is than one that fills up. The fish in it are spread out by as
+  // much, so there are as many in the whole of it and fewer in view.
+  ROOM = 1.5,
   // pixels from one end of the boat's run to the other
-  span = () => Math.max(780, W * 2),
+  span = () => Math.max(780, W * 2) * ROOM,
   // how far everything in the water has gone by since the start
   offset = () => (G.at - START) * span(),
   // where something in the water is now, coming round again for ever
@@ -230,16 +233,18 @@ function addFish(first, d, f, force) {
   G.fish.push(o);
   return o;
 }
-const popN = () =>
-  Math.round(
-    ((floorAt(0) + floorAt(G.hx) * 2 + floorAt(W)) / 4) *
-      (0.42 + S.up.lamp * 0.045) *
-      (1 + shallow(G.hx) * 0.6) *
-      clamp(W / 390, 1, 1.4),
-  );
+// How many would fill the water in view
+const plenty = () =>
+  ((floorAt(0) + floorAt(G.hx) * 2 + floorAt(W)) / 4) *
+  (0.42 + S.up.lamp * 0.045) *
+  (1 + shallow(G.hx) * 0.6) *
+  clamp(W / 390, 1, 1.4);
+// How many there are. Water that never had more than a few is not thinned out any further.
+const FEW = 4,
+  popN = () => Math.round(Math.max(plenty() / ROOM, Math.min(plenty(), FEW)));
 // Where there are few fish a school takes up the room of one, so there is as much else to see as
 // there would be. Where there are many, everyone in it counts. From 0 to 1.
-const full = () => clamp((popN() - 12) / 18, 0, 1);
+const full = () => clamp((plenty() - 12) / 18, 0, 1);
 function crowd() {
   const n = new Set(G.fish.map((o) => o.school || o)).size;
   return n + (G.fish.length - n) * full();
@@ -347,6 +352,7 @@ export {
   stars,
   resize,
   START,
+  ROOM,
   span,
   offset,
   adrift,

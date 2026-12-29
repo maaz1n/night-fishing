@@ -7,6 +7,10 @@
 - It turns a little before the end of the water it lives in, or before the sea bed.
 - On Ember Reef the current carries fish along and lets go of them near the end of their water. There they face the stream and work their way back up for a while before it has them again.
 
+## Room between them
+
+Each water is `ROOM` times wider than one that would look full, with the same fish spread out over all of it. Fish are only kept around the boat, so `span` and `popN` in `scene.js` both go by `ROOM`: a wider water alone would be just as crowded to look at. Water that never had more than a few keeps them. Fish notice the hook from a little further off to make up for it, so they bite as soon as they would in a full one.
+
 ## Each in its own way
 
 `mood` has them swim for a while, rest and swim on, and now and then dart. `MOVES` has the rest, by the `move` in the aquarium's `STYLES`:
