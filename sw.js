@@ -30,6 +30,8 @@ const FILES = [
   "js/audio.js",
   "js/backup.js",
   "js/boat-art.js",
+  "js/book-art.js",
+  "js/journal-art.js",
   "js/clouds.js",
   "js/companion.js",
   "js/companion-art.js",

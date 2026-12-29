@@ -32,7 +32,7 @@ One thing at a time, and the first of these that is happening:
 - While the line is up, a tap on the companion is a pat. Holding there for a quarter of a second lowers the line, and so does a tap anywhere else.
 - In Gear, one says hello when it is chosen.
 - With reduced motion they still change how they sit, but nothing hops, wags or flaps.
-- On postcards, in the journal and in Waters they are always at rest.
+- On postcards and in Waters they are always at rest. The journal sketches show the encounters without boat decorations or companions.
 
 ## Code
 

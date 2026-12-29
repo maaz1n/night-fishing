@@ -1,5 +1,9 @@
 # Sketchbook marks
 
+Moonlit, Journal and Myths each get an illustrated bookmark as they open. A dot marks new pages and the count stays visible. Finds stays beside the water tabs.
+
+Open **Water progress** for a breakdown of the marks, the reward, optional clean catches and the museum count for that water. It stays open when changing waters or coming back from a sketch. Each fish’s own page says where it is on display.
+
 Each kind in the sketchbook has three marks to earn, in any order. Nothing in the story, the waters or the museum needs them.
 
 | Mark | How |

@@ -1,12 +1,11 @@
-import { PPM, WATERS } from "./data.js";
-import { S, G } from "./state.js";
+import { PPM } from "./data.js";
+import { G } from "./state.js";
 import { clamp, lerp, TAU, rng, calm } from "./util.js";
 import { W, H, DPR, SURF, US } from "./scene.js";
-import { boat } from "./render.js";
 import { PASS, along, fisherX, rowingOff, facing, LONG, REACH } from "./passing.js";
 
 /* ---------- Painting what passes by ---------- */
-// The same painters fill the pages of the Night Journal, so none of them reads the scene.
+// The Night Journal uses these same creatures for outlines of unseen encounters.
 
 /* ----- long bodies that bend ----- */
 // A smooth line through a list of [place, value]
@@ -887,53 +886,6 @@ function canvasFor(cv) {
   c.setTransform(r, 0, 0, r, 0, 0);
   return [c, w, h];
 }
-// A small painting of the night it was first seen, in the colours of that water. y is the horizon.
-function backdrop(c, w, h, y, loc) {
-  const q = WATERS[loc],
-    r = rng(loc * 31 + 7);
-  if (y > 0) {
-    const g = c.createLinearGradient(0, 0, 0, y);
-    q.sky.forEach((k, i) => g.addColorStop([0, 0.62, 1][i], k));
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, y);
-    c.fillStyle = "#fff7db";
-    for (let i = 0; i < 34; i++) {
-      c.globalAlpha = 0.35 + r() * 0.55;
-      c.fillRect(r() * w, r() * y * 0.8, 1.3, 1.3);
-    }
-    c.globalAlpha = 1;
-    if (y > h * 0.35) {
-      c.fillStyle = "#f8ebc0";
-      c.beginPath();
-      c.arc(w * 0.84, y * 0.3, h * 0.07, 0, TAU);
-      c.fill();
-    }
-    c.fillStyle = q.hill[1];
-    c.beginPath();
-    c.moveTo(0, y);
-    for (let x = 0; x <= w + 8; x += 8) c.lineTo(x, y - 7 - Math.sin(x * 0.021 + loc) * 4 - Math.sin(x * 0.05) * 2);
-    c.lineTo(w + 8, y);
-    c.fill();
-  }
-  const g = c.createLinearGradient(0, y, 0, h * 1.25);
-  q.water.forEach((k, i) => g.addColorStop([0, 0.45, 1][i], k));
-  c.fillStyle = g;
-  c.fillRect(0, y, w, h - y);
-}
-// the light on the water, painted last
-function ripples(c, w, h, y) {
-  c.strokeStyle = "#e8efff";
-  c.globalAlpha = 0.5;
-  c.lineWidth = 1.2;
-  c.beginPath();
-  for (let x = 0; x <= w + 6; x += 6) c.lineTo(x, y + Math.sin(x * 0.07) * 1.1);
-  c.stroke();
-  c.fillStyle = "#f9efcb";
-  c.globalAlpha = 0.28;
-  for (let i = 0; i < 16; i++)
-    c.fillRect((i * 61.7) % w, y + 5 + ((i * 0.38) % 1) * Math.min(h - y - 6, 40), 6 + (i % 4) * 4, 1.2);
-  c.globalAlpha = 1;
-}
 const put = (c, x, y, s, draw, dir = 1) => {
   c.save();
   c.translate(x, y);
@@ -941,99 +893,43 @@ const put = (c, x, y, s, draw, dir = 1) => {
   draw();
   c.restore();
 };
-// one: just the creature, for the outline on a page still empty
-const SCENES = {
-  whale(c, w, h, one) {
-    if (!one) boat(c, h * 0.27, 0.6, S.wear, h / 520, w * 0.6);
-    put(c, w * 0.5, h * (one ? 0.46 : 0.62), 1, () => whale(c, Math.min(w * 0.94, h * 2.3), 0.9));
+// An empty page shows just the silhouette, with no hint or name.
+const outlines = {
+  whale(c, w, h) {
+    put(c, w * 0.5, h * 0.46, 1, () => whale(c, Math.min(w * 0.94, h * 2.3), 0.9));
   },
-  dolphins(c, w, h, one) {
-    const y = h * (one ? 0.7 : 0.66),
-      s = h / 190;
-    if (!one) boat(c, y, 0.6, S.wear, s * 0.72, w * 0.27);
-    const jump = (x, q, k) => leaping(c, w * x, y, 1, q, k * s, one ? 1 : 0.5);
+  dolphins(c, w, h) {
+    const jump = (x, q, k) => leaping(c, w * x, h * 0.7, 1, q, k * h / 190, 1);
     jump(0.9, 1.6, 1);
     jump(0.73, 0.48, 1.25);
-    jump(0.52, one ? 0.6 : 0.78, one ? 1.1 : 0.76);
-    if (one) jump(0.26, 0.4, 0.8);
+    jump(0.52, 0.6, 1.1);
+    jump(0.26, 0.4, 0.8);
   },
-  geese(c, w, h, one) {
-    const y = h * 0.74,
-      s = h / 130;
-    for (const [x, up, k, nap] of [
-      [0.2, 0.5, 0.8, 0],
-      [0.42, 0.36, 0.95, 0],
-    ])
+  geese(c, w, h) {
+    const y = h * 0.74, s = h / 130;
+    for (const [x, up, k] of [[0.2, 0.5, 0.8], [0.42, 0.36, 0.95]])
       put(c, w * x, y - h * up, k * s, () => goose(c, 0, 1, 0, up * 3));
-    for (const [x, k, nap, dir] of one
-      ? [[0.5, 1.1, 0, 1], [0.72, 1.1, 1, 1], [0.27, 1, 0, -1]]
-      : [
-          [0.1, 0.8, 1, 1],
-          [0.24, 0.9, 0, -1],
-          [0.39, 0.86, 1, 1],
-          [0.56, 1.15, 0, 1],
-          [0.71, 1.05, 1, -1],
-          [0.88, 1.2, 1, 1],
-        ])
+    for (const [x, k, nap, dir] of [[0.5, 1.1, 0, 1], [0.72, 1.1, 1, 1], [0.27, 1, 0, -1]])
       put(c, w * x, y + k * 3, k * s, () => goose(c, x * 9, 0, nap), dir);
   },
-  ship(c, w, h, one) {
-    const s = h / (one ? 200 : 225);
-    if (one) c.drawImage(ghost(), w / 2 - 100 * s, h - 190 * s, SHIP[0] * s, SHIP[1] * s);
-    else ship(c, w * 0.5, h * 0.84, s, 1, 1.4, 1.2);
+  ship(c, w, h) {
+    const s = h / 200;
+    c.drawImage(ghost(), w / 2 - 100 * s, h - 190 * s, SHIP[0] * s, SHIP[1] * s);
   },
-  jellies(c, w, h, one) {
-    if (one) {
-      for (const [x, y, s] of [[0.5, 0.5, 1.5], [0.28, 0.6, 1], [0.7, 0.4, 0.95], [0.82, 0.72, 0.7], [0.14, 0.34, 0.7]])
-        c.drawImage(jelly(0), w * x - (h * s) / 3, h * y - (h * s) / 3, (h * s) / 1.5, (h * s) / 1.5);
-      return;
-    }
-    swarm(c, 2, h * 0.24, (j) => {
-      // fewer than there were, or they would hide each other
-      return j.p < 2.1 ? [j.x * w, h * (0.36 + j.y * 0.7)] : null;
-    });
-    boat(c, h * 0.27, 0.6, S.wear, h / 480, w * 0.42);
+  jellies(c, w, h) {
+    for (const [x, y, s] of [[0.5, 0.5, 1.5], [0.28, 0.6, 1], [0.7, 0.4, 0.95], [0.82, 0.72, 0.7], [0.14, 0.34, 0.7]])
+      c.drawImage(jelly(0), w * x - (h * s) / 3, h * y - (h * s) / 3, (h * s) / 1.5, (h * s) / 1.5);
   },
-  turtle(c, w, h, one) {
-    const s = Math.min(w / 340, h / 130) * (one ? 0.95 : 1.05);
-    family(c, () => w * 0.72, h * (one ? 0.42 : 0.5), 1.1, s, 0.36);
+  turtle(c, w, h) {
+    family(c, () => w * 0.72, h * 0.42, 1.1, Math.min(w / 340, h / 130) * 0.95, 0.36);
   },
-  fisher(c, w, h, one) {
-    const y = h * (one ? 0.86 : 0.74),
-      s = h / 150;
-    if (!one) boat(c, y, 0.6, S.wear, s * 0.8, w * 0.27);
-    put(c, w * (one ? 0.5 : 0.76), y, s * (one ? 1.2 : 0.62), () => dory(c, 0, one ? 1 : 0, null, 1));
+  fisher(c, w, h) {
+    put(c, w * 0.5, h * 0.86, h / 125, () => dory(c, 0, 1, null, 1));
   },
 };
-const HORIZON = { whale: 0.27, dolphins: 0.66, geese: 0.72, ship: 0.84, jellies: 0.27, turtle: 0, fisher: 0.74 };
-function paintPage(cv, id, loc) {
-  const [c, w, h] = canvasFor(cv),
-    y = h * HORIZON[id];
-  backdrop(c, w, h, y, loc);
-  if (id === "turtle") {
-    // moonlight from above
-    for (let i = 0; i < 4; i++) {
-      const x = w * (0.24 + i * 0.19),
-        g = c.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, "rgba(214,226,255,.2)");
-      g.addColorStop(1, "rgba(214,226,255,0)");
-      c.fillStyle = g;
-      c.beginPath();
-      c.moveTo(x, 0);
-      c.lineTo(x + 22, 0);
-      c.lineTo(x - 30, h);
-      c.lineTo(x - 76, h);
-      c.fill();
-    }
-  }
-  SCENES[id](c, w, h);
-  c.globalAlpha = 1;
-  if (y) ripples(c, w, h, y);
-}
-// Only an outline, for one not met yet
 function paintBlank(cv, id) {
   const [c, w, h] = canvasFor(cv);
-  SCENES[id](c, w, h, true);
+  outlines[id](c, w, h);
   c.globalAlpha = 1;
   c.globalCompositeOperation = "source-in";
   c.fillStyle = "#a9bccb";
@@ -1041,4 +937,4 @@ function paintBlank(cv, id) {
   c.globalCompositeOperation = "source-over";
 }
 
-export { passFar, passUnder, passSurface, paintPage, paintBlank };
+export { passFar, passUnder, passSurface, paintBlank };

@@ -340,13 +340,15 @@ test("rowing to another water leaves it behind", () => {
 test("the journal shows pages, outlines and what is new", () => {
   const s = start(0);
   UI.show("journal");
-  assert.equal(element("body").innerHTML.match(/Not yet seen/g).length, PASSING.length);
+  const empty = element("body").innerHTML;
+  assert.equal(empty.match(/data-blank=/g).length, PASSING.length);
+  assert.doesNotMatch(empty, /Not yet seen|Still water, somewhere to rest|journal-sketch/);
   UI.close();
   startPassing("dolphins");
   watch();
   assert.equal(s.journal.dolphins.read, 0);
   UI.show("book");
-  assert.match(element("body").innerHTML, /Night Journal<span class="n">New/);
+  assert.match(element("body").innerHTML, /class="bookmark dot" aria-label="Night Journal, 1 of 7, new"/);
   UI.close();
   UI.show("journal");
   const html = element("body").innerHTML;
@@ -354,6 +356,29 @@ test("the journal shows pages, outlines and what is new", () => {
   assert.ok(!html.includes(PASS.dolphins.more) && !html.includes(PASS.whale.name));
   assert.ok(!html.includes("undefined") && !html.includes("Invalid"));
   assert.equal(s.journal.dolphins.read, 1);
+  assert.equal(html.match(/data-blank=/g).length, PASSING.length - 1);
+  assert.match(html, /class="journal-sketch"/);
+  UI.close();
+  UI.show("book");
+  assert.match(element("body").innerHTML, /class="bookmark" aria-label="Night Journal, 1 of 7"/);
+  UI.close();
+});
+
+test("every discovered encounter has a static sketch and its own journal entry", () => {
+  const s = start();
+  for (const [i, k] of PASSING.entries())
+    s.journal[k.id] = { loc: k.at[0], at: Date.now() + i, n: 1, more: 1, read: 1 };
+  UI.show("journal");
+  const html = element("body").innerHTML;
+  assert.equal(html.match(/class="journal-sketch"/g).length, PASSING.length);
+  assert.doesNotMatch(html, /data-blank|<canvas|undefined|Empty pages/);
+  for (const k of PASSING) {
+    assert.ok(html.includes(k.text));
+    assert.ok(html.includes('id="lines-' + k.id + '"'));
+    if (k.more) assert.ok(html.includes(k.more));
+  }
+  for (const [entry] of html.matchAll(/<article[^]*?<\/article>/g))
+    assert.doesNotMatch(entry, /<button|onclick|role="button"/);
   UI.close();
 });
 

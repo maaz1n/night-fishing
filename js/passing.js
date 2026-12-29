@@ -19,7 +19,7 @@ import { guest } from "./myths.js";
    time: how long it takes to go by, in seconds
    rest: when it has settled, in seconds. One that is still in sight gets this far before it waits
    say: said once, as it comes
-   name, text: its page in the Night Journal, and hint: what the page says until then
+   name, text: its page in the Night Journal
    more: a line added for joining in, and nudge: what stands there until it is */
 const PASSING = [
   {
@@ -30,7 +30,6 @@ const PASSING = [
     say: "Geese are coming down",
     name: "Geese, coming down",
     text: "A whole flock, all talking, and then all quiet. They folded up and slept where they sat, and the breeze turned them slowly round.",
-    hint: "Still water, somewhere to rest.",
     more: "I kept the oars in. They left when they were ready, and not before.",
     nudge: "They went up again as soon as the oars moved.",
   },
@@ -41,7 +40,6 @@ const PASSING = [
     say: "Something is blowing, close by",
     name: "Dolphins",
     text: "They came out of the dark one after another to look at the lantern. I heard them breathe before I saw them.",
-    hint: "Warm water, and company on the way out.",
     more: "I rowed, and they came too. The smallest one jumped twice as often as it needed to.",
     nudge: "They kept looking back at the oars.",
   },
@@ -53,7 +51,6 @@ const PASSING = [
     say: "Another lantern is out tonight",
     name: "The other lantern",
     text: "Somebody rowed by, a little way off. They stopped, and covered their lantern twice.",
-    hint: "You are not the only one out here.",
     more: "I covered mine twice back. They answered with three. That was the whole conversation, and it was a good one.",
     nudge: "They waited a while for an answer.",
   },
@@ -66,7 +63,6 @@ const PASSING = [
     say: "A turtle, and somebody behind her",
     name: "A turtle and her young",
     text: "Nine behind her, each about the size of a coin. The last one kept stopping to look at things. She slowed down until it caught up.",
-    hint: "Warm water, not too far out.",
   },
   {
     id: "jellies",
@@ -78,7 +74,6 @@ const PASSING = [
     say: "The water is lighting up",
     name: "The night the sea lit up",
     text: "I stopped counting at two hundred. They went under the boat for a long time, brightening and dimming, and none of them in any hurry.",
-    hint: "Warm or deep water. More often when the tide is glowing.",
   },
   {
     id: "whale",
@@ -89,7 +84,6 @@ const PASSING = [
     say: "The boat lifts, a little",
     name: "What went under the boat",
     text: "I thought it was the bottom, until it moved. It took a long time to go by. Then it was only water again.",
-    hint: "Open sea, a long way down.",
   },
   {
     id: "ship",
@@ -99,7 +93,6 @@ const PASSING = [
     say: "There is a ship on the horizon",
     name: "The ship on the horizon",
     text: "Three masts, one green light, and nobody at the wheel. I could see the stars through the sails.",
-    hint: "Open water, right out on the horizon. More often in mist.",
   },
 ];
 const PASS = Object.fromEntries(PASSING.map((k) => [k.id, k]));

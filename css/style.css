@@ -53,7 +53,8 @@ button:focus-visible {
   outline: 3px solid var(--moon);
   outline-offset: 2px;
 }
-.sheet button:focus-visible {
+.sheet button:focus-visible,
+.water-progress summary:focus-visible {
   outline-color: var(--ink);
 }
 [hidden] {
@@ -865,14 +866,6 @@ button:focus-visible {
 .tally .mark {
   margin-right: 5px;
 }
-.tally.apart {
-  margin: 10px 0 12px;
-  padding-top: 9px;
-  border-top: 1.5px dashed #a9b8c6;
-}
-.tally.apart span + span {
-  color: var(--soft);
-}
 .fishb span {
   font-size: 14.5px;
   color: var(--soft);
@@ -934,9 +927,152 @@ button:focus-visible {
   width: 20px;
   height: 26px;
 }
-/* The books kept inside the sketchbook */
+/* The books appear as they are unlocked, each with its own paper colour. */
+.book-count {
+  color: var(--soft);
+  font-size: 15px;
+  margin: 0 0 12px;
+}
 .books {
-  margin: -6px 0 14px;
+  display: flex;
+  gap: 9px;
+  margin: 0 1px 14px;
+  padding: 3px 0;
+}
+.bookmark {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5px 0 6px;
+  border: 1px solid var(--edge);
+  border-radius: 6px 7px 11px 6px;
+  box-shadow: 0 2px var(--edge), inset 0 0 0 2px #ffffff36;
+}
+#toMoonlit {
+  background: #c6d1ee;
+  --edge: #a3b3d5;
+}
+#toMoonlit:not(:only-child) {
+  rotate: -1.5deg;
+}
+#toJournal {
+  background: #f1dfbd;
+  --edge: #d0bd99;
+}
+#toJournal:not(:only-child) {
+  rotate: 1deg;
+}
+#toMyths {
+  background: #bbdcd7;
+  --edge: #92bab7;
+}
+#toMyths:not(:only-child) {
+  rotate: -1deg;
+}
+.bookmark:only-child {
+  flex-direction: row;
+  gap: 8px;
+  padding: 5px 18px 5px 4px;
+}
+.bookmark:only-child small {
+  margin-left: auto;
+}
+.bookmark svg {
+  width: 70px;
+  max-width: 90%;
+  height: 40px;
+}
+.bookmark b {
+  font: 700 clamp(15px, 4.8vw, 17px)/1.22 var(--serif);
+}
+.bookmark small {
+  color: #40506b;
+  font-size: 14px;
+}
+.bookmark:active {
+  translate: 0 2px;
+  box-shadow: none;
+}
+.bookmark.dot::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  background: #c8792f;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #ffefd4;
+}
+.tabs:has(+ .water-progress) {
+  margin-bottom: 2px;
+}
+.water-progress {
+  border-bottom: 1.5px dashed #9fb1c4;
+}
+.water-progress summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 47px;
+  cursor: pointer;
+  list-style: none;
+}
+.water-progress summary::-webkit-details-marker {
+  display: none;
+}
+.water-progress summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: -4px 4px 0;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.water-progress[open] summary::after {
+  transform: rotate(225deg);
+  margin-top: 4px;
+}
+.water-progress summary span,
+.water-progress div b {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.water-progress summary span,
+.water-progress p,
+.water-progress p ~ div {
+  color: var(--soft);
+}
+.water-progress > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px;
+  font-size: 15px;
+}
+.water-progress p {
+  margin: 7px 2px 4px;
+  padding-bottom: 10px;
+  font-size: 15px;
+  border-bottom: 1px solid #adbfd0;
+}
+.water-progress > div:last-child {
+  padding-bottom: 12px;
+}
+.water-progress + .grid .fishb,
+.hid-rule + .grid button.fishb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 5px 0 13px;
+}
+.fishb .mark.clean {
+  margin-left: 4px;
 }
 /* In the Moonlit Sketchbook, pictures side by side stay level when one label is longer */
 .fishb:has([data-pale]) {
@@ -964,16 +1100,20 @@ button:focus-visible {
   border-bottom: 0;
   margin-bottom: 0;
 }
-.page canvas {
-  width: 100%;
-  height: clamp(150px, 48vw, 230px);
+.journal-sketch {
   display: block;
-  margin-bottom: 12px;
-  background: var(--night);
-  border-radius: 7px 11px 6px 9px;
+  width: 100%;
+  margin-bottom: 9px;
+}
+.empty-pages canvas {
+  width: 100%;
+  min-width: 0;
+  height: 84px;
+  margin: 5px 0;
+  opacity: 0.81;
 }
 .page h3 {
-  font-size: 21px;
+  font-size: 22px;
 }
 .page time {
   display: block;

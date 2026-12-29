@@ -83,7 +83,7 @@ test("moonlit sketches have a book of their own", () => {
   UI.close();
   assert.deepEqual([S.sp.perch.m, S.sp.perch.mw], [2, 0]);
   UI.show("book");
-  assert.match(body(), /Moonlit Sketchbook<span class="n">New/);
+  assert.match(body(), /class="bookmark dot" aria-label="Moonlit Sketchbook, 1 of 56, new"/);
   UI.tab = 1;
   element("toMoonlit").onclick();
   assert.equal(UI.open, "moonlit");
@@ -100,7 +100,7 @@ test("moonlit sketches have a book of their own", () => {
   assert.doesNotMatch(body(), /class="fresh"/);
   UI.close();
   UI.show("book");
-  assert.match(body(), /Moonlit Sketchbook<span class="">1 of 56/);
+  assert.match(body(), /class="bookmark" aria-label="Moonlit Sketchbook, 1 of 56"/);
   UI.close();
 });
 
@@ -228,4 +228,26 @@ test("resizing refits the art and recentres the tab without rebuilding the page"
     B.querySelectorAll = all;
     UI.close();
   }
+});
+
+test("bookmarks stay one tap away and the water total excludes clean and hidden marks", () => {
+  S.open = 8;
+  page(BY.perch, { c: 1 });
+  page(BY.guppy, { c: 1 });
+  const B = element("body");
+  UI.show("book");
+  assert.deepEqual([...B.innerHTML.matchAll(/id="to(\w+)" class="bookmark/g)].map(m => m[1]), ["Moonlit", "Journal", "Myths"]);
+  assert.match(B.innerHTML, /<details class="water-progress">/);
+  assert.match(B.innerHTML, /Water progress<\/b><span>3 \/ 23/);
+  assert.match(B.innerHTML, /Clean catches · optional<b>1 \/ 8/);
+  const details = element(".water-progress");
+  Object.assign(details, { isConnected: true, open: true });
+  details.ontoggle();
+  element("toJournal").onclick();
+  element("bBack").onclick();
+  assert.match(B.innerHTML, /<details class="water-progress" open>/);
+  UI.close();
+  UI.show("book", 99);
+  assert.doesNotMatch(B.innerHTML, /water-progress/);
+  UI.close();
 });

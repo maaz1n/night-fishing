@@ -51,7 +51,9 @@ import { enterWater, floorAt } from "./scene.js";
 import { TOP, current } from "./game.js";
 import { SIGHT, fare, charted, canPass, wayTip, canCross } from "./voyage.js";
 import { PASSING, written, journalOpen, unreadPages, canSignal } from "./passing.js";
-import { paintPage, paintBlank } from "./passing-art.js";
+import { paintBlank } from "./passing-art.js";
+import { bookmark, lantern } from "./book-art.js";
+import { sketch } from "./journal-art.js";
 import { CARD_ICON, showPostcard } from "./postcard.js";
 import { catchPostcard } from "./postcard-art.js";
 import { tell } from "./intro.js";
@@ -97,9 +99,28 @@ const paleHome = (id) => {
   return p && tankName(p.tank);
 };
 const times = (n) => `${fmt(n)} ${n === 1 ? "time" : "times"}`;
-// A book kept inside the sketchbook, with how full it is or that something in it is new
-const inside = (id, name, fresh, n, of) =>
-  `<button class="lrow" id="${id}">${name}<span class="${fresh ? "n" : ""}">${fresh ? "New" : `${n} of ${of}`}</span></button>`;
+// Keep the count visible even when there are unread pages.
+function inside(id, name, label, art, fresh, n, of) {
+  return `<button id="${id}" class="bookmark${fresh ? " dot" : ""}" aria-label="${name}, ${n} of ${of}${fresh ? ", new" : ""}">${art}<b>${label}</b><small>${n} / ${of}</small></button>`;
+}
+
+function waterProgress(w, fish, open) {
+  const tallies = progress(w),
+    earned = tallies.reduce((sum, p) => sum + p.n, 0),
+    total = tallies.reduce((sum, p) => sum + p.of, 0),
+    { coins, glass } = prize(w),
+    line = (icon, name, n, of) =>
+      `<div>${icon ? mark(icon, n === of) : ""}${name}<b>${n} / ${of}</b></div>`;
+  return `<details class="water-progress"${open ? " open" : ""}>
+    <summary>${lantern}<b>Water progress</b><span>${earned} / ${total}</span></summary>
+    ${tallies.map((p) => line(p.k, MARKS[p.k], p.n, p.of)).join("")}
+    <p>${S.finished.includes(w)
+      ? `Finished. Your ${glass.name.toLowerCase()} is with your boat things, under Gear.`
+      : `Earn all ${total} marks for ${fmt(coins)} coins and ${glass.name.toLowerCase()} for your lantern.`}</p>
+    ${line("clean", "Clean catches · optional", cleanIn(w), fish.length)}
+    ${S.aquarium.serial ? line(null, "On display at the museum", fish.filter((f) => home(f.id)).length, fish.length) : ""}
+  </details>`;
+}
 const tabRow = (tabs, on) =>
   `<div class="tabs">${tabs.map(([id, name, fresh]) => {
     const dot = fresh ? ` class="dot" aria-label="${name}, new sketches"` : "";
@@ -140,10 +161,12 @@ function hiddenEntry(f) {
   const e = S.sp[f.id],
     l = lureFor(f),
     clue = seenIn(f.w) >= 4,
-    lure = lureOwned(l);
+    lure = lureOwned(l),
+    n = hiddenFound(),
+    heading = `<h3 class="hid-rule"><span>Hidden discovery${n ? ` · ${n} of ${HIDDEN.length}` : ""}</span></h3>`;
   if (e)
-    return `<h3 class="hid-rule"><span>Hidden discovery</span></h3><div class="grid"><button class="fishb hid" data-f="${f.id}"><canvas></canvas><b>${f.name}</b>${marks(f)}<span>${e.w ? "" : "New. "}${e.best} cm best${home(f.id) ? " · On display" : ""}</span></button></div>`;
-  return `<h3 class="hid-rule"><span>Hidden discovery</span></h3><div class="hid-mystery"><canvas data-h="${f.id}" aria-hidden="true"></canvas><p class="letter">${f.hint}</p><dl><div><dt>Lure</dt><dd>${lure ? `<canvas data-lure="${l.id}" aria-hidden="true"></canvas>${l.name}` : "Not known"}</dd></div><div><dt>Depth</dt><dd>${clue ? `${f.d0} to ${f.d1} m` : "Not known"}</dd></div></dl><p class="${clue ? "letter" : "lead"}">${clue ? f.clue : "Sketch four kinds here for a clue."}</p></div>`;
+    return `${heading}<div class="grid"><button class="fishb hid" data-f="${f.id}"><canvas></canvas><b>${f.name}</b>${marks(f)}<span>${e.w ? "" : "New. "}${e.best} cm best</span></button></div>`;
+  return `${heading}<div class="hid-mystery"><canvas data-h="${f.id}" aria-hidden="true"></canvas><p class="letter">${f.hint}</p><dl><div><dt>Lure</dt><dd>${lure ? `<canvas data-lure="${l.id}" aria-hidden="true"></canvas>${l.name}` : "Not known"}</dd></div><div><dt>Depth</dt><dd>${clue ? `${f.d0} to ${f.d1} m` : "Not known"}</dd></div></dl><p class="${clue ? "letter" : "lead"}">${clue ? f.clue : "Sketch four kinds here for a clue."}</p></div>`;
 }
 // What the museum sends for hidden discoveries
 const FOUND = {
@@ -162,6 +185,7 @@ const UI = {
   tab: 0,
   bookAt: 0,
   bookTab: 0,
+  progressOpen: false,
   news: null, // the message that a water is open
   // Bea's invitation. It asks once, and then waits under Letters
   invite() {
@@ -493,7 +517,10 @@ const UI = {
     if (G.mode !== "idle" || G.fading) return;
     this.open = k;
     this.at = performance.now();
-    if (k === "book") this.tab = S.loc;
+    if (k === "book") {
+      this.tab = S.loc;
+      this.progressOpen = false;
+    }
     G.hold = false;
     this.last = document.activeElement;
     const B = $("body");
@@ -703,12 +730,11 @@ const UI = {
       ferry = S.open > CH2;
     if (ferry) tabs.push([99, "Finds"]);
     if (!tabs.some((t) => t[0] === this.tab)) this.tab = S.loc;
-    const hn = hiddenFound();
-    let h = `<p class="lead">${seen()} of ${FISH.length} fish sketched${hn ? `, and ${hn} of ${HIDDEN.length} hidden kinds` : ""}. ${S.caught} caught. ${S.aquarium.fish.length} at the museum.</p>`;
+    let h = `<p class="book-count">${seen()} of ${FISH.length} fish sketched</p>`;
     const books =
-      (paleOpen() ? inside("toMoonlit", "Moonlit Sketchbook", paleNew().length, paleSeen(), PALE.length) : "") +
-      (journalOpen() ? inside("toJournal", "Night Journal", unreadPages(), written().length, PASSING.length) : "") +
-      (mythsOpen() ? inside("toMyths", "Myths", mythNew().length, myths().length, MYTHS.length) : "");
+      (paleOpen() ? inside("toMoonlit", "Moonlit Sketchbook", "Moonlit", bookmark.moonlit, paleNew().length, paleSeen(), PALE.length) : "") +
+      (journalOpen() ? inside("toJournal", "Night Journal", "Journal", bookmark.journal, unreadPages(), written().length, PASSING.length) : "") +
+      (mythsOpen() ? inside("toMyths", "Myths", "Myths", bookmark.myths, mythNew().length, myths().length, MYTHS.length) : "");
     if (books) h += `<div class="books">${books}</div>`;
     h += tabRow(tabs, this.tab);
     if (this.tab === 99) {
@@ -717,26 +743,19 @@ const UI = {
       B.innerHTML = h;
     } else {
       const L = FISH.filter((f) => f.w === this.tab);
-      if (S.aquarium.serial)
-        h += `<p class="lead">${L.filter((f) => home(f.id)).length} of ${L.length} on display at the museum.</p>`;
-      const { coins, glass } = prize(this.tab);
-      h += `<div class="tally">${progress(this.tab)
-        .map((p) => `<span>${mark(p.k, p.n === p.of)}${MARKS[p.k]} <b>${p.n}/${p.of}</b></span>`)
-        .join("")}</div><p class="lead">${
-        S.finished.includes(this.tab)
-          ? `Finished. Your ${glass.name.toLowerCase()} is with your boat things, under Gear.`
-          : `Finish all three for ${fmt(coins)} coins and ${glass.name.toLowerCase()} for your lantern.`
-      }</p>`;
-      const clean = cleanIn(this.tab);
-      h += `<div class="tally apart"><span>${mark("clean", clean === L.length)}Clean catches <b>${clean}/${L.length}</b></span><span>Just for the pleasure of it</span></div>`;
+      h += waterProgress(this.tab, L, this.progressOpen);
       h += `<div class="grid">${L.map((f) => {
         const e = S.sp[f.id];
-        return `<button class="fishb" data-f="${f.id}"><canvas></canvas><b>${e ? f.name : "Not yet seen"}</b>${e ? marks(f) : ""}<span>${e ? (e.w ? "" : "New. ") + `${e.best} cm best${home(f.id) ? " · On display" : ""}` : f.r === 3 ? `Rises with ${WXN[WATERS[f.w].legend]}` : clueTo(f)?.short || `${f.d0} to ${f.d1} m`}</span></button>`;
+        return `<button class="fishb" data-f="${f.id}"><canvas></canvas><b>${e ? f.name : "Not yet seen"}</b>${e ? marks(f) : ""}<span>${e ? (e.w ? "" : "New. ") + `${e.best} cm best` : f.r === 3 ? `Rises with ${WXN[WATERS[f.w].legend]}` : clueTo(f)?.short || `${f.d0} to ${f.d1} m`}</span></button>`;
       }).join("")}</div>`;
       const hf = hiddenIn(this.tab);
       h += hiddenEntry(hf);
       L.push(hf);
       B.innerHTML = h;
+      const details = B.querySelector(".water-progress");
+      details.ontoggle = () => {
+        if (details.isConnected) this.progressOpen = details.open;
+      };
       B.querySelectorAll("button.fishb").forEach((b) => {
         b.onclick = () => {
           A.tap();
@@ -788,7 +807,6 @@ const UI = {
   // On rotation, refit the pictures and the tab strip without replacing focused buttons.
   paintBook(B) {
     if (this.open === "journal") {
-      B.querySelectorAll("[data-page]").forEach((cv) => paintPage(cv, cv.dataset.page, S.journal[cv.dataset.page].loc));
       B.querySelectorAll("[data-blank]").forEach((cv) => paintBlank(cv, cv.dataset.blank));
       return;
     }
@@ -905,21 +923,15 @@ const UI = {
     $("sh").textContent = "Night Journal";
     const got = written().sort((a, b) => S.journal[b.id].at - S.journal[a.id].at),
       left = PASSING.filter((k) => !S.journal[k.id]);
-    B.innerHTML = `<p class="lead">${
-      !got.length
-        ? "Not everything out here is a fish. Now and then something goes by, and all there is to do is look up."
-        : left.length
-          ? "For things that are not fish. The museum has not asked to buy it, and it is not for sale."
-          : "Every page is full. They still go by, whether anyone writes it down or not."
-    }</p>${got
+    B.innerHTML = `<p class="book-count">${got.length} of ${PASSING.length} pages written</p>${got
       .map((k) => {
         const e = S.journal[k.id],
           extra = k.more ? (e.more ? `<p>${k.more}</p>` : `<p class="nudge">${k.nudge}</p>`) : "";
-        return `<article class="page"><canvas data-page="${k.id}" aria-hidden="true"></canvas><h3>${k.name}</h3><time>${WATERS[e.loc].name}, ${day(e.at)}${e.n > 1 ? `. Seen ${e.n} times` : ""}</time><p>${k.text}</p>${extra}</article>`;
+        return `<article class="page">${sketch(k.id)}<h3>${k.name}</h3><time>${WATERS[e.loc].name}, ${day(e.at)}${e.n > 1 ? `. Seen ${e.n} times` : ""}</time><p>${k.text}</p>${extra}</article>`;
       })
       .join("")}${
       left.length
-        ? `${got.length ? `<h2 class="sec">Empty pages</h2>` : ""}<div class="grid">${left.map((k) => `<div class="fishb blank"><canvas data-blank="${k.id}" aria-hidden="true"></canvas><b>Not yet seen</b><span>${k.hint}</span></div>`).join("")}</div>`
+        ? `${got.length ? `<h2 class="sec">Empty pages</h2>` : ""}<div class="grid empty-pages" aria-hidden="true">${left.map((k) => `<canvas data-blank="${k.id}"></canvas>`).join("")}</div>`
         : ""
     }<button class="wide alt" style="margin-top:18px">Back to sketchbook</button>`;
     this.paintBook(B);
@@ -947,7 +959,7 @@ const UI = {
         known = met(f),
         art = known ? `<canvas data-myth="${f.id}" aria-hidden="true"></canvas>` : `<div class="unmet" aria-hidden="true">?</div>`;
       return e
-        ? `<button class="fishb hid" data-f="${f.id}">${art}<b>${f.name}</b>${marks(f)}<span>${e.w ? "" : "New. "}${e.best} cm best${home(f.id) ? " · On display" : ""}</span></button>`
+        ? `<button class="fishb hid" data-f="${f.id}">${art}<b>${f.name}</b>${marks(f)}<span>${e.w ? "" : "New. "}${e.best} cm best</span></button>`
         : `<div class="fishb blank">${art}<b>${kept ? "Not yet landed" : known ? "Not yet caught" : f.hides ? "Nothing here" : "Not yet seen"}</b><span>${KEEPS[kept] || f.wants}</span></div>`;
     }).join("")}</div><button class="wide alt" id="toBook" style="margin-top:18px">Back to sketchbook</button>`;
     B.querySelectorAll("button.fishb").forEach(
