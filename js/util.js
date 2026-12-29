@@ -1,4 +1,4 @@
-import { FISH, CH2 } from "./data.js";
+import { FISH, CH2, FERRY_STOPS } from "./data.js";
 import { S } from "./state.js";
 
 /* ---------- Helpers ---------- */
@@ -21,11 +21,9 @@ const mix = (a, b, t) => {
 const seenIn = (w) => FISH.filter((f) => f.w === w && S.sp[f.id]).length,
   seen = () => FISH.filter((f) => S.sp[f.id]).length,
   // whether every kind is sketched in the first five waters, or in the three on the ferry route
-  complete = (ferry) => FISH.every((f) => f.w >= CH2 !== !!ferry || S.sp[f.id]);
-// Bea and Ansel have written together. Only the story waits for this
-const reunited = () => S.sent > 2;
-// The ferry route's gear is on sale. An invitation counts, even before the first trip
-const onRoute = () => S.open > CH2 || reunited();
+  complete = (ferry) => FISH.every((f) => !(ferry ? FERRY_STOPS.includes(f.w) : f.w < CH2) || S.sp[f.id]);
+// A ticket from an older save still opens the gear shop before the first trip.
+const onRoute = () => S.open > CH2 || S.ticket === "bay" || S.ticket === "route";
 // A page that replaces another under the same finger ignores taps until a burst of them has ended.
 const tapGuard = (ms = 400) => {
   let until = performance.now() + ms;
@@ -38,4 +36,4 @@ const tapGuard = (ms = 400) => {
 };
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
-export { $, R, clamp, lerp, pick, TAU, rng, fmt, hex, mix, seen, seenIn, complete, reunited, onRoute, tapGuard, calm };
+export { $, R, clamp, lerp, pick, TAU, rng, fmt, hex, mix, seen, seenIn, complete, onRoute, tapGuard, calm };

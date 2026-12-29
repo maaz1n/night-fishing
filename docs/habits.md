@@ -38,7 +38,7 @@ Clues are a sentence long and say where to go more than what to do.
 - The Harbour Master, the Winter Queen and the Sunken Sun want a hook within 2.5 m of their depth that hangs still for 5 seconds. They stop and shine more while they look, and nothing else takes the hook.
 - Grandmother Pike and the Moon's Twin come to one lift within 4 m of their depth.
 - The Lamplighter, the Bell Keeper and the Ferryman come when a flower, a window or the ribbon is used within 8 m of their depth. Windows light up beside the Bell Keeper, and the Ferryman brings the ribbon with it.
-- Until it is caught, the message about it does not give a depth, and nor does Bea's letter. Its weather comes at least every second time the weather changes.
+- Until it is caught, the message about it does not give a depth. Its weather comes at least every second time the weather changes.
 
 ## Opening the next water
 

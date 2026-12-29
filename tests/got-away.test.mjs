@@ -42,12 +42,12 @@ function start({ loc = 0, seed = 1, level = "normal", hooks = 0, wait = 0, lande
   Math.random = rng(seed);
   state.resetSave();
   const s = state.S;
-  Object.assign(s, { letters: 9, open: 8, sent: 3, mus: 99, loc, caught: 60, coins: 500, level, sound: false, music: false, vibrate: false });
+  Object.assign(s, { open: 8, loc, caught: 60, coins: 500, level, sound: false, music: false, vibrate: false });
   Object.assign(s.up, { line: 7, lure: 4, reel: 4, lamp: 4 });
   s.turn = { wait, who: wait ? "" : "gotaway", late: 0, bag: wait ? ["gotaway"] : [] };
   s.one = { hooks: Array.from({ length: hooks }, (_, w) => ({ w, at: 1e12 })), more: 0 };
   if (landed) s.sp.gotaway = { n: landed, best: 200, w: 1 };
-  Object.assign(G, structuredClone(initial), { mode: "idle", note: null, fading: null });
+  Object.assign(G, structuredClone(initial), { mode: "idle", fading: null });
   UI.open = null;
   UI.sayT = 0;
   cards = [];

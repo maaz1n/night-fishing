@@ -1,7 +1,7 @@
 import { PPM, WATERS } from "./data.js";
 import { S, G } from "./state.js";
 import { save } from "./save.js";
-import { R, clamp, lerp, pick, reunited, calm } from "./util.js";
+import { R, clamp, lerp, pick, calm } from "./util.js";
 import { A } from "./audio.js";
 import { W, H, SURF, US, floorAt, span } from "./scene.js";
 import { splash } from "./game.js";
@@ -122,12 +122,10 @@ function addLine(p) {
 }
 
 /* ----- which one, and when ----- */
-// Bea and Ansel already keep these two waters company. A bottle floats where the other boat would stop
-const befriended = () => reunited() && (S.loc === 0 || S.loc === 7);
 const fits = (k) =>
   k.at.includes(S.loc) &&
   (!k.deep || floorAt(G.hx) >= k.deep) &&
-  !(k.id === "fisher" && (befriended() || G.bottle)) &&
+  !(k.id === "fisher" && G.bottle) &&
   !(k.id === "geese" && ["rain", "meteors"].includes(G.wx));
 function choosePassing() {
   const c = PASSING.filter(fits),

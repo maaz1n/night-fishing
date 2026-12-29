@@ -15,7 +15,7 @@ function element(id) {
         toggle: (k, v) => (v ? on.add(k) : on.delete(k)), add: (k) => on.add(k),
         remove: (k) => on.delete(k), contains: (k) => on.has(k),
       },
-      append: noop, remove: noop, replaceChildren: noop, focus: noop, getContext: () => canvas,
+      setAttribute: noop, append: noop, remove: noop, replaceChildren: noop, focus: noop, getContext: () => canvas,
       getBoundingClientRect: () => ({ width: 390, height: 800 }),
       querySelector: element, querySelectorAll: (q) => [element(q + "1"), element(q + "2")],
       addEventListener: noop, scrollBy: noop, closest: () => null, offsetLeft: 0, clientWidth: 390,
@@ -50,7 +50,7 @@ beforeEach(() => {
   Math.random = rng(5);
   state.resetSave();
   S = state.S;
-  Object.assign(G, structuredClone(initial), { mode: "idle", note: null, fading: null });
+  Object.assign(G, structuredClone(initial), { mode: "idle", fading: null });
   Object.assign(UI, { open: null, sayT: 0, wish: "", wishAt: null, leafed: null });
   Object.assign(S, { caught: 50, rowed: 1, raised: 1, sound: false, music: false });
   scene.resize();

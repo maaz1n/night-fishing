@@ -17,7 +17,7 @@ Now and then something passes the boat. It pays nothing, no other part of the ga
 - The first is due after 100 seconds on the water, once five fish have been caught. After that there are three and a half to five and a half minutes between them. Time in menus does not count.
 - One not yet in the journal is three times as likely, and so is one in its own weather.
 - The turtle, the jellyfish and the whale are under the water, so they can also come while the line is down, level with the hook. They need some depth under the boat. The others are at the surface and wait for the line to come up.
-- None comes while a legend or a moonlit fish is about. Geese stay away in rain and under falling stars. The other fisher does not come while a bottle is floating, or to the two waters where Bea and Ansel already are.
+- None comes while a legend or a moonlit fish is about. Geese stay away in rain and under falling stars. The other fisher does not come while a bottle of coins is floating.
 
 ## Being seen
 

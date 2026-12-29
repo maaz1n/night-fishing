@@ -39,9 +39,9 @@ function start(loc = 0, seed = 1) {
   Math.random = rng(seed);
   state.resetSave();
   const s = state.S;
-  Object.assign(s, { coins: 0, letters: 1, open: 8, sent: 3, loc, caught: 60, sound: false, music: false, vibrate: false });
+  Object.assign(s, { coins: 0, open: 8, loc, caught: 60, sound: false, music: false, vibrate: false });
   Object.assign(s.up, { line: 7, lure: 4, reel: 4, lamp: 4 });
-  Object.assign(G, structuredClone(initial), { mode: "idle", up: false, note: null, fading: null });
+  Object.assign(G, structuredClone(initial), { mode: "idle", up: false, fading: null });
   UI.open = null;
   UI.sayT = 0;
   scene.resize();
@@ -276,14 +276,12 @@ test("rewards for hidden discoveries come once each, in order", () => {
   for (const id of s.own) assert.ok(DECOR.find((d) => d.id === id).gift);
 });
 
-test("the first bottle has a feather in it, and older saves that opened it get one", () => {
+test("the first catch earns the feather and older saves keep theirs", () => {
   const s = start(0);
-  Object.assign(s, { letters: 0, open: 1, caught: 3, sent: 0 });
-  G.bottle = { x: 300, to: 300 };
-  const show = UI.show;
-  UI.show = noop;
-  game.takeBottle();
-  UI.show = show;
+  Object.assign(s, { open: 1, caught: 0 });
+  land(BY.sprat, 0.5);
+  assert.deepEqual(saved.own, ["feather"]);
+  land(BY.sprat, 0.5);
   assert.deepEqual(s.own, ["feather"]);
   assert.ok(lures.tackleOpen());
   assert.deepEqual(lures.unseen().map((l) => l.id), ["feather"]);

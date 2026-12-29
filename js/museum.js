@@ -706,7 +706,7 @@ export function museum(el, saveChanges, openSketch, start) {
     reset("Night Museum");
     if (!unlocked()) {
       show(
-        `<p class="letter">I found a little tank behind the stairs. It still holds water.\n\nSketch three kinds of fish and we can open an aquarium together.\n\nA., Night Keeper</p>` +
+        lead("Sketch three kinds of fish to open your aquarium.") +
           lead(`${discovered()} of 3 species sketched`),
       );
       return;
@@ -916,13 +916,13 @@ export function museum(el, saveChanges, openSketch, start) {
     summary();
     scene(performance.now() / 1000);
     // Once somebody lives here, and not together with the first hint
-    if (canFeed && !newcomer && firstTime("posters", saveChanges)) keeperNote();
+    if (canFeed && !newcomer && firstTime("posters", saveChanges)) posterHint();
   }
-  function keeperNote() {
+  function posterHint() {
     panel(
-      "A note from the keeper",
+      "Harbour posters",
       (b) =>
-        `<p class="letter">I have started pinning your sketches up around the harbour. People see one and come in asking for that very fish.\n\nIt is quieter when there is nothing new on the wall. Your regulars still come.\n\nA., Night Keeper</p>` +
+        lead("Your sketches draw visitors to the fish on display.") +
         lead(posterRule) +
         b("Back to the museum", () => el.querySelector("dialog").close(), "wide"),
     );

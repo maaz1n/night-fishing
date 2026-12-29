@@ -1,13 +1,12 @@
-import { WATERS, CH2 } from "./data.js";
+import { WATERS, CH2, FERRY_STOPS } from "./data.js";
 import { RELICS, RBY, asCatch } from "./relics.js";
 import { S, G } from "./state.js";
 import { save } from "./save.js";
-import { R, clamp, lerp, pick, seen, reunited, calm } from "./util.js";
+import { R, clamp, lerp, pick, seen, seenIn, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { W, reach, offset, floorAt, beside, addFish, choose, stock } from "./scene.js";
 import { better, lureIn, learnt, setHook } from "./game.js";
 import { clearPassing } from "./passing.js";
-import { ferryN, routeReady } from "./letters.js";
 import { toast, UI } from "./ui.js";
 import { guest } from "./myths.js";
 import { leader, won } from "./habits.js";
@@ -15,23 +14,15 @@ import { leader, won } from "./habits.js";
 /* ---------- The ferry route ---------- */
 // How each of the three waters is fished, the things to find in them, and the crossing at the end
 
-// Bea's ticket pays for Moonflower Bay. An older one pays for every stop
-const covered = (i) => (i === CH2 && S.ticket === "bay") || (i >= CH2 && S.ticket === "route"),
+// The optional crossing needs a sighting and a few sketches at each stop.
+const routeReady = (w) => !!S.sights[w] && seenIn(w) >= WATERS[w].goal;
+const crossingReady = () => !!S.cross || FERRY_STOPS.every(routeReady);
+const covered = (i) => (i === CH2 && S.ticket === "bay") || (S.ticket === "route" && FERRY_STOPS.includes(i)),
   fare = (i) => (covered(i) ? 0 : WATERS[i].cost),
   // enough sketches, or a ticket and whatever used to be asked of its holder
   charted = (i) =>
     seen() >= WATERS[i].need || (covered(i) && (i === CH2 || routeReady(i - 1))),
   canPass = (i) => i === S.open && i < WATERS.length && charted(i) && S.coins >= fare(i);
-// Bea's ticket. Anyone who has already paid their own way gets the fare back
-function giveTicket() {
-  if (S.open > CH2) {
-    S.ticket = "refund";
-    S.coins += WATERS[CH2].cost;
-  } else {
-    S.ticket = "bay";
-    S.told = CH2; // her letter says so
-  }
-}
 const tool = (slot, id) => (id ? S.wear[slot] === id : !!S.wear[slot]);
 
 function clearWay() {
@@ -95,7 +86,7 @@ const quiet = () => (G.mode === "wait" || G.mode === "idle") && !UI.open && !G.f
 const still = () => quiet() && Math.abs(G.vx) < 0.01;
 
 function wayStep(dt) {
-  if (S.loc < CH2) return;
+  if (!FERRY_STOPS.includes(S.loc)) return;
   const p = G.parade;
   if (p && (p.t += dt) > 9 && (paradeX(p, 7) > W + 20 || paradeX(p, 0) < -20)) G.parade = null;
   if (S.loc === 5) {
@@ -188,16 +179,12 @@ function watchStep(dt) {
   UI.say = SIGHT[S.loc][G.watch < 3.35 ? 0 : 1];
   UI.sayT = 0.2;
   if (G.watch < WATCH_TIME) return;
-  const mail = ferryN();
   S.sights[S.loc] = 1;
-  if (ferryN() > mail) G.note = "F" + mail;
   save();
   UI.refresh();
   G.watch = null;
   G.mode = "wait";
-  UI.say = reunited()
-    ? "You send your sketch to Bea and Ansel."
-    : "You make a quick sketch before they go.";
+  UI.say = "You make a quick sketch before they go.";
   UI.sayT = 1.6;
 }
 const special = () => G.cur && guest(G.cur);
@@ -241,7 +228,7 @@ function throughWindow(w) {
 }
 // true: this water has answered, so nothing else happens to the hook just now
 function wayLogic(dt) {
-  if (S.loc < CH2 || (G.cur && G.cur.at)) return false;
+  if (!FERRY_STOPS.includes(S.loc) || (G.cur && G.cur.at)) return false;
   const r = G.relic;
   if (r && !special() && byRelic() && Math.abs(G.hook - r.d) < 1.2) {
     if (moving()) return true;
@@ -393,14 +380,14 @@ const byLamp = (d) => !!G.hang && Math.abs(d - G.hang.d) < HANG;
 // The lamps go down, the ray leads the shoal underneath, one straggler goes back for another, the lamps come up
 const CROSS = { ray: [3, 14], shoal: [7, 23], back: [17, 25], end: 29 },
   SAY = [
-    [0.6, 4, "Bea puts her hand over the lamp"],
-    [6, 10, "Ansel has stopped drawing"],
-    [10, 12.5, "The captain followed the fish."],
-    [12.5, 16, "Eight windows. And eight more"],
-    [20.6, 24.4, "One of them has gone back for somebody"],
-    [25, 28.5, "Nobody says anything for a while"],
+    [0.6, 4, "You cup a hand over your lantern."],
+    [6, 10, "A familiar light."],
+    [10, 14, "And a shadow with wings."],
+    [14, 17, "Eight lights. Then eight more."],
+    [20.6, 24.4, "One turns back for your little fish."],
+    [25, 28.5, "You raise your lantern in reply."],
   ];
-const canCross = () => S.loc === 7 && ferryN() >= 8;
+const canCross = () => S.loc === 7 && crossingReady();
 function startCross() {
   if (G.mode !== "idle" || UI.open || G.fading || !canCross()) return;
   G.mode = "cross";
@@ -445,7 +432,7 @@ function endCross() {
     if (!S.own.includes("pane")) S.own.push("pane");
     save();
     UI.refresh();
-    UI.show("letter", { id: "F8", fresh: true });
+    UI.home();
   }
 }
 
@@ -456,7 +443,8 @@ export {
   fare,
   charted,
   canPass,
-  giveTicket,
+  routeReady,
+  crossingReady,
   tool,
   clearWay,
   wayStep,

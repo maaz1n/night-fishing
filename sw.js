@@ -50,7 +50,7 @@ const FILES = [
   "js/habits.js",
   "js/lures.js",
   "js/legends.js",
-  "js/letters.js",
+  "js/story.js",
   "js/main.js",
   "js/mastery.js",
   "js/passing.js",

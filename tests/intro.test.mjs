@@ -37,7 +37,7 @@ performance.now = () => clock;
 const state = await import("../js/state.js");
 const { G } = state;
 const { UI } = await import("../js/ui.js");
-const { tell, tellOnce, finish, newcomer } = await import("../js/intro.js");
+const { chapters, homecoming, tell, tellOnce, finish, newcomer } = await import("../js/intro.js");
 element("strip").children = ["p0", "p1", "p2", "p3"].map(element);
 const tap = (wait = 1000) => {
   clock += wait;
@@ -101,11 +101,11 @@ test("nobody with a save is shown it", () => {
   assert.ok(!newcomer());
 });
 
-test("the artist sees the offer and gets permission before pushing off, without spoiling the letters", () => {
+test("the artist takes their own boat out to draw fish", () => {
   tell();
   if (!calm) for (let n = 0; n < 3; n++) tap();
   const story = element("tale").textContent;
-  assert.match(story, /every boat in Lantern Cove.*We buy sketches of fish.*Take her out whenever you like.*The left side leaks.*you went fishing/);
+  assert.match(story, /You’d drawn every boat in Lantern Cove.*Then you saw a notice.*We buy sketches of fish.*a leaky old boat.*you went fishing/);
   assert.doesNotMatch(story, /Bea|Ansel|brother|sister|second moon|bakery/i);
   finish();
 });
@@ -131,18 +131,48 @@ test("the first sketch shows the museum's full payment and leaves release availa
   UI.close();
 });
 
-test("the wet seat is noticed on first reading, outside Bea’s letter", () => {
-  state.resetSave();
-  state.S.letters = 1;
+test("all unlocked pages can be replayed without travelling, spending or earning anything", async () => {
+  const { WATERS } = await import("../js/data.js");
+  state.adopt({ v: 1, caught: 12, open: 3, loc: 1, rev: 4 });
   const body = element("body");
-  UI.letter(body, { id: "L0" });
-  assert.match(body.innerHTML, /You glance at the wet seat beside you/);
-  assert.doesNotMatch(body.querySelector(".ltr p").textContent, /You glance/);
-  UI.letter(body, { id: "L0" });
-  assert.doesNotMatch(body.innerHTML, /You glance/);
+  UI.story(body);
+  assert.equal(body.innerHTML.match(/data-story=/g).length, 3);
+  tell(3);
+  assert.equal(UI.open, null);
+  state.adopt({ v: 1, caught: 80, open: WATERS.length, loc: WATERS.length - 1, rev: 11 });
+  const before = structuredClone(state.S);
+  assert.equal(chapters.length, WATERS.length);
+  const stories = new Set();
+  for (const [i, chapter] of chapters.entries()) {
+    assert.equal(chapter.panels.length, 4);
+    tell(i);
+    if (!calm) for (let n = 0; n < 3; n++) tap();
+    const text = element("tale").textContent;
+    for (const p of chapter.panels) assert.ok(p.see && text.includes(p.say));
+    stories.add(text);
+    tap();
+    assert.equal(UI.open, null);
+  }
+  assert.equal(stories.size, WATERS.length);
+  // Each journey starts in the water before and ends at the new one.
+  for (let i = 1; i < chapters.length; i++) {
+    const [first, , , last] = chapters[i].panels.map((p) => p.say);
+    assert.ok(first.includes(WATERS[i - 1].name.replace("The ", "")), first);
+    assert.ok(last.includes(WATERS[i].name.replace("The ", "")), last);
+  }
+  tell(7, undefined, homecoming);
+  if (!calm) for (let n = 0; n < 3; n++) tap();
+  assert.ok(element("tale").textContent.includes(homecoming.panels[3].say));
+  tap();
+  assert.deepEqual(state.S, before);
 });
 
 test("every script is there offline", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  for (const f of readdirSync(new URL("../js", import.meta.url))) assert.ok(sw.includes(`"js/${f}"`), f);
+  for (const f of readdirSync(new URL("../js", import.meta.url))) {
+    assert.ok(sw.includes(`"js/${f}"`), f);
+    assert.ok(html.includes(`"js/${f}"`), f);
+  }
+  assert.doesNotMatch(sw + html, /js\/letters\.js|data-open="mail"/);
 });

@@ -81,7 +81,7 @@ function lureState(l) {
   if (S.wear.bait === l.id) return "On the line";
   if (S.own.includes(l.id)) return "Owned";
   // where it will be sold
-  return forSale(l) ? coins(l.cost) : l.gift ? "In a bottle" : l.route ? "Ferry route" : WATERS[l.w].name;
+  return forSale(l) ? coins(l.cost) : l.gift ? "First catch" : l.route ? "Ferry route" : WATERS[l.w].name;
 }
 // The one lure being looked at, kept in view above the rest
 function lureShow(l) {

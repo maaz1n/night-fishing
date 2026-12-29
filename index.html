@@ -5,7 +5,7 @@
     <title>Night Fishing</title>
     <meta
       name="claude:search"
-      content="A calm one-thumb fishing game for phones. Hold to lower a line from a small lantern-lit boat, wait for a bite, and play it on the line: reel when it rests, let go when it runs. Sell a sketch of every catch to the Night Museum, then release the fish or keep it in your aquarium. Coins buy gear, boat decorations and passage to eight night waters with 64 fish and other sea creatures, and letters in bottles tell the story of a second moon and a lost ferry. A cozy, relaxing idle-style collection game with rain, mist, meteors and soft music."
+      content="A calm one-thumb fishing game for phones. Hold to lower a line from a small lantern-lit boat, wait for a bite, and play it on the line: reel when it rests, let go when it runs. Sell a sketch of every catch to the Night Museum, then release the fish or keep it in your aquarium. Coins buy gear, boat decorations and passage to eight night waters with 64 fish and other sea creatures, and a short comic follows your fishing trips as you unlock each water. A cozy, relaxing idle-style collection game with rain, mist, meteors and soft music."
     />
     <meta
       name="viewport"
@@ -48,7 +48,7 @@
     <link rel="modulepreload" href="js/fins.js" />
     <link rel="modulepreload" href="js/fish.js" />
     <link rel="modulepreload" href="js/legends.js" />
-    <link rel="modulepreload" href="js/letters.js" />
+    <link rel="modulepreload" href="js/story.js" />
     <link rel="modulepreload" href="js/passing.js" />
     <link rel="modulepreload" href="js/passing-art.js" />
     <link rel="modulepreload" href="js/postcard.js" />
@@ -108,7 +108,7 @@
                 <path
                   d="M8 21h8a1.500 1.500 0 0 0 1.500-1.500V12c0-2-3-2.500-3-5V4h-5v3c0 2.500-3 3-3 5v7.500A1.500 1.500 0 0 0 8 21zM9.500 2.500h5M9 14h6v3.500H9z"
                 /></svg
-              ><span>A bottle is drifting by</span>
+              ><span>A bottle of coins</span>
             </button>
             <button id="ask" class="off"></button>
           </div>
@@ -143,8 +143,8 @@
             /></svg
           >Sketches
         </button>
-        <button data-open="mail">
-          <svg viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 7l8 6 8-6" /></svg>Letters
+        <button data-open="story">
+          <svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 11h18M11 11v9M6 8l3-2 3 2" /></svg>Story
         </button>
         <button data-open="museum">
           <svg viewBox="0 0 24 24">
@@ -208,7 +208,7 @@
         <div><button class="go" id="bGo">Start fishing</button><small id="prog"></small></div>
       </div>
 
-      <section id="intro" role="dialog" aria-modal="true" aria-label="How you came by the boat" hidden>
+      <section id="intro" role="dialog" aria-modal="true" aria-label="Your first night" hidden>
         <div id="page"><div id="strip" aria-hidden="true"></div></div>
         <div id="turn">
           <button id="skip">Skip</button><button id="onward">Next</button>

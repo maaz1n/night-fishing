@@ -36,9 +36,9 @@ const initial = structuredClone(G);
 function start(seed, loc) {
   Math.random = rng(seed);
   state.resetSave();
-  Object.assign(state.S, { caught: 45, open: 8, loc, offered: true, told: 9, sound: false, music: false });
+  Object.assign(state.S, { caught: 45, open: 8, loc, told: 9, sound: false, music: false });
   Object.assign(state.S.up, { line: 7, lure: 3, reel: 3, lamp: 3 });
-  Object.assign(G, structuredClone(initial), { mode: "idle", up: false, note: null, fading: null });
+  Object.assign(G, structuredClone(initial), { mode: "idle", up: false, fading: null });
   UI.open = null;
   UI.sayT = 0;
   scene.resize();

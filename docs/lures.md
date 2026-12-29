@@ -4,7 +4,7 @@ Lures are kept for good once bought, work in every water, and only one can be on
 
 | Lure | Effect | How to get it |
 | --- | --- | --- |
-| Painted feather | 2.5 times as many of the two smallest kinds in each water | In the first bottle |
+| Painted feather | 2.5 times as many of the two smallest kinds in each water | First catch |
 | Silver minnow | Twice as many of the two largest kinds, leaving out the legend | 180 coins, once Reed Marsh is open |
 | Glass beetle | Twice as many kinds not yet sketched | 500 coins, once Glass Lake is open |
 | Storm fly | In the rain, 2.5 times as many uncommon and rare fish | 1,200 coins, once Ember Reef is open |
@@ -14,7 +14,7 @@ Lures are kept for good once bought, work in every water, and only one can be on
 | Moon spinner | Moonlit fish come twice as often | 6,000 coins, with the ferry route's gear |
 
 - The effects change which fish come, never what a legend needs, and the Attraction upgrade works the same with any lure.
-- Saves have always had `own` and `wear.bait`, and the three ferry lures keep their ids. Anyone who opened the first bottle before the feather was in it gets one when the save loads.
+- Saves have always had `own` and `wear.bait`, and the three ferry lures keep their ids. Older saves with a catch or an opened bottle get the feather on load.
 - **Tackle** has a tab in Gear from the first lure there is to have. Each lure is marked new until it has been looked at there (`lseen` in the save), and Gear has a dot until then. Tools have their own section once the ferry route is open.
 - With at least one lure, a button under Settings changes lures while the line is up. Buying and reading about them is only in Gear. A tap on the water closes the list without lowering the line.
 - The lure on the line is drawn just above the hook, and moves in its own way. With reduced motion it is still.
@@ -56,7 +56,7 @@ The hidden kind sits under each water's eight. At first there is an outline and 
 | Two | Mother-of-pearl paint |
 | Four | Constellation lantern |
 | Six | Treasure chest ornament for the museum |
-| All eight | Golden rod, with a note from the museum |
+| All eight | Golden rod |
 | Every mark on all eight | Celestial trim |
 
 Each comes once, when the boat is idle and nothing else is open, after any finished water. The boat things are `DECOR` with `hidden`. The rod has a slot of its own, `wear.rod`.

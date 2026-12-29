@@ -1,6 +1,6 @@
 # Companions
 
-One animal can sit in the bow. It is bought under **Gear › Boat › Companion**, and it is only company: it changes no fish, coin, letter or page.
+One animal can sit in the bow. It is bought under **Gear › Boat › Companion**, and it is only company: it changes no fish, coin or page.
 
 | Who | Cost | |
 | --- | --- | --- |

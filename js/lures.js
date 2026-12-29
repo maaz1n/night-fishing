@@ -10,12 +10,11 @@ import { guest } from "./myths.js";
 // The rules are in docs/lures.md.
 
 const owned = (l) => S.own.includes(l.id),
-  // the feather only ever comes in a bottle
   forSale = (l) => !l.gift && (l.route ? onRoute() : S.open > l.w),
   known = (l) => owned(l) || forSale(l),
   lockedHint = (l) =>
     l.gift
-      ? "Comes in the first bottle."
+      ? "Catch your first fish."
       : l.route
         ? "Sold once the ferry route is open."
         : `Sold once you can reach ${WATERS[l.w].name}.`,

@@ -1,20 +1,24 @@
-# The opening
+# The fisherman’s story
 
-After **Start fishing**, a new player sees a four-panel sketchbook page. The artist has drawn every boat in Lantern Cove. A museum notice gives them a reason to draw fish, and an unsigned note gives them permission to borrow a boat.
+Each water has a four-panel comic. A fisherman who has drawn every boat in Lantern Cove goes out to sketch fish for the Night Museum. On the way he meets a lost golden fish and helps it look for its family.
 
-The page and drawings live in `js/intro.js` and use the pens from `js/sketches.js`. The opening leaves Bea, Ansel and the second moon for the letters to reveal.
+Each comic is the trip to a new water. It starts with something that happened in the water before and ends as he arrives, so the player finds out what is there by fishing. The [crossing](chapter-2.md) brings the family together. One last comic follows it, in which he draws the little fish one last time and sees a light beyond the ice.
 
-| Panel | What comes back later |
-| --- | --- |
-| The artist on the pier | The round window belongs to Bea’s bakery, the last light to go out in the harbour. |
-| The Night Museum notice | The keeper draws the same crooked-tailed fish on every ticket. |
-| The note tied to the boat | The leaking left side in Bea’s first bottle and the wet seat in the keeper’s first note help you recognise the boat. |
-| The first fishing trip | The last panel opens onto the live game. The first catch becomes the first fish in your sketchbook. |
+- **Start fishing** shows the opening on a new save. Finishing or skipping records the first night. Leaving halfway through offers it again next time.
+- **Waters** shows a comic when you buy passage to a new water. The fare, destination and gifts are saved together before the first panel. Return trips use the usual fade.
+- Tap the page or **Next** to advance. **Skip** or Escape returns to fishing. With reduced motion the whole page appears at once.
+- The last frame opens onto the live game. **Story** replays any unlocked page, including those unlocked in older saves. When you replay a different water, a still view of that place fills the last frame and the boat stays put. **Settings** also replays the opening.
+- Your first catch earns the painted feather. Glass Lake earns moon glass, and The Long Deep earns the two-moon flag. Existing saves get any missing gifts on load. Drifting bottles only hold coins.
 
-On the first catch, the card shows an ink drawing of the fish and the amount the museum paid, including the bonus. The player can release the fish as usual. On first reading Bea’s first bottle, a handwritten observation about the wet seat appears after her signature.
+## Continuing the story
 
-- Tap anywhere to advance. **Skip** and Escape end the opening.
-- On the last tap the words fade, then the edges of the last panel slide out to the edges of the screen, taking the paper and the other panels with them. The game grows into place in step. The controls and the first hint fade in at the end, and nothing can be cast until the panel is open.
-- Finishing or skipping saves the game. Closing it halfway through leaves the opening for next time. Existing saves and games started over go straight to the water.
-- **Settings → The opening** replays the comic. The last panel shows the player’s current water.
-- With reduced motion, all four panels appear together, the page closes at once, and the first catch appears as a finished sketch.
+The reunion finishes the little fish’s journey. The source of the red light is open for the next trip. The crossing and its comic are optional, so the next water’s comic should start in Aurora Sound and show the light again for anyone who hasn’t seen it.
+
+For each new water, append a `page` to `journeys` in `js/story.js` in water order. Lantern Cove already has its opening in `js/intro.js`. Keep existing waters in place so saves still point to the right pages.
+
+- Give the page a title and four colours for the sky, horizon, shallows and deep water.
+- Start in the water before and name it in the first caption. Name the new water in the last. Don’t show anything the player is meant to discover there.
+- Draw a wide view and two details with the pens in `js/sketches.js`. Each drawing gets a short caption and a description for screen readers. Set the fourth entry of a detail to `true` to show the surface.
+- Give the fourth frame a caption and description. The game supplies the view, including during replay.
+
+The Story menu and replay use the unlocked water count. The comic after the crossing is `homecoming`. It unlocks with `S.cross` and stays after Aurora Sound in the list. The ferry’s three stops are listed separately in `FERRY_STOPS` in `js/data.js`. Adding a water leaves the old crossing, chart and tickets intact.

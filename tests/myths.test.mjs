@@ -41,9 +41,9 @@ function start(loc = 0, seed = 1) {
   Math.random = rng(seed);
   state.resetSave();
   const s = state.S;
-  Object.assign(s, { letters: 9, open: 8, sent: 3, loc, caught: 60, sound: false, music: false, vibrate: false });
+  Object.assign(s, { open: 8, loc, caught: 60, sound: false, music: false, vibrate: false });
   Object.assign(s.up, { line: 7, lure: 4, reel: 4, lamp: 4 });
-  Object.assign(G, structuredClone(initial), { mode: "idle", note: null, fading: null });
+  Object.assign(G, structuredClone(initial), { mode: "idle", fading: null });
   UI.open = null;
   UI.sayT = 0;
   cards = [];

@@ -59,9 +59,7 @@ function start(loc = 6, seed = 1) {
   state.resetSave();
   const s = state.S;
   Object.assign(s, {
-    letters: 9,
     open: 8,
-    sent: 3,
     loc,
     caught: 60,
     sound: false,
@@ -71,7 +69,7 @@ function start(loc = 6, seed = 1) {
   Object.assign(s.up, { line: 7, lure: 4, reel: 4, lamp: 4 });
   s.nook = { w: loc, from: 0, till: Date.now() + 1e8 };
   s.turn = { wait: 0, who: "nothing", late: 0, bag: [] };
-  Object.assign(G, structuredClone(initial), { mode: "idle", note: null, fading: null });
+  Object.assign(G, structuredClone(initial), { mode: "idle", fading: null });
   UI.open = null;
   UI.sayT = 0;
   cards = [];

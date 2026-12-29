@@ -50,7 +50,7 @@ beforeEach(() => {
   Math.random = rng(5);
   state.resetSave();
   S = state.S;
-  Object.assign(G, structuredClone(initial), { mode: "idle", note: null, fading: null });
+  Object.assign(G, structuredClone(initial), { mode: "idle", fading: null });
   Object.assign(UI, { open: null, sayT: 0, wish: "", wishAt: null, leafed: null });
   Object.assign(S, { caught: 50, rowed: 1, raised: 1, sound: false, music: false });
   scene.resize();

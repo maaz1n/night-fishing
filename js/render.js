@@ -1,4 +1,4 @@
-import { PPM, WATERS, CH2, styleOf } from "./data.js";
+import { PPM, WATERS, FERRY_STOPS, styleOf } from "./data.js";
 import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix, calm } from "./util.js";
 import { drawFaded, drawFaint, drawFish, faint, layOut, mouth, hangs, longOf } from "./fish.js";
@@ -219,7 +219,7 @@ function render() {
   if (S.loc === 5) bayFar(c, sy, t, off);
   if (S.loc === 6) cityFar(c, off);
   if (S.loc === 7) auroraFar(c, sy, t, off);
-  if (S.loc >= CH2) wayBack(c, sy, t);
+  if (FERRY_STOPS.includes(S.loc)) wayBack(c, sy, t);
   // drifting motes
   const gl = G.wxK === "glow" ? G.wxA : 0;
   for (let i = 0; i < 34 + gl * 40; i++) {
@@ -348,7 +348,7 @@ function render() {
     c.restore();
   }
   if (S.loc === 1) reeds(c, sy, t);
-  if (S.loc >= CH2) wayFront(c, sy, t);
+  if (FERRY_STOPS.includes(S.loc)) wayFront(c, sy, t);
   paintHidden(c, DPR);
   if (G.dim > 0.01) {
     c.fillStyle = "#070b22";
@@ -444,7 +444,7 @@ function render() {
       c.stroke();
       c.globalAlpha = 1;
     }
-    if (S.loc >= CH2 && G.mode === "wait") wayRing(c, ex, hy);
+    if (FERRY_STOPS.includes(S.loc) && G.mode === "wait") wayRing(c, ex, hy);
     if (G.mode === "bite") {
       const p = (t * 1.6) % 1;
       c.strokeStyle = "#f6e3a8";
@@ -490,7 +490,6 @@ function render() {
     }
   }
   c.globalAlpha = 1;
-  if (S.sent > 2 && (S.loc === 0 || S.loc === 7) && sy > -20) friends(c, sy, t);
   if (G.bottle && sy > 0) {
     const x = G.bottle.x,
       y = sy - 4 + Math.sin(t * 1.4) * 2.5;
@@ -510,8 +509,12 @@ function render() {
     c.fillRect(6, -2.5, 8, 5);
     c.fillStyle = "#b98457";
     c.fillRect(13, -2.5, 4, 5);
-    c.fillStyle = "#fff7df";
-    c.fillRect(-9, -2.5, 12, 5);
+    c.fillStyle = "#ffd664";
+    for (const x of [-8, -4, 0]) {
+      c.beginPath();
+      c.arc(x, 0, 2.7, 0, TAU);
+      c.fill();
+    }
     c.restore();
   }
   weather(c, sy, t, off);
@@ -773,7 +776,7 @@ function surface(c, sy, t, w, off) {
   c.stroke();
   moonPath(c, S.loc, G.moonX, sy, { t, u: US, off });
   c.globalAlpha = 1;
-  if (S.loc >= CH2) wayTop(c, sy, t);
+  if (FERRY_STOPS.includes(S.loc)) wayTop(c, sy, t);
   if (S.loc === 1)
     for (let i = 0; i < 6; i++) {
       const x = adrift([0.05, 0.13, 0.24, 0.8, 0.9, 0.97][i] * W),
@@ -1079,68 +1082,6 @@ function boat(c, sy, t, wear = S.wear, s = US, bx = G.hx - 78 * s, pose = REST) 
   if (wear.trim === "flag") flag(c, t);
   c.restore();
   return out;
-}
-function friends(c, sy, t) {
-  const x = W * 0.89 + (G.pals || 0),
-    y = sy - 1 + Math.sin(t * 1.05 + 2) * 1.3;
-  c.save();
-  c.translate(x, y);
-  c.scale(0.5 * US, 0.5 * US);
-  c.rotate(Math.sin(t * 0.7) * 0.02);
-  const g = c.createRadialGradient(0, -40, 3, 0, -40, 90);
-  g.addColorStop(0, "rgba(255,205,120,.5)");
-  g.addColorStop(1, "rgba(255,205,120,0)");
-  c.fillStyle = g;
-  c.globalAlpha = 1 - G.dim;
-  c.fillRect(-90, -130, 180, 180);
-  c.globalAlpha = 1;
-  [
-    [-20, "#7d4f73", "#e9e3da"],
-    [24, "#3f6f6a", "#5a4636"],
-  ].forEach((p) => {
-    c.fillStyle = p[1];
-    c.beginPath();
-    c.moveTo(p[0] - 12, -6);
-    c.quadraticCurveTo(p[0] - 12, -33, p[0], -34);
-    c.quadraticCurveTo(p[0] + 12, -33, p[0] + 12, -6);
-    c.fill();
-    c.fillStyle = "#e3b08f";
-    c.beginPath();
-    c.arc(p[0], -40, 7.5, 0, TAU);
-    c.fill();
-    c.fillStyle = p[2];
-    c.beginPath();
-    c.arc(p[0], -42.5, 7.6, Math.PI, 0);
-    c.fill();
-  });
-  c.fillStyle = "#3a2a35";
-  c.fillRect(-3, -58, 9, 3);
-  c.fillStyle = mix("#ffcd78", "#5a4a4a", G.dim);
-  c.fillRect(-2, -55, 7, 13);
-  c.strokeStyle = "#3a2a35";
-  c.lineWidth = 2.5;
-  c.beginPath();
-  c.moveTo(1.5, -58);
-  c.lineTo(1.5, -66);
-  c.lineTo(-10, -30);
-  c.stroke();
-  c.fillStyle = "#eef4f7";
-  c.fillRect(10, -22, 14, 10);
-  c.fillStyle = "#4f6a94";
-  c.beginPath();
-  c.moveTo(-62, -12);
-  c.quadraticCurveTo(0, -5, 62, -14);
-  c.quadraticCurveTo(54, 9, 40, 10);
-  c.lineTo(-42, 10);
-  c.quadraticCurveTo(-56, 6, -62, -12);
-  c.fill();
-  c.strokeStyle = "#dfe7f0";
-  c.lineWidth = 2.6;
-  c.beginPath();
-  c.moveTo(-62, -12);
-  c.quadraticCurveTo(0, -5, 62, -14);
-  c.stroke();
-  c.restore();
 }
 // a number from 0 to 1 for each raindrop, always the same and in no pattern
 const scatter = (i) => {

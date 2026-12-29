@@ -55,11 +55,11 @@ function start(friend, seed = 1) {
   Math.random = rng(seed);
   state.resetSave();
   const s = Object.assign(state.S, {
-    caught: 60, open: 8, letters: 1, told: 8, offered: true, sound: false, music: false, vibrate: false,
+    caught: 60, open: 8, told: 8, sound: false, music: false, vibrate: false,
     own: friend ? [friend] : [], wear: friend ? { friend } : {},
   });
   Object.assign(s.up, { line: 4, reel: 4, lure: 3, lamp: 3 });
-  Object.assign(G, structuredClone(initial), { mode: "idle", up: false, note: null, fading: null, px: null });
+  Object.assign(G, structuredClone(initial), { mode: "idle", up: false, fading: null, px: null });
   UI.open = null;
   UI.sayT = 0;
   scene.resize();

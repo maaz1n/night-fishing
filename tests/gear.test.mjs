@@ -64,7 +64,7 @@ test("upgrades compare actual values, check the balance and distinguish the ferr
   s.coins = 24000;
   assert.match(open(), /More on the ferry route/);
   assert.equal(canUpgrade(), false);
-  s.sent = 3;
+  s.open = 6;
   assert.equal(canUpgrade(), true);
   assert.match(open(), /75 m.*92 m/);
   press({ up: "line" });
@@ -103,7 +103,7 @@ test("previewing is free, earned items stay gated and each boat slot has a free 
   assert.equal(saved.wear.paint, "red");
 });
 
-test("lures come with the first bottle and the waters, and each lure is looked at before it stops being new", () => {
+test("lures come with the first catch and the waters, and each lure is looked at before it stops being new", () => {
   start({ coins: 0 });
   assert.doesNotMatch(menu.innerHTML, /data-tab="Tackle"/);
   const s = start({ open: 2, coins: 500, own: ["feather"] });

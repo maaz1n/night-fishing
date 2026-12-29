@@ -374,16 +374,16 @@ test("schooling, duplicates and exhibit bonuses affect the correct tank", () => 
   );
 });
 
-test("expansion and upgrade gates follow the waters, the invitation, levels and balances", () => {
+test("expansion and upgrade gates follow the waters, legacy tickets, levels and balances", () => {
   assert.ok(!upgrade("shop"));
   assert.ok(!expand(1));
   sketch(40);
   assert.ok(!expand(5));
   S.open = 5;
   assert.equal(requirement(5), "Reach Moonflower Bay");
-  S.sent = 3; // invited, but not there yet
+  S.ticket = "bay"; // already has passage
   assert.equal(requirement(5), "");
-  S.sent = 0;
+  S.ticket = "";
   S.open = 6;
   assert.ok(expand(5));
   assert.ok(!expand(6));
@@ -403,7 +403,6 @@ test("expansion and upgrade gates follow the waters, the invitation, levels and 
 
 test("all seven requests are achievable and paid once, with permanent ranks and rewards", () => {
   sketch(64);
-  S.sent = 3;
   S.open = 8;
   for (const i of [1, 2, 3, 4, 5, 6, 7]) expand(i);
   for (let j = 0; j < 3; j++) keep(caught("sprat", 0.98, true), 0);
@@ -435,7 +434,6 @@ test("all seven requests are achievable and paid once, with permanent ranks and 
 
 const museumOf = (tanks) => {
   sketch(64);
-  S.sent = 3;
   S.open = 8;
   S.coins = 1e9;
   for (let i = 1; i < 8; i++) assert.ok(expand(i));

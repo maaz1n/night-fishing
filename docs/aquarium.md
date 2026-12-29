@@ -6,7 +6,7 @@ The museum buys a sketch of every catch as it lands, so **Release fish** and **K
 
 When one exhibit with space offers the highest increase in coins per hour, the catch card offers **Keep in [tank name]**. The shortcut never replaces a fish or sends one to holding. **Choose another tank** opens the full picker. With just one tank, **Replace…** appears only if a resident of the same species can be replaced. If the top exhibits tie at the displayed precision or all exhibits are full, **Keep in aquarium** opens the picker directly.
 
-The sketch, payment, study and story credit are already recorded. **‹ Catch** returns to the catch card. The picker puts the highest hourly income first, preferring an open space on a tie. Replacements are grouped by tank and sorted by income, with the best replacement first. The first resident is selected initially. Tap a card to compare the museum’s hourly income before and after replacement and see whether the catch completes a set. The comparison leaves out food and posters, which wear off. **Release and replace** permanently releases the selected resident immediately without another prompt. A fish keeps its size, name, personality, moonlight, catch date, weather and lifetime statistics when moved. Holding tanks earn nothing and do not count toward requests or reputation.
+The sketch, payment and study are already recorded. **‹ Catch** returns to the catch card. The picker puts the highest hourly income first, preferring an open space on a tie. Replacements are grouped by tank and sorted by income, with the best replacement first. The first resident is selected initially. Tap a card to compare the museum’s hourly income before and after replacement and see whether the catch completes a set. The comparison leaves out food and posters, which wear off. **Release and replace** permanently releases the selected resident immediately without another prompt. A fish keeps its size, name, personality, moonlight, catch date, weather and lifetime statistics when moved. Holding tanks earn nothing and do not count toward requests or reputation.
 
 When all destinations are full, open **Add 4 holding spaces** to see the price and your balance. **Buy & keep** purchases the next holding tank upgrade and puts the catch in one of its four new spaces. The three levels cost 150, 900 and 5,000 coins, the same as in the museum shop. All existing residents stay where they are.
 
@@ -106,14 +106,14 @@ The museum pins up the sketches it buys, and people come to see the fish on them
 - A poster counts for every fish of its kind on display. They draw twice their full worth, and a fifth of it without one. `CROWD` and `REGULARS` in `js/aquarium.js` set these.
 - The time runs on while the player is away and while the fish is in holding.
 - The catch card names the resident people ask for: a favourite, then one with a name, then the one with the most appeal. A resident's placard says how long its poster has left, and the museum how many are up.
-- The keeper explains posters in a note, once, on a visit after the first hints.
+- The museum explains posters once, on a visit after the first hints.
 - `posters` in the save has the time each one comes down. In a save from before there were any, the time away until then is paid in full.
 
 ## Reputation
 
 The museum remembers the most different species ever on public display at once. Stars and rewards are permanent. A message announces each new star and what it opens, inside the museum or on the water. Each standing request requires a single exhibit, has no deadline and pays once.
 
-From two stars, two more visitors are always at the door. Their requests use species already sketched, need at least one fish kept after they asked, and never expire. Meeting one brings the next. Every third offers an extra place in an exhibit, up to three each, and every third an ornament until all four have been given. **Ask somebody else** changes the request and keeps the present. Both sorts count towards stars. Bea only asks once she and Ansel have written together.
+From two stars, two more visitors are always at the door. Their requests use species already sketched, need at least one fish kept after they asked, and never expire. Meeting one brings the next. Every third offers an extra place in an exhibit, up to three each, and every third an ornament until all four have been given. **Ask somebody else** changes the request and keeps the present. Both sorts count towards stars. Bea joins the visitors once the ferry route opens.
 
 One request shows on the water, under the name of the place, and opens **Requests** when the line is in. A reward waiting at the museum comes first, then a request that a fish from this water would bring closer, then any other with the name of a water to try. It gives up its place to a drifting bottle. The catch card says when a fish would help with a request and which exhibit to keep it in. A kind that is already in the exhibit does not count as help, unless nothing there is newly caught. The rules are in `helps` and `wanted` in `js/aquarium.js`, and the words in `js/visitors.js`.
 

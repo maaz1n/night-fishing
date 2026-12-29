@@ -1,4 +1,4 @@
-import { CH2, FISH, LEVELS, WATERS } from "./data.js";
+import { CH2, FERRY_STOPS, FISH, LEVELS, WATERS } from "./data.js";
 
 /* ---------- State ---------- */
 // S: the saved game. G: everything about the current moment on the water.
@@ -37,12 +37,8 @@ const fresh = () => ({
   open: 1,
   own: [],
   wear: {},
-  letters: 0,
   moves: {},
   play: {},
-  lr: [],
-  mus: 0,
-  sent: 0,
   sound: true,
   vibrate: true,
   music: true,
@@ -52,9 +48,7 @@ const fresh = () => ({
   full: false,
   rowed: 0, // how much the player has rowed about, until the hint has done its job
   told: 0, // the last water the player has been told they can reach
-  offered: false, // whether the game has offered to send Bea's letters
-  // Bea's ferry ticket. "bay" covers Moonflower Bay and "refund" has paid its fare back.
-  // "route" covers all three stops, as it did before the waters had a price.
+  // Legacy passage, covering the bay or the entire ferry route.
   ticket: "",
   // the ferry route: things found, whether the crossing has been seen, whether its chart is full
   art: {},
@@ -85,6 +79,18 @@ function resetSave() {
   S = fresh();
 }
 
+// The same milestones apply on arrival and when resuming an older game.
+function grant(id) {
+  if (!S.own.includes(id)) S.own.push(id);
+}
+function journeyGifts() {
+  const before = S.own.length;
+  if (S.caught) grant("feather");
+  if (S.open > 2) grant("moonglass");
+  if (S.open > 4) grant("flag");
+  return S.own.slice(before);
+}
+
 function adopt(o) {
   if (!o || typeof o !== "object" || o.v !== 1) return false;
   const f = fresh();
@@ -106,20 +112,27 @@ function adopt(o) {
     if (!Array.isArray(t.decor)) t.decor = t.decor ? [t.decor] : [];
   // Until posters came, every fish drew a full crowd. The time away before then is still paid so.
   if (o.aquarium && !o.aquarium.posters) S.aquarium.unposted = true;
-  if (!("ticket" in o) && S.sent > 2) S.ticket = "route";
-  // Keep every ticket and letter earned under the old five-sketch rule.
+  // Honour old ferry tickets, including a fare already earned but still in the post.
+  if (!("ticket" in o) && o.sent > 2) S.ticket = "route";
+  if (!S.ticket && (o.sent > 0 || (o.letters >= 15 && o.mus >= 2 && S.sp.twin))) {
+    if (S.open > CH2) {
+      S.ticket = "refund";
+      S.coins += WATERS[CH2].cost;
+    } else S.ticket = "bay";
+  }
+  for (const key of ["letters", "lr", "mus", "sent", "offered"]) delete S[key];
+  // Keep progress earned under the old five-sketch rule.
   // These players can still see the new scene the first time they use the technique.
   if (!o.sights) {
-    for (let w = CH2; w < WATERS.length; w++) {
+    for (const w of FERRY_STOPS) {
       if (S.open > w + 1 || S.cross || FISH.filter((f) => f.w === w && S.sp[f.id]).length >= 5)
         S.sights[w] = "legacy";
     }
   }
   delete S.reqs;
   delete S.reqDone;
-  // The first bottle has had a feather in it since the lures came. Anyone who opened it before then
-  // gets theirs now.
-  if (S.letters > 0 && !S.own.includes("feather")) S.own.push("feather");
+  if (o.letters > 0) grant("feather");
+  journeyGifts();
   return true;
 }
 try {
@@ -212,4 +225,4 @@ const G = {
   patting: false, // a finger is down on it
 };
 
-export { KEY, S, fresh, adopt, G, resetSave };
+export { KEY, S, fresh, adopt, journeyGifts, G, resetSave };

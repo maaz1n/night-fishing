@@ -188,7 +188,7 @@ const WATERS = [
       lantfish: [50],
     },
   },
-  /* The ferry route. goal (kinds sketched) and task (a sighting) only bring the next ferry letter. */
+  /* The ferry route. Sketches and sightings for the optional crossing. */
   {
     name: "Moonflower Bay",
     floor: 40,
@@ -308,8 +308,9 @@ const WATERS = [
     },
   },
 ];
-// the first water of the ferry route
-const CH2 = 5;
+// These stops belong to the old ferry even when the fisherman rows farther.
+const FERRY_STOPS = [5, 6, 7];
+const CH2 = FERRY_STOPS[0];
 const RAR = ["Common", "Uncommon", "Rare", "Legend"],
   RW = [60, 24, 7, 0],
   RV = [8, 15, 34, 140],
@@ -2059,7 +2060,7 @@ const styleOf = (f) => FIGHT[f.relic ? "haul" : STYLE[f.id] || "steady"];
 const grip = (level) => 1 + level * 0.13,
   sense = (level) => 78 + level * 17,
   lightRadius = (level) => 95 + level * 26;
-// more: two further upgrades, sold once Moonflower Bay is open or Bea writes
+// more: two further upgrades, sold once the ferry route is open
 const GEAR = {
   line: {
     name: "Line",
@@ -2190,14 +2191,14 @@ const DECOR = [
     slot: "lamp",
     name: "Moon glass",
     gift: 1,
-    text: "Came with a letter. Pale as the thing he drew.",
+    text: "Pale as the moon on Glass Lake.",
   },
   {
     id: "flag",
     slot: "trim",
     name: "Two-moon flag",
     gift: 1,
-    text: "Came with a letter. One moon up, one moon down.",
+    text: "From the Long Deep. One moon up, one moon down.",
   },
   { id: "bunting", slot: "trim", name: "String lights", cost: 1600, text: "Bow to stern." },
   {
@@ -2265,7 +2266,7 @@ const DECOR = [
 /* Lures: one on the line at a time, kept for good once bought, and good in any water. Each one
    favours some fish over others and is the only way to meet one hidden kind (see HIDDEN). w: the
    water that has to be open before it is sold. route: sold with the ferry route's gear instead.
-   gift: comes in the first bottle. */
+   gift: earned on the first catch. */
 const LURES = [
   {
     id: "feather",
@@ -2363,6 +2364,7 @@ export {
   PPM,
   WATERS,
   CH2,
+  FERRY_STOPS,
   RAR,
   RW,
   RV,

@@ -1,3 +1,6 @@
+import { WATERS } from "./data.js";
+import { journeys, homecoming } from "./story.js";
+import { paintPlace } from "./skies.js";
 import { S, G } from "./state.js";
 import { W, H, SURF } from "./scene.js";
 import { kit, person, rowboat } from "./sketches.js";
@@ -7,7 +10,6 @@ import { save } from "./save.js";
 import { $, calm, clamp, rng } from "./util.js";
 
 /* ---------- The opening ---------- */
-// A harbour artist borrows a boat. The bottles will tell you whose it is.
 // The last panel is a hole in the page, with the game itself behind it.
 const CREAM = "#f6ecd2",
   GOLD = "#f3cd6c",
@@ -16,7 +18,7 @@ const CREAM = "#f6ecd2",
   DEEP = "#6f8fc0";
 
 // pic: the drawing, or nothing for the hole. at: how much room the drawing needs, across and down
-const PANELS = [
+const opening = [
   {
     say: "You’d drawn every boat in Lantern Cove.",
     see: "You sit on the pier with a sketchbook full of boats. One round window glows across the harbour.",
@@ -24,22 +26,24 @@ const PANELS = [
     at: [250, 142],
   },
   {
-    say: "Perhaps it was time to draw what swam beneath them.",
+    say: "Then you saw a notice.",
     see: "A notice on the pier reads, “The Night Museum. We buy sketches of fish. All kinds welcome.” A little fish with a crooked tail marks the corner.",
     pic: notice,
     at: [152, 122],
   },
   {
-    say: "A note was tied to the little boat.",
-    see: "“Take her out whenever you like. Sit on the right. The left side leaks.” You climb in with your sketchbook and sit opposite a wet seat.",
+    say: "You had a sketchbook and a leaky old boat.",
+    see: "You sit on the dry side with your sketchbook. Water splashes over the other seat.",
     pic: seats,
-    at: [152, 166],
+    at: [152, 100],
   },
   {
-    say: "And so, one quiet night, you went fishing.",
+    say: "So, one quiet night, you went fishing.",
     see: "You light the lantern and push off into the cove.",
   },
 ];
+
+const chapters = [{ title: "The first cast", panels: opening }, ...journeys];
 
 /* ----- what the drawings share ----- */
 // b: the edges of the panel, as [left, top, right, bottom]
@@ -98,11 +102,11 @@ const drop = (d, x, y, s = 1) => {
 };
 
 // a rowing boat that hides what is behind it, with its lantern out
-function moored(d, x, y, s, people) {
+function moored(d, x, y, s, seat) {
   const p = (u, v) => [x + u * s, y + v * s];
   d.tint(CREAM, [p(-54, -8), [...p(0, -1), ...p(56, -11)], [...p(48, 12), ...p(36, 14)], p(-36, 14), [...p(-50, 10), ...p(-54, -8)]], 1);
   d.tint(CREAM, box(...p(-43, -40), 10 * s, 14 * s), 1);
-  rowboat(d, x, y, s, people, 0);
+  rowboat(d, x, y, s, seat, 0.03, 0);
 }
 
 /* ----- the drawings ----- */
@@ -218,7 +222,7 @@ function harbour(d, b) {
   c.translate(-66, py - 3);
   c.scale(1.25, 1.25);
   for (const x of [-4, 3]) ink([[x, 0], [x + 3, 10], [x + 6, 10]], 2.6);
-  person(d, 0, 0, "y", 0.12);
+  person(d, 0, 0, 0.12);
   sketchbook(d, 6, -7, 1);
   c.restore();
   // the boat, with nobody in it
@@ -229,7 +233,7 @@ function harbour(d, b) {
     ],
     1.2,
   );
-  moored(d, 34, 40, 0.86, []);
+  moored(d, 34, 40, 0.86);
   d.wave(51, -20, 88, 1.5, 1.6);
   d.wave(56, 0, 60, 1, 1.2);
 }
@@ -249,32 +253,14 @@ function sketchbook(d, x, y, size) {
   c.restore();
 }
 
-function seats(d, b, wide) {
+function seats(d, b) {
   const [l, , r] = b,
-    { c, ink, pool, text } = d,
-    x = wide ? 73 : 0,
-    y = wide ? 12 : 51;
+    { c, ink, pool } = d,
+    x = 0, y = 8;
   sky(d, b, y - 21);
+  d.moon(-5, -34, 10);
   d.wave(y - 21, l, r, 1.2, 1);
   ripples(d, b, y - 21, 5);
-  // The note hangs from the lantern post. Its handwriting turns up again in the bottles.
-  c.save();
-  c.translate(wide ? -65 : 0, wide ? 0 : -36);
-  c.rotate(0.028);
-  pool(0, 4, 87, 56, "#3b4a78", 0.4);
-  solid(d, "#fff7dc", [[-67, -37], [66, -37], [68, 37], [-66, 38]], 1.3);
-  if (wide) {
-    d.ring(58, -26, 3, 3, WOOD, 1, 1);
-    ink([[58, -26], [73, -6, 90, -25]], 1.5);
-  } else {
-    d.ring(-58, 29, 3, 3, WOOD, 1, 1);
-    ink([[-58, 29], [-79, 55, -49, 59]], 1.5);
-  }
-  text("Take her out", 0, -20, 16);
-  text("whenever you like.", 0, -3, 16);
-  text("Sit on the right.", 0, 14, 16);
-  text("The left side leaks.", 3, 31, 15);
-  c.restore();
   // The boat dips to the left, where the water comes in
   c.save();
   c.translate(x, y + 8);
@@ -293,22 +279,10 @@ function seats(d, b, wide) {
     ],
     1.1,
   );
-  moored(d, 0, 0, 1.06, [[24, "y", 0.03]]);
-  // a scarf, as you wear on the water
+  moored(d, 0, 0, 1.06, 24);
   c.save();
   c.translate(25.6, -4.3);
   c.scale(1.06, 1.06);
-  solid(
-    d,
-    "#d4705c",
-    [
-      [-7, -23],
-      [0, -19, 7, -23],
-      [6, -19],
-      [0, -15, -6, -19],
-    ],
-    1.1,
-  );
   sketchbook(d, 0, -6, 0.57);
   c.restore();
   for (const [x, v, s] of [
@@ -377,7 +351,8 @@ function notice(d, b) {
 let at = 0, // how many panels are showing
   last = 0,
   after = null,
-  watcher = null;
+  watcher = null,
+  panels, water;
 const figures = () => [...$("strip").children];
 
 function draw(fig, p) {
@@ -392,11 +367,9 @@ function draw(fig, p) {
   c.scale(q, q);
   c.lineCap = c.lineJoin = "round";
   if (p.pic) {
-    // In landscape put the caption beside the poster, and the note beside the boat.
-    const wide = w > h * 1.5,
-      beside = wide && p.pic === notice;
+    const beside = w > h * 1.5 && p.pic === notice;
     fig.classList.toggle("beside", beside);
-    const [pw, ph] = wide && p.pic === seats ? [274, 86] : p.at,
+    const [pw, ph] = p.at,
       top = beside ? 0 : Math.min(fig.querySelector("figcaption").offsetHeight, h * 0.6),
       left = beside ? w * 0.44 : 0,
       s = Math.min((w - left) / pw, (h - top) / ph),
@@ -405,8 +378,13 @@ function draw(fig, p) {
     c.save();
     c.translate(x, y);
     c.scale(s, s);
-    p.pic(kit(c, 0.8), [-x / s, -y / s, (w - x) / s, (h - y) / s], wide);
+    p.pic(kit(c, 0.8), [-x / s, -y / s, (w - x) / s, (h - y) / s]);
     c.restore();
+  } else if (water !== S.loc) {
+    // Replays show the right place without moving the player there.
+    paintPlace(cv, water, { wear: S.wear });
+    c.setTransform(cv.width / w, 0, 0, cv.height / h, 0, 0);
+    c.lineCap = c.lineJoin = "round";
   }
   // the frame, gone round by hand
   const d = kit(c, 1.2);
@@ -432,29 +410,29 @@ function view([x, y, r, low]) {
 }
 function layout() {
   if (!after) return;
-  figures().forEach((fig, i) => draw(fig, PANELS[i]));
-  if (at > 3) {
+  figures().forEach((fig, i) => draw(fig, panels[i]));
+  if (at > 3 && water === S.loc) {
     $("cv").style.transformOrigin = "0 0";
     $("cv").style.transform = view(edges(figures()[3]));
   }
 }
 function turn() {
-  const p = PANELS[at];
+  const p = panels[at];
   figures()[at].classList.add("on");
   at++;
   last = performance.now();
   $("tale").textContent += ` ${p.say} ${p.see}`;
-  if (at < PANELS.length) return;
+  if (at < panels.length) return;
   // nothing but the water behind the hole
   $("stage").classList.add("telling");
   $("skip").hidden = true;
-  $("onward").textContent = "Start fishing";
+  $("onward").textContent = water === S.loc ? "Start fishing" : "Back to fishing";
   layout();
 }
 function next() {
   // a double tap turns one panel, not two
   if (!after || performance.now() - last < 250) return;
-  if (at === PANELS.length) return finish();
+  if (at === panels.length) return finish();
   turn();
   A.tap();
 }
@@ -525,7 +503,7 @@ function open(hole) {
 function finish() {
   if (!after) return;
   const el = $("intro"),
-    whole = at === PANELS.length && !calm,
+    whole = at === panels.length && water === S.loc && !calm,
     hole = whole && edges(figures()[3]),
     then = after,
     clear = () => {
@@ -551,16 +529,19 @@ function finish() {
     for (const a of all) a.cancel();
   };
 }
-// then: what to do once it is over
-function tell(then = () => {}) {
-  if (after) return;
+// i: the water behind the last panel. then: what to do once it is over
+function tell(i = 0, then = () => {}, page = chapters[i]) {
+  if (after || !$("intro").hidden || i >= S.open) return;
+  water = i;
+  panels = page.panels;
   after = then;
   at = 0;
   UI.open = "intro";
   UI.at = performance.now();
   G.hold = false;
   const el = $("intro");
-  $("strip").innerHTML = PANELS.map(
+  el.setAttribute("aria-label", `${WATERS[i].name} · ${page.title}`);
+  $("strip").innerHTML = panels.map(
     (p) => `<figure><canvas></canvas><figcaption>${p.say}</figcaption></figure>`,
   ).join("");
   $("tale").textContent = "";
@@ -571,7 +552,7 @@ function tell(then = () => {}) {
   watcher.observe($("strip"));
   layout();
   hands().then(layout);
-  if (calm) while (at < PANELS.length) turn();
+  if (calm) while (at < panels.length) turn();
   else {
     el.animate([{ opacity: 0 }, { opacity: 1 }], 350);
     turn();
@@ -587,7 +568,7 @@ const hands = () =>
 const newcomer = () => !S.rev && !S.caught;
 // Told once. The save says so, by being there.
 const tellOnce = (then) =>
-  tell(() => {
+  tell(0, () => {
     save();
     then();
   });
@@ -601,4 +582,4 @@ $("intro").onclick = (e) => {
   else next();
 };
 
-export { tell, tellOnce, finish, newcomer, hands };
+export { chapters, homecoming, tell, tellOnce, finish, newcomer, hands };

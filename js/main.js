@@ -172,7 +172,7 @@ addEventListener(
   true,
 );
 $("veil").onclick = () => {
-  if (veilDown && UI.open !== "card" && UI.open !== "letter") UI.close();
+  if (veilDown && UI.open !== "card") UI.close();
   veilDown = false;
 };
 $("stage").addEventListener(
@@ -232,10 +232,6 @@ function begin() {
   UI.refresh();
   applyPending();
   if (S.caught) protect();
-  // Bea's ferry letter, for anyone whose first story is already finished
-  setTimeout(() => {
-    if (!UI.open) UI.invite();
-  }, 1100);
 }
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {

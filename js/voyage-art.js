@@ -1,4 +1,4 @@
-import { PPM, WATERS, BY, FISH } from "./data.js";
+import { PPM, WATERS, FERRY_STOPS, BY, FISH } from "./data.js";
 import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix, calm } from "./util.js";
 import { drawFish, paintInto } from "./fish.js";
@@ -378,7 +378,7 @@ function pane(c, x, y, L, t, dir, a) {
   drawFish(c, BY.window, L, t, "color");
   c.restore();
 }
-// A close view of the drawing that goes to Bea and Ansel, wherever the hook is.
+// A close view of your sketch, wherever the hook is.
 function sighting(c) {
   const t = G.watch,
     phase = (start, length) => clamp((t - start) / length, 0, 1),
@@ -808,7 +808,7 @@ function chart(cv) {
     c.fillText(f.name, w * x, h * y + L * 0.36 + 33);
   });
   // the others, small, along the edges of the route
-  const rest = FISH.filter((f) => f.w >= 5 && f.r < 3);
+  const rest = FISH.filter((f) => FERRY_STOPS.includes(f.w) && f.r < 3);
   rest.forEach((f, i) => {
     const side = i % 2,
       k = (i / 2) | 0,

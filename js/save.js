@@ -92,7 +92,6 @@ function restore(copy) {
   S.epoch = epoch;
   store();
   cloudDirty = true;
-  G.note = null;
   enterWater(S.loc, true);
   A.apply();
   UI.refresh();

@@ -39,9 +39,9 @@ function start(loc = 0, seed = 1) {
   Math.random = rng(seed);
   state.resetSave();
   const s = state.S;
-  Object.assign(s, { open: 8, letters: 1, loc, caught: 60, told: 8, offered: true, sound: false, music: false, vibrate: false });
+  Object.assign(s, { open: 8, loc, caught: 60, told: 8, sound: false, music: false, vibrate: false });
   Object.assign(s.up, { line: 7, lamp: 4 });
-  Object.assign(G, structuredClone(initial), { mode: "idle", up: false, note: null, fading: null });
+  Object.assign(G, structuredClone(initial), { mode: "idle", up: false, fading: null });
   UI.open = null;
   UI.sayT = 0;
   scene.resize();
@@ -299,7 +299,7 @@ test("the water splashes where a dolphin's nose goes through it", () => {
   assert.ok(rings > 1);
 });
 
-test("the other fisher keeps clear of a bottle, and of Bea and Ansel", () => {
+test("the other fisher and a coin bottle take turns", () => {
   const picks = () => {
     const got = new Set();
     for (let i = 0; i < 60; i++) {
@@ -310,13 +310,12 @@ test("the other fisher keeps clear of a bottle, and of Bea and Ansel", () => {
     }
     return got;
   };
-  const s = start(0);
+  start(0);
   assert.ok(picks().has("fisher"));
   G.bottle = { x: 300, to: 300 };
   assert.ok(!picks().has("fisher"));
   G.bottle = null;
-  s.sent = 3;
-  assert.ok(!picks().has("fisher"));
+  assert.ok(picks().has("fisher"));
   // and a bottle waits for them
   start(1);
   startPassing("fisher");

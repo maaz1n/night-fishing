@@ -1,13 +1,12 @@
 import { settle, putUp } from "./aquarium.js";
 import { PPM, WATERS, FISH, RV, styleOf, leapsOf, POT, LEVELS, grip, sense, lightRadius } from "./data.js";
-import { S, G } from "./state.js";
+import { S, G, journeyGifts } from "./state.js";
 import { save, applyPending } from "./save.js";
 import { R, clamp, lerp, pick, fmt, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
 import { has } from "./mastery.js";
 import { dressed } from "./looks.js";
 import { mouth, hangs, sizeOf, longOf } from "./fish.js";
-import { ITEM, NOTE_AT, nextLetter, ferryN } from "./letters.js";
 import {
   W,
   H,
@@ -32,7 +31,7 @@ import {
 import { roam, glide, carry, facing, gather, gone, lost, notice, heedless, stalk, startle, foot } from "./roam.js";
 import { noseAt } from "./turn.js";
 import { toast, UI } from "./ui.js";
-import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep, giveTicket } from "./voyage.js";
+import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep } from "./voyage.js";
 import { passStep, rowPast } from "./passing.js";
 import { companionStep, react, pat, underCompanion } from "./companion.js";
 import { encounter, lureReach, peek } from "./lures.js";
@@ -162,8 +161,6 @@ function rowStep(dt) {
     const to = G.bottle.to - dx;
     G.bottle.to = G.bottle.x > G.hx ? clamp(to, G.hx + 45, W * 0.88) : clamp(to, W * 0.04, W * 0.1);
   }
-  // Bea and Ansel row after you
-  G.pals = clamp((G.pals || 0) - dx, -W, W);
   // the lantern hangs from the boat, and comes up with the sea bed
   if (G.hang) G.hang.d = Math.min(G.hang.d, Math.max(1.6, floorAt(G.hx - 112 * US) - 1.5));
   if (go) S.rowed += Math.abs(G.at - was);
@@ -203,7 +200,6 @@ function clear(x, dx) {
 }
 function waterStep(dt) {
   rowStep(dt);
-  G.pals = (G.pals || 0) * (1 - Math.min(1, dt * 0.7));
   wayStep(dt);
   G.drift =
     (G.drift || 0) +
@@ -472,7 +468,6 @@ function step(dt) {
   // bottle
   if (G.mode !== "title" && G.mode !== "cross") {
     if (!G.bottle && G.pass?.id !== "fisher") {
-      if (!S.letters && S.caught >= 2 && G.bottleT > 9) G.bottleT = 9;
       G.bottleT -= dt;
       if (G.bottleT <= 0) {
         G.bottle = { x: W + 30, to: R(W * 0.74, W * 0.86) };
@@ -1557,7 +1552,6 @@ function land() {
   pay = Math.max(1, Math.round(pay));
   const e = S.sp[f.id],
     isNew = !e,
-    mail = ferryN(),
     big = has(f, "trophy"),
     rec = e && cm > e.best;
   if (isNew) {
@@ -1598,10 +1592,7 @@ function land() {
   S.earned += pay + bonus;
   S.caught++;
   oneFewer();
-  if (S.mus < NOTE_AT.length && S.letters >= NOTE_AT[S.mus]) {
-    G.note = "M" + S.mus;
-    S.mus++;
-  } else if (ferryN() > mail) G.note = "F" + mail;
+  if (S.caught === 1) journeyGifts();
   const postcard = f.id === "traveller" ? meetTraveller() : null,
     ate = f.id === "follower" ? G.ate : "",
     guise = f.id === "nothing" ? meetNothing() : null,
@@ -1615,39 +1606,19 @@ function land() {
     UI.card(card);
   });
 }
-const val = (w, k) => Math.round((RV[0] * WATERS[w].mult * k) / 5) * 5;
 function takeBottle() {
   if (!G.bottle) return;
   G.bottle = null;
   G.grab = false;
   A.coin();
   splash(W * 0.8, 2);
-  const id = nextLetter();
-  if (id) {
-    if (id[0] === "L") {
-      S.letters++;
-      const L = ITEM(id);
-      if (L.gift) {
-        if (!S.own.includes(L.gift)) S.own.push(L.gift);
-      } else {
-        const p = val(S.open - 1, 3);
-        S.coins += p;
-        S.earned += p;
-      }
-    } else if (++S.sent === 3) giveTicket();
-    G.bottleT = S.sent === 2 ? 45 : nextLetter() ? R(95, 150) : R(200, 300);
-    save();
-    UI.show("letter", { id, fresh: true });
-    UI.refresh();
-  } else {
-    G.bottleT = R(200, 300);
-    const p = val(S.open - 1, 5);
-    S.coins += p;
-    S.earned += p;
-    save();
-    toast(`A bottle with coins inside. <b>+${fmt(p)}</b>`);
-    UI.refresh();
-  }
+  G.bottleT = R(200, 300);
+  const coins = Math.round(RV[0] * WATERS[S.open - 1].mult) * 5;
+  S.coins += coins;
+  S.earned += coins;
+  save();
+  toast(`A bottle with coins inside. <b>+${fmt(coins)}</b>`);
+  UI.refresh();
 }
 function awayPay() {
   settle();

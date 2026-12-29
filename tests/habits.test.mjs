@@ -34,9 +34,9 @@ function start(loc = 0, seed = 1, at = 0.85) {
   Math.random = rng(seed);
   state.resetSave();
   const s = state.S;
-  Object.assign(s, { letters: 1, open: 8, sent: 3, sights: { 5: 1, 6: 1, 7: 1 }, play: { 5: 1, 6: 1, 7: 1 }, loc, caught: 9, sound: false, music: false, vibrate: false });
+  Object.assign(s, { open: 8, sights: { 5: 1, 6: 1, 7: 1 }, play: { 5: 1, 6: 1, 7: 1 }, loc, caught: 9, sound: false, music: false, vibrate: false });
   Object.assign(s.up, { line: [1, 2, 3, 4, 5, 4, 5, 7][loc], lure: 1, reel: 1, lamp: 1 });
-  Object.assign(G, structuredClone(initial), { mode: "idle", up: false, note: null, fading: null });
+  Object.assign(G, structuredClone(initial), { mode: "idle", up: false, fading: null });
   UI.open = null;
   UI.sayT = 0;
   scene.resize();
