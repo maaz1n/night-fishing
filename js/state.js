@@ -69,15 +69,14 @@ const fresh = () => ({
   // the Night Journal: for each thing that has passed by, how many times (n), the water (loc) and the
   // time (at) it was first seen, whether joining in added a line (more), and whether it has been read
   journal: {},
-  // the myths: where the Traveller is, from when and until when, which waters it has written from, how
-  // many more catches there are before the Follower comes, where the Nothing is, and which waters it has
-  // been caught dressed as. For `one`, see myths.js
+  // the myths: where the Traveller is, from when and until when, which waters it has written from, where
+  // the Nothing is, and which waters it has been caught dressed as. For `turn` and `one`, see myths.js
   road: { w: -1, from: 0, till: 0 },
   post: [],
-  prowl: 7,
   nook: { w: -1, from: 0, till: 0 },
   worn: [],
-  one: { wait: 6, hooks: [], more: 0 },
+  one: { hooks: [], more: 0 },
+  turn: { wait: 45, who: "", late: 0, bag: [] },
   peek: 0, // 1 once the feather has gone on, 2 once the glimpse it earns has been seen
 });
 let S = fresh();
@@ -93,6 +92,10 @@ function adopt(o) {
   S.up = Object.assign(fresh().up, S.up);
   S.aquarium = Object.assign(fresh().aquarium, S.aquarium);
   S.one = Object.assign(fresh().one, S.one);
+  S.turn = Object.assign(fresh().turn, S.turn);
+  // Each myth used to have a count of its own.
+  delete S.prowl;
+  delete S.one.wait;
   if (!Object.hasOwn(LEVELS, S.level)) S.level = "normal";
   // Easy hook and Calm line used to be switches of their own. Easy now does both.
   if (S.gentle || S.calm) S.level = "easy";

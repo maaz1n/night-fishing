@@ -17,8 +17,39 @@ export const mythsOpen = () => S.open > 1 || myths().length > 0 || S.one.hooks.l
 // The Nothing does not count until it has given itself away.
 export const guest = (o) => !!(o.legend || o.lit || (o.f.myth && o.st !== "hide"));
 
-// Catches before the Follower can come at all
-export const FROM = 12;
+/* ----- whose turn it is ----- */
+// They share one clock, so that seeing any of them is rare. `turn` in the save has how many catches there
+// are before one may come (wait), which one that is (who), how many catches it has had to be met in
+// (late), and those whose turn is still to come (bag). Until its turn a myth is nowhere to be found, and
+// nobody hears where it is.
+const APART = [35, 50], // catches from one being met to the next one's turn
+  CHANCE = 25, // catches in which it can be met, before it is somebody else's turn
+  BOUND = ["traveller", "nothing"]; // these are only in one water at a time
+export const turnOf = (id) => S.turn.wait <= 0 && S.turn.who === id;
+function nextTurn() {
+  const t = S.turn,
+    was = t.who;
+  if (!t.bag.length) {
+    // The One That Got Away has to be met four times before it can be landed.
+    const all = [...MYTHS.map((f) => f.id), ...(S.sp.gotaway ? [] : ["gotaway"])];
+    while (all.length) t.bag.push(...all.splice(Math.floor(Math.random() * all.length), 1));
+  }
+  // After one that nobody found comes one that could be met anywhere.
+  const can = (id) => id !== was && !(BOUND.includes(id) && (S.open < 2 || BOUND.includes(was))),
+    i = t.bag.findIndex(can);
+  t.who = i >= 0 ? t.bag.splice(i, 1)[0] : was === "gotaway" ? "follower" : "gotaway";
+  if (was) t.bag.push(was);
+  t.late = 0;
+}
+// A fish has been caught.
+export function oneFewer() {
+  const t = S.turn;
+  if (t.wait > 0 ? --t.wait === 0 : ++t.late >= CHANCE || !t.who) nextTurn();
+}
+// It has been met, so none of them comes for a good while.
+export function endTurn() {
+  Object.assign(S.turn, { wait: Math.round(R(...APART)), who: "", late: 0 });
+}
 
 /* ----- where they are ----- */
 const HOUR = 36e5,
@@ -63,11 +94,12 @@ export function whereabouts(save, now = Date.now()) {
   return now >= S.road.from ? S.road.w : null;
 }
 // What visitors to the museum may have heard, for small-talk.js
+const HEARD = 12; // catches before they warn anybody
 export const rumours = (save) => ({
-  water: WATERS[whereabouts(save)]?.name,
-  behind: S.caught >= FROM && !S.sp.follower,
-  empty: WATERS[hideout(save)]?.name,
-  gone: S.caught >= FROM && !S.sp.gotaway,
+  water: turnOf("traveller") ? WATERS[whereabouts(save)]?.name : undefined,
+  behind: S.caught >= HEARD && !S.sp.follower,
+  empty: turnOf("nothing") ? WATERS[hideout(save)]?.name : undefined,
+  gone: S.caught >= HEARD && !S.sp.gotaway,
 });
 // It has been caught. It writes a card if it has not yet written one from here, and moves on. Returns
 // the card.
@@ -115,23 +147,19 @@ export function meetNothing() {
 }
 
 /* ----- The One That Got Away ----- */
-// `one` in the save has how many more catches there are before it comes (wait), the hooks it has taken,
-// each with its water and when that was, and how often it has got loose since it ran out of those (more).
+// `one` in the save has the hooks it has taken, each with its water and when that was, and how often it
+// has got loose since it ran out of those (more). Its turn is not over until it has been on the line.
 export const ESCAPES = 3; // and the time after that it can be landed
 export const FLY = "Not yours. Somebody else has been trying too.";
-// A fish has been caught.
-export function oneFewer() {
-  if (S.caught >= FROM && S.one.wait > 0) S.one.wait--;
-}
 export function gotLoose() {
   const { one } = S;
   if (one.hooks.length < ESCAPES) one.hooks.push({ w: S.loc, at: Date.now() });
   else one.more++;
-  one.wait = Math.round(R(3, 5));
+  endTurn();
 }
 // It has been landed. Returns what people say about that, once there is more to say.
 export function meetGotAway() {
-  S.one.wait = Math.round(R(14, 24));
+  endTurn();
   S.one.more = 0;
   return S.sp.gotaway.n > 1 ? { text: `At the museum they say it was ${told()}.` } : null;
 }

@@ -6,7 +6,7 @@ import { longOf } from "./fish.js";
 import { floorAt, W } from "./scene.js";
 import { carry, facing, glide } from "./roam.js";
 import { save } from "./save.js";
-import { ESCAPES, gotLoose, guest } from "./myths.js";
+import { ESCAPES, gotLoose, guest, turnOf } from "./myths.js";
 import { arrive, sight } from "./prowl.js";
 import { lose, lureIn } from "./game.js";
 import { UI } from "./ui.js";
@@ -14,7 +14,7 @@ import { UI } from "./ui.js";
 /* ---------- The One That Got Away ---------- */
 // It has three goes at the line that nobody could win, and comes further up each time. The first time it
 // is only a shape, the second time it shows its face, and the third time it comes right up to the boat.
-// After that it can be landed. How often it comes is in myths.js.
+// After that it can be landed. When it comes is in myths.js.
 const DEEP = 8, // how deep the hook has to be before it comes, in metres
   HIGH = 5, // and how far that can be brought up before it thinks better of it
   SPEED = 125, // how fast it goes round the line, in pixels a second
@@ -43,7 +43,7 @@ function scatter(o, first) {
   }
 }
 const due = () =>
-  S.one.wait <= 0 &&
+  turnOf("gotaway") &&
   G.mode === "wait" &&
   !G.up &&
   G.wait > 0.6 &&

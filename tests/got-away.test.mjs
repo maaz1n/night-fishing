@@ -44,7 +44,8 @@ function start({ loc = 0, seed = 1, level = "normal", hooks = 0, wait = 0, lande
   const s = state.S;
   Object.assign(s, { letters: 9, open: 8, sent: 3, mus: 99, loc, caught: 60, coins: 500, level, sound: false, music: false, vibrate: false });
   Object.assign(s.up, { line: 7, lure: 4, reel: 4, lamp: 4 });
-  s.one = { wait, hooks: Array.from({ length: hooks }, (_, w) => ({ w, at: 1e12 })), more: 0 };
+  s.turn = { wait, who: wait ? "" : "gotaway", late: 0, bag: wait ? ["gotaway"] : [] };
+  s.one = { hooks: Array.from({ length: hooks }, (_, w) => ({ w, at: 1e12 })), more: 0 };
   if (landed) s.sp.gotaway = { n: landed, best: 200, w: 1 };
   Object.assign(G, structuredClone(initial), { mode: "idle", note: null, fading: null });
   UI.open = null;
@@ -88,15 +89,11 @@ const over = () => G.mode !== "reel";
 
 test("it comes after a number of catches, and only to a hook that is deep enough", () => {
   const s = start({ wait: 6 });
-  s.caught = 5;
-  myths.oneFewer();
-  assert.equal(s.one.wait, 6, "not in the first catches");
-  s.caught = 60;
   wait();
   until(() => false, 6);
   assert.ok(!it());
   for (let k = 0; k < 9; k++) myths.oneFewer();
-  assert.equal(s.one.wait, 0);
+  assert.ok(myths.turnOf("gotaway"));
   start();
   wait(6);
   until(() => false, 6);
@@ -189,7 +186,7 @@ test("bring the line up and it goes, and comes back to the next one", () => {
     assert.ok(until(() => !G.fish.includes(o), 60) != null);
     assert.equal(G.visit, null);
     assert.equal(s.one.hooks.length, 0);
-    assert.equal(s.one.wait, 0);
+    assert.ok(myths.turnOf("gotaway"), "it is still its turn");
   }
   assert.ok(bites() != null);
 });
@@ -205,7 +202,7 @@ test("it gets away three times whatever anybody does, and comes further up each 
         said = [],
         top = [];
       for (let n = 0; n < 3; n++) {
-        s.one.wait = 0;
+        s.turn = { wait: 0, who: "gotaway", late: 0, bag: [] };
         assert.ok(bites() != null);
         game.setHook();
         const from = G.hook;
@@ -215,7 +212,7 @@ test("it gets away three times whatever anybody does, and comes further up each 
         said.push(UI.say);
         assert.equal(s.one.hooks.length, n + 1);
         assert.equal(stored.one.hooks.length, n + 1);
-        assert.ok(s.one.wait >= 3 && s.one.wait <= 5);
+        assert.ok(s.turn.wait >= 35 && s.turn.wait <= 50);
         assert.equal(G.mode, "raise");
         assert.ok(until(() => !it(), 60) != null, "it leaves");
       }
@@ -273,7 +270,7 @@ test("the fourth time it can be landed", () => {
     assert.equal(cards[0]?.f.id, "gotaway");
     assert.ok(cards[0].isNew && cards[0].pay > 2 * 34);
     assert.equal(s.one.hooks.length, 3);
-    assert.ok(s.one.wait >= 14 && s.one.wait <= 24);
+    assert.ok(s.turn.wait >= 35 && s.turn.wait <= 50);
   }
 });
 
@@ -281,7 +278,7 @@ test("lose the fourth and it is more tired the next time", () => {
   const s = start({ hooks: 3 });
   const tired = [];
   for (let k = 0; k < 3; k++) {
-    s.one.wait = 0;
+    s.turn = { wait: 0, who: "gotaway", late: 0, bag: [] };
     assert.ok(bites() != null);
     game.setHook();
     tired.push(G.sta);
@@ -328,10 +325,10 @@ test("people talk about it until it has been landed", () => {
 
 test("older saves are given what it needs", () => {
   start();
-  for (const one of [undefined, {}]) {
+  for (const one of [undefined, {}, { wait: 2 }]) {
     const old = { ...JSON.parse(JSON.stringify(state.S)), one };
     assert.ok(state.adopt(old));
-    assert.deepEqual(state.S.one, { wait: 6, hooks: [], more: 0 });
+    assert.deepEqual(state.S.one, { hooks: [], more: 0 });
   }
   assert.ok(BY.gotaway.myth);
 });

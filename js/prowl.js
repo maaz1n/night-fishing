@@ -10,7 +10,7 @@ import { copy, drawHiding, newCoat, nooks, putOn } from "./hiding.js";
 import { DISGUISE } from "./myth-art.js";
 import { save } from "./save.js";
 import { setHook } from "./game.js";
-import { FROM, guest, hideout, met, whereabouts } from "./myths.js";
+import { endTurn, guest, hideout, met, turnOf, whereabouts } from "./myths.js";
 import { toast, UI } from "./ui.js";
 
 /* ---------- The myths on the water ---------- */
@@ -36,12 +36,18 @@ const inView = (o) => {
 };
 const QUIET = ["idle", "wait"];
 export function travelStep(dt) {
-  if (!met(BY.traveller) && G.fish.some((o) => o.f.id === "traveller" && inView(o))) sight(BY.traveller);
+  const seen = G.fish.find((o) => o.f.id === "traveller" && !o.known && inView(o));
+  if (seen) {
+    seen.known = true;
+    endTurn();
+    sight(seen.f);
+    save();
+  }
   if (!QUIET.includes(G.mode) || UI.open || G.fading || (G.roadT -= dt) > 0) return;
   G.roadT = 15;
   const { d0, d1 } = BY.traveller,
     low = Math.min(d1, reach() - 0.4);
-  if (whereabouts(save) !== S.loc || low < d0 + 0.5 || G.fish.some(guest)) return;
+  if (!turnOf("traveller") || whereabouts(save) !== S.loc || low < d0 + 0.5 || G.fish.some(guest)) return;
   const o = arrive("traveller", R(d0, low));
   o.life = 80;
   G.roadT = o.life + R(60, 100);
@@ -65,14 +71,12 @@ export function curious(dt) {
 }
 
 /* ----- the Follower ----- */
-// `prowl` in the save is how many more suitable catches there are before it comes. That way nobody
-// waits for it for ever.
+// When it is its turn, it comes to the first fish that suits it.
 const DEEP = 10, // how deep the fish has to be hooked, in metres
   SNACK = 88, // the longest fish it can swallow, as drawn
   LONG = 9; // how many seconds it follows for
 // It leaves alone anything that would be a sad loss: a new kind, a first trophy, or a rare visitor.
 const tempting = (o) =>
-  S.caught >= FROM &&
   !guest(o) &&
   !o.f.relic &&
   !o.f.hid &&
@@ -84,8 +88,7 @@ const tempting = (o) =>
 // A fish has just been hooked.
 export function scent(o) {
   G.tail = null;
-  if (!tempting(o) || --S.prowl > 0) return;
-  S.prowl = Math.round(S.sp.follower ? R(12, 22) : R(4, 7));
+  if (!turnOf("follower") || !tempting(o)) return;
   G.tail = { prey: o, o: null, wait: R(0.6, 1.1), t: 0, near: 0.12, idle: 0, bite: 0 };
 }
 // Whether it is behind the fish on the line. A frightened fish pulls back, but it does not shake the
@@ -113,7 +116,9 @@ function appear(q) {
   Object.assign(o, { st: "trail", a: 0, dim: 0, rot: -0.5 * o.dir });
   q.o = o;
   place(o, 0.36, prey.x - o.dir * 90, prey.d + 4);
+  endTurn();
   sight(o.f);
+  save();
   A.note(62, { to: 55, a: 0.3, d: 1.8, g: 0.16 });
   if (!S.sp.follower) {
     UI.say = "Something is following it.";
@@ -283,7 +288,7 @@ export function hideStep(dt) {
     } else if ((G.nookT -= dt) <= 0) {
       G.nookT = 5;
       // render.js has the picture, so it does the looking.
-      G.seek = hideout(save) === S.loc;
+      G.seek = turnOf("nothing") && hideout(save) === S.loc;
     }
     return;
   }
@@ -301,7 +306,10 @@ export function hideStep(dt) {
   if (level && G.mode === "wait" && G.hung > 0.3 && !G.cur?.at) {
     o.nerve += dt;
     if (before < 0.4 && o.nerve >= 0.4) {
+      if (!o.known) endTurn();
+      o.known = true;
       sight(o.f);
+      save();
       A.note(1319, { a: 0.02, d: 0.5, g: 0.03 });
       say("Something over there just blinked.");
     }

@@ -57,7 +57,7 @@ import { sketch } from "./journal-art.js";
 import { CARD_ICON, showPostcard } from "./postcard.js";
 import { catchPostcard } from "./postcard-art.js";
 import { tell } from "./intro.js";
-import { ALL_CARDS, ALL_WORN, CARDS, FLY, HIDEOUTS, WORN, cards, hideout, met, myths, mythNew, mythsOpen, told, worn } from "./myths.js";
+import { ALL_CARDS, ALL_WORN, CARDS, FLY, HIDEOUTS, WORN, cards, hideout, met, myths, mythNew, mythsOpen, told, turnOf, worn } from "./myths.js";
 import { paintDisguise } from "./hiding.js";
 import { chart, paintRelic } from "./voyage-art.js";
 import { paintPlace } from "./skies.js";
@@ -1025,8 +1025,8 @@ const UI = {
     $("sh").textContent = "Waters";
     const next = WATERS[S.open],
       n = seen(),
-      // Something in one of the pictures blinks.
-      eye = hideout(save),
+      // Something in one of the pictures blinks, when it is there to be found.
+      eye = turnOf("nothing") ? hideout(save) : null,
       view = (i) =>
         `<div class="view" aria-hidden="true"><canvas class="place" data-place="${i}"></canvas>${i === eye ? `<i class="peep" data-w="${i}"></i>` : ""}</div>`;
     B.innerHTML =

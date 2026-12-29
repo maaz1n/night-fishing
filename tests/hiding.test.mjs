@@ -70,6 +70,7 @@ function start(loc = 6, seed = 1) {
   });
   Object.assign(s.up, { line: 7, lure: 4, reel: 4, lamp: 4 });
   s.nook = { w: loc, from: 0, till: Date.now() + 1e8 };
+  s.turn = { wait: 0, who: "nothing", late: 0, bag: [] };
   Object.assign(G, structuredClone(initial), { mode: "idle", note: null, fading: null });
   UI.open = null;
   UI.sayT = 0;
@@ -96,9 +97,10 @@ function found(d = 15, x = G.hk + 130) {
 }
 
 test("it looks for somewhere to hide only in the water it is in, once the line has hung still", () => {
-  for (const here of [true, false]) {
+  for (const [here, turn] of [[true, true], [false, true], [true, false]]) {
     const s = start();
     if (!here) s.nook.w = 1;
+    if (!turn) s.turn.who = "follower";
     tick(7, still(14));
     assert.ok(!G.seek);
     let seek = false;
@@ -106,7 +108,7 @@ test("it looks for somewhere to hide only in the water it is in, once the line h
       still(14)();
       seek ||= G.seek;
     });
-    assert.equal(seek, here);
+    assert.equal(seek, here && turn);
     assert.equal(prowl.hiding(), undefined);
   }
 });
@@ -341,6 +343,8 @@ test("visitors have heard where there is Nothing", () => {
   assert.match(talk, /Glass Lake\. There was Nothing there/);
   assert.match(talk, /The sign says Nothing/);
   assert.doesNotMatch(talk, /undefined|[{}]/);
+  s.turn.who = "follower";
+  assert.equal(myths.rumours(noop).empty, undefined, "nobody has, until it is its turn");
 });
 
 test("older saves are given what it needs", () => {

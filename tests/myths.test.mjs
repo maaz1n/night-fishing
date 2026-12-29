@@ -59,12 +59,14 @@ const tick = (seconds, each) => {
     game.step(1 / 60);
   }
 };
+// It is this one's turn.
+const turn = (who) => ({ wait: 0, who, late: 0, bag: [] });
 const about = (id) => G.fish.find((o) => o.f.id === id);
 // Puts a fish on the line, and the Follower behind it if there is reason for it to come
-function hook(id, { depth = 14, q = 0.4, prowl = 1, known = true } = {}) {
+function hook(id, { depth = 14, q = 0.4, turn = true, known = true } = {}) {
   const s = state.S;
   if (known) s.sp[id] = { n: 1, best: 10, w: 1 };
-  s.prowl = prowl;
+  if (turn) s.turn = { wait: 0, who: "follower", late: 0, bag: [] };
   G.at = 0.8;
   const o = scene.addFish(false, depth, BY[id]);
   Object.assign(o, { st: "come", at: true, q });
@@ -101,6 +103,88 @@ test("myths are kept apart from everything that is counted", () => {
   assert.equal(seen(), 0);
   assert.ok(!complete());
   assert.ok(WATERS.every((_, w) => progress(w).every((p) => p.n === 0)));
+});
+
+test("they share one clock, and take turns", () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const s = start(0, seed),
+      met = [];
+    let quiet = 0;
+    for (let k = 0; k < 44; k++) myths.oneFewer();
+    assert.ok(MYTHS.every((f) => !myths.turnOf(f.id)), "none in the first 44 catches");
+    for (let k = 0; k < 10; k++) {
+      while (!s.turn.who) myths.oneFewer(), quiet++;
+      if (k) assert.ok(quiet >= 35 && quiet <= 50, `${quiet}`);
+      assert.equal(MYTHS.filter((f) => myths.turnOf(f.id)).length, 1);
+      met.push(s.turn.who);
+      myths.endTurn();
+      quiet = 0;
+      assert.ok(MYTHS.every((f) => !myths.turnOf(f.id)));
+    }
+    // each of them in the first five, and the One That Got Away twice until it has been landed
+    for (const five of [met.slice(0, 5), met.slice(5)])
+      assert.deepEqual([...five].sort(), ["follower", "gotaway", "gotaway", "nothing", "traveller"]);
+    s.sp.gotaway = { n: 1, best: 200, w: 1 };
+    s.turn.bag = [];
+    const four = [0, 1, 2, 3].map(() => {
+      while (!s.turn.who) myths.oneFewer();
+      const { who } = s.turn;
+      myths.endTurn();
+      return who;
+    });
+    assert.equal(new Set(four).size, 4);
+  }
+});
+
+test("one that nobody finds lets another have a turn, and waits for the next", () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const s = start(0, seed);
+    s.turn = { wait: 0, who: "traveller", late: 0, bag: ["nothing", "follower"] };
+    for (let k = 0; k < 24; k++) myths.oneFewer();
+    assert.ok(myths.turnOf("traveller"));
+    myths.oneFewer();
+    assert.ok(myths.turnOf("follower"), "one that comes anywhere, before another that does not");
+    assert.deepEqual(s.turn.bag, ["nothing", "traveller"]);
+    // however long nobody meets any of them, every other one can come anywhere
+    const had = [];
+    for (let k = 0; k < 20; k++) {
+      had.push(["follower", "gotaway"].includes(s.turn.who));
+      for (let c = 0; c < 25; c++) myths.oneFewer();
+    }
+    assert.ok(had.every((free, k) => free || had[k + 1] !== false), had.join());
+    assert.ok(s.turn.bag.length < 8, `${s.turn.bag}`);
+    // in the first water there are only two that can come
+    s.open = 1;
+    s.turn = { wait: 1, who: "", late: 0, bag: [] };
+    for (let k = 0; k < 500; k++) myths.oneFewer(), assert.ok(["follower", "gotaway"].includes(s.turn.who));
+    assert.ok(s.turn.bag.length < 8, `${s.turn.bag}`);
+  }
+});
+
+test("each has had its turn once it has been met, whether or not it is caught", () => {
+  let s = start(5);
+  s.road = { w: 5, from: 0, till: Date.now() + 1e8 };
+  s.turn = turn("traveller");
+  G.roadT = 0;
+  tick(0.1);
+  assert.ok(myths.turnOf("traveller"), "not while it is out of sight");
+  const o = about("traveller");
+  tick(1, () => {
+    Object.assign(G, { mode: "wait", hook: 14, cur: null, wait: 0 });
+    Object.assign(o, { d: 14, x: 200 });
+  });
+  tick(3, () => Object.assign(G, { mode: "wait", hook: 14, cur: null, wait: 0 }));
+  assert.ok(G.fish.includes(o) && s.turn.wait >= 35);
+  // and it does not come by again
+  G.roadT = 0;
+  G.fish = [];
+  tick(120);
+  assert.ok(!about("traveller"));
+  s = start(2);
+  hook("roach");
+  assert.ok(myths.turnOf("follower"), "not until it shows itself");
+  tick(1.6, steady(true));
+  assert.ok(about("follower") && s.turn.wait >= 35);
 });
 
 test("at the museum they draw a crowd and leave sets alone", () => {
@@ -141,6 +225,7 @@ test("in the right water it comes by itself, and nowhere else", () => {
   for (const here of [true, false]) {
     const s = start(2);
     s.road = { w: here ? 2 : 3, from: 0, till: Date.now() + 1e8 };
+    s.turn = turn("traveller");
     tick(60);
     const o = about("traveller");
     assert.equal(!!o, here);
@@ -158,6 +243,7 @@ test("a line hung near it is all it takes", () => {
   for (let seed = 1; seed < 9; seed++) {
     const s = start(5, seed);
     s.road = { w: 5, from: 0, till: Date.now() + 1e8 };
+    s.turn = turn("traveller");
     G.roadT = 0;
     tick(0.1);
     const o = about("traveller");
@@ -267,9 +353,7 @@ test("it never takes what would be a sad loss, and never comes before its turn",
   assert.ok(!comes("roach", { depth: 6 }), "near the surface");
   assert.ok(!comes("sturg"), "too big to swallow");
   assert.ok(!comes("mirror"), "a hidden kind");
-  assert.ok(!comes("roach", {}, (s) => (s.caught = 5)), "a new player");
-  assert.ok(!comes("roach", { prowl: 3 }), "not yet");
-  assert.equal(state.S.prowl, 2);
+  assert.ok(!comes("roach", { turn: false }), "not yet");
 });
 
 test("if the fish is lost, the Follower goes too", () => {
@@ -290,6 +374,7 @@ test("if the fish is lost, the Follower goes too", () => {
 test("visitors say where the Traveller is, and stop warning of the Follower once it is caught", () => {
   const s = start();
   s.road = { w: 4, from: 0, till: Date.now() + 1e8 };
+  s.turn = turn("traveller");
   const hear = () => {
     const all = new Set();
     for (let k = 0, said = []; k < 400; k++)
@@ -303,6 +388,9 @@ test("visitors say where the Traveller is, and stop warning of the Follower once
   assert.match(talk, /He never said why/);
   assert.doesNotMatch(talk, /undefined|[{}]/);
   s.sp.follower = { n: 1, best: 200, w: 1 };
+  s.turn.who = "follower";
+  assert.doesNotMatch(hear(), /Long Deep/);
+  s.turn.who = "traveller";
   s.road.from = Date.now() + 6e4;
   talk = hear();
   assert.doesNotMatch(talk, /Long Deep|He never said why/);
@@ -338,6 +426,7 @@ test("each has a question mark in the sketchbook until it has been met, and then
 test("the Traveller has been met once it is in the picture, and the Follower once it comes up", () => {
   const s = start(5);
   s.road = { w: 5, from: 0, till: Date.now() + 1e8 };
+  s.turn = turn("traveller");
   G.roadT = 0;
   tick(0.1);
   const o = about("traveller");
@@ -363,7 +452,9 @@ test("older saves are given what the myths need",  () => {
   const old = JSON.parse(JSON.stringify(state.S));
   delete old.road;
   delete old.post;
-  delete old.prowl;
+  delete old.turn;
+  old.prowl = 3; // from when each had a count of its own
   assert.ok(state.adopt(old));
-  assert.deepEqual([state.S.road.w, state.S.post, state.S.prowl], [-1, [], 7]);
+  assert.deepEqual([state.S.road.w, state.S.post, state.S.turn.wait], [-1, [], 45]);
+  assert.ok(!("prowl" in state.S));
 });
