@@ -266,7 +266,7 @@ function render() {
       return y >= -L && y <= H + L && o.x >= -L && o.x <= W + L && !disguised(o);
     }),
     looks = new Map(inView.filter((o) => !ownWay(o)).map((o) => [o, looksOf(o, w)]));
-  layOut([...looks.values()].filter((q) => !q.round).flatMap((q) => [q.shape, q.fish]), DPR);
+  layOut([...looks.values()].filter((q) => !q.round).flatMap((q) => [q.shape, q.fish]), DPR, true);
   for (const o of inView) {
     const y = sy + o.d * PPM,
       L = longOf(o),

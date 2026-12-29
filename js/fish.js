@@ -180,14 +180,37 @@ const tall = (f) =>
 // as going back and forth between two canvases is slow.
 const ACROSS = 0.86, // half the room one needs from end to end
   GAP = 2; // dots between two of them
-let tray = null;
+let tray = null,
+  held = [], // what is on it
+  paintedAt = 0;
+// The bodies move slowly enough that a sheet can do for two frames of a fast screen.
+const FRESH = 20; // milliseconds
 // A fish to be drawn at this strength. mode: color | flat
 const faint = (f, L, t, mode, col, pose, alpha) => ({ f, L, t, mode, col, pose, alpha });
-// Paint those that need it. `dots` is how many there are to a pixel.
-function layOut(all, dots) {
+// Paint those that need it. `dots` is how many there are to a pixel, and with `again` the last sheet will
+// do if it is fresh and has the same fish on it.
+function layOut(all, dots, again = false) {
   // A moonlit one in color is painted apart as it is.
   const some = all.filter((o) => o.alpha >= 0.02 && o.alpha <= 0.98 && !(o.f.lit && o.mode === "color"));
   if (!some.length) return;
+  const now = performance.now();
+  if (
+    again &&
+    now - paintedAt < FRESH &&
+    held.length === some.length &&
+    some.every((o, i) => {
+      const p = held[i];
+      return p.f === o.f && p.mode === o.mode && p.L === o.L && p.dots === dots;
+    })
+  ) {
+    some.forEach((o, i) => {
+      const { x, y, w, h } = held[i];
+      Object.assign(o, { x, y, w, h, dots });
+    });
+    return;
+  }
+  held = some;
+  paintedAt = now;
   let x = 0,
     y = 0,
     row = 0,
