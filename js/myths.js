@@ -9,6 +9,8 @@ import { R, pick } from "./util.js";
 // they are and where they have got to. What they do on the water is in prowl.js and got-away.js, and how
 // the Nothing hides is in hiding.js.
 export const myths = () => MYTHS.filter((f) => S.sp[f.id]);
+// Whether it has been met, caught or not. Until then its place in the book has only a question mark.
+export const met = (f) => !!(S.sp[f.id] || S.signs[f.id] || (f.id === "gotaway" && S.one.hooks.length));
 export const mythNew = () => myths().filter((f) => !S.sp[f.id].w);
 export const mythsOpen = () => S.open > 1 || myths().length > 0 || S.one.hooks.length > 0;
 // Those that go by only now and then. Nothing else comes for the hook while one of them is about.

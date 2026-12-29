@@ -10,7 +10,7 @@ import { copy, drawHiding, newCoat, nooks, putOn } from "./hiding.js";
 import { DISGUISE } from "./myth-art.js";
 import { save } from "./save.js";
 import { setHook } from "./game.js";
-import { FROM, guest, hideout, whereabouts } from "./myths.js";
+import { FROM, guest, hideout, met, whereabouts } from "./myths.js";
 import { toast, UI } from "./ui.js";
 
 /* ---------- The myths on the water ---------- */
@@ -21,10 +21,22 @@ export function arrive(id, d) {
   o.v = 16;
   return o;
 }
+// It has been seen for the first time, so the sketchbook has an outline of it from now on.
+export function sight(f) {
+  if (met(f)) return;
+  S.signs[f.id] = 1;
+  save();
+}
 
 /* ----- the Traveller ----- */
+// Whether it is in the picture. From far off its lantern shows.
+const inView = (o) => {
+  const y = SURF - G.cam + o.d * PPM;
+  return o.x > 10 && o.x < W - 10 && y > 40 && y < H - 60;
+};
 const QUIET = ["idle", "wait"];
 export function travelStep(dt) {
+  if (!met(BY.traveller) && G.fish.some((o) => o.f.id === "traveller" && inView(o))) sight(BY.traveller);
   if (!QUIET.includes(G.mode) || UI.open || G.fading || (G.roadT -= dt) > 0) return;
   G.roadT = 15;
   const { d0, d1 } = BY.traveller,
@@ -101,6 +113,7 @@ function appear(q) {
   Object.assign(o, { st: "trail", a: 0, dim: 0, rot: -0.5 * o.dir });
   q.o = o;
   place(o, 0.36, prey.x - o.dir * 90, prey.d + 4);
+  sight(o.f);
   A.note(62, { to: 55, a: 0.3, d: 1.8, g: 0.16 });
   if (!S.sp.follower) {
     UI.say = "Something is following it.";
@@ -288,6 +301,7 @@ export function hideStep(dt) {
   if (level && G.mode === "wait" && G.hung > 0.3 && !G.cur?.at) {
     o.nerve += dt;
     if (before < 0.4 && o.nerve >= 0.4) {
+      sight(o.f);
       A.note(1319, { a: 0.02, d: 0.5, g: 0.03 });
       say("Something over there just blinked.");
     }

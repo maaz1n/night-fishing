@@ -168,6 +168,17 @@ test("a legend does not come to look while it is about, nor does a lift bring an
   }
 });
 
+test("it has been met once it swims into the picture, hooked or not", () => {
+  const s = start();
+  wait();
+  until(it, 2);
+  assert.ok(!myths.met(BY.gotaway));
+  assert.ok(until(() => myths.met(BY.gotaway), 9) != null);
+  assert.ok(it().x > 0 && it().x < scene.W);
+  assert.equal(s.one.hooks.length, 0);
+  assert.equal(stored.signs.gotaway, 1);
+});
+
 test("bring the line up and it goes, and comes back to the next one", () => {
   const s = start();
   for (const mode of ["wait", "bite"]) {

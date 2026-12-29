@@ -819,6 +819,13 @@ button:focus-visible {
   font-size: 17px;
   line-height: 1.2;
 }
+/* A myth not met yet. As tall as the pictures, and the colour of their outlines */
+.fishb .unmet {
+  height: 84px;
+  font: 700 58px/84px var(--serif);
+  text-align: center;
+  color: #a9bccb;
+}
 /* Outlined until earned, then filled in */
 .mark {
   width: 17px;

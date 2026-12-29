@@ -94,6 +94,15 @@ With a simulated player who takes a third of a second to react and misreads thre
 
 ## In the sketchbook
 
-**Myths** is a book of its own at the top of Sketches, once a second water is open. Each has an empty place with an outline and one line, which says nothing about where or how. The Nothing has not even an outline. The rest is for the player, and people at the museum, to work out.
+**Myths** is a book of its own at the top of Sketches, once a second water is open. Each has an empty place with a question mark and one line, which says nothing about where or how. The rest is for the player, and people at the museum, to work out.
+
+Once a myth has been met, its outline takes the place of the question mark, whether or not it was hooked. `signs` in the save remembers it until it is caught.
+
+| Myth | Met when |
+| --- | --- |
+| The Traveller | It is in the picture, even if only its lantern shows. The message that it is going by is not enough. |
+| The Follower | It comes up behind a fish on the line |
+| The Nothing | Its eye opens to watch the hook |
+| The One That Got Away | It first swims into the picture. A save that has lost it a hook has met it. |
 
 Who they are and where the Traveller is are in `js/myths.js`, what they do on the water is in `js/prowl.js` and `js/got-away.js`, how the Nothing hides is in `js/hiding.js`, and how they look is in `js/myth-art.js`.

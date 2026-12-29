@@ -155,6 +155,16 @@ test("a still hook level with it is more than it can stand", () => {
   }
 });
 
+test("it has been met once it opens its eye to watch the hook", () => {
+  start();
+  found(18);
+  tick(5, still(14));
+  assert.ok(!myths.met(BY.nothing));
+  tick(1, still(18));
+  assert.ok(myths.met(BY.nothing));
+  assert.ok(!state.S.sp.nothing);
+});
+
 test("if the hook keeps moving it goes somewhere else", () => {
   start();
   const o = found(15);

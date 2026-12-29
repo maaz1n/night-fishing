@@ -55,7 +55,7 @@ import { paintPage, paintBlank } from "./passing-art.js";
 import { CARD_ICON, showPostcard } from "./postcard.js";
 import { catchPostcard } from "./postcard-art.js";
 import { tell } from "./intro.js";
-import { ALL_CARDS, ALL_WORN, CARDS, FLY, HIDEOUTS, WORN, cards, hideout, myths, mythNew, mythsOpen, told, worn } from "./myths.js";
+import { ALL_CARDS, ALL_WORN, CARDS, FLY, HIDEOUTS, WORN, cards, hideout, met, myths, mythNew, mythsOpen, told, worn } from "./myths.js";
 import { paintDisguise } from "./hiding.js";
 import { chart, paintRelic } from "./voyage-art.js";
 import { paintPlace } from "./skies.js";
@@ -793,12 +793,11 @@ const UI = {
       return;
     }
     if (this.open === "myths") {
-      // There is not even an outline of the Nothing.
       for (const cv of B.querySelectorAll("[data-myth]")) {
         const f = BY[cv.dataset.myth];
         // The outline of the One That Got Away has your hooks in it, once it has.
         const pose = f.id === "gotaway" && !S.sp[f.id] ? { power: 0.35, turn: 0, gulp: 0, blink: 0, hooks: S.one.hooks.length } : undefined;
-        if (S.sp[f.id] || !f.hides) paintInto(cv, f, !!S.sp[f.id], 1, 0.3, pose);
+        paintInto(cv, f, !!S.sp[f.id], 1, 0.3, pose);
       }
       return;
     }
@@ -934,7 +933,7 @@ const UI = {
       this.refresh();
     }
   },
-  // Those that belong to no water. An empty place says only that there is something to find, or not
+  // Those that belong to no water. An empty place has a question mark, and an outline once it has been met.
   myths(B) {
     $("sh").textContent = "Myths";
     const n = myths().length;
@@ -945,10 +944,11 @@ const UI = {
     }</p><div class="grid">${MYTHS.map((f) => {
       const e = S.sp[f.id],
         kept = f.id === "gotaway" ? S.one.hooks.length : 0,
-        art = `<canvas data-myth="${f.id}" aria-hidden="true"></canvas>`;
+        known = met(f),
+        art = known ? `<canvas data-myth="${f.id}" aria-hidden="true"></canvas>` : `<div class="unmet" aria-hidden="true">?</div>`;
       return e
         ? `<button class="fishb hid" data-f="${f.id}">${art}<b>${f.name}</b>${marks(f)}<span>${e.w ? "" : "New. "}${e.best} cm best${home(f.id) ? " · On display" : ""}</span></button>`
-        : `<div class="fishb blank">${art}<b>${f.hides ? "Nothing here" : kept ? "Not yet landed" : "Not yet seen"}</b><span>${KEEPS[kept] || f.wants}</span></div>`;
+        : `<div class="fishb blank">${art}<b>${kept ? "Not yet landed" : known ? "Not yet caught" : f.hides ? "Nothing here" : "Not yet seen"}</b><span>${KEEPS[kept] || f.wants}</span></div>`;
     }).join("")}</div><button class="wide alt" id="toBook" style="margin-top:18px">Back to sketchbook</button>`;
     B.querySelectorAll("button.fishb").forEach(
       (b) =>

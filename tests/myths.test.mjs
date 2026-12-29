@@ -308,6 +308,56 @@ test("visitors say where the Traveller is, and stop warning of the Follower once
   assert.doesNotMatch(talk, /Long Deep|He never said why/);
 });
 
+test("each has a question mark in the sketchbook until it has been met, and then an outline", () => {
+  const s = start(),
+    places = () => {
+      UI.myths(element("body"));
+      return element("body").innerHTML.split('<div class="grid">')[1].split(/(?=<(?:div|button) class="fishb)/);
+    };
+  assert.equal(places().length, MYTHS.length);
+  for (const place of places()) {
+    assert.match(place, /class="unmet"[^>]*>\?</);
+    assert.doesNotMatch(place, /<canvas/);
+  }
+  MYTHS.forEach((f, i) => {
+    s.signs[f.id] = 1;
+    assert.match(places()[i], new RegExp(`data-myth="${f.id}"`));
+    assert.match(places()[i], /Not yet caught/);
+    assert.equal(places().filter((p) => /unmet/.test(p)).length, MYTHS.length - i - 1);
+  });
+  // a save from before this, in which it already has a hook
+  s.signs = {};
+  s.one.hooks = [{ w: 0, at: 1e12 }];
+  assert.ok(myths.met(BY.gotaway));
+  assert.match(places()[3], /data-myth="gotaway".*Not yet landed/);
+  // and one that has been caught
+  s.sp.nothing = { n: 1, best: 30, w: 1 };
+  assert.match(places()[2], /data-myth="nothing".*The Nothing/);
+});
+
+test("the Traveller has been met once it is in the picture, and the Follower once it comes up", () => {
+  const s = start(5);
+  s.road = { w: 5, from: 0, till: Date.now() + 1e8 };
+  G.roadT = 0;
+  tick(0.1);
+  const o = about("traveller");
+  // the message alone is not enough
+  G.cam = 0;
+  Object.assign(o, { d: 24, x: 200 });
+  tick(0.5);
+  assert.ok(!myths.met(BY.traveller));
+  tick(5, () => {
+    Object.assign(G, { mode: "wait", hook: 14, cur: null, wait: 0 });
+    Object.assign(o, { d: 14, x: 200 });
+  });
+  assert.ok(s.signs.traveller);
+  start(2);
+  hook("roach");
+  assert.ok(!myths.met(BY.follower));
+  tick(1.6, steady(true));
+  assert.ok(about("follower") && myths.met(BY.follower));
+});
+
 test("older saves are given what the myths need",  () => {
   start();
   const old = JSON.parse(JSON.stringify(state.S));

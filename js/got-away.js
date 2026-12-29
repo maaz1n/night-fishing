@@ -7,7 +7,7 @@ import { floorAt, W } from "./scene.js";
 import { carry, facing, glide } from "./roam.js";
 import { save } from "./save.js";
 import { ESCAPES, gotLoose, guest } from "./myths.js";
-import { arrive } from "./prowl.js";
+import { arrive, sight } from "./prowl.js";
 import { lose, lureIn } from "./game.js";
 import { UI } from "./ui.js";
 
@@ -98,6 +98,7 @@ function circle(v, dt) {
   carry(o, dt);
   if (!v.told && o.x > 0 && o.x < W) {
     v.told = true;
+    sight(o.f);
     A.note(1760, { a: 0.02, d: 0.7, g: 0.035 });
     A.note(1661, { t: 0.2, a: 0.02, d: 0.9, g: 0.028 });
     say(S.sp.gotaway ? "It is back, hooks and all." : HERE[o.hooks], 3);

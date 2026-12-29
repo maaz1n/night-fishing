@@ -65,7 +65,7 @@ const fresh = () => ({
   lseen: [], // lures looked at in Gear, so the rest are marked new
   // for each hidden or rare kind not yet sketched, how many tries at it have brought something else
   hunt: {},
-  signs: {}, // the legends that have been seen going by, and not caught yet
+  signs: {}, // the legends and myths that have been seen, and not caught yet
   // the Night Journal: for each thing that has passed by, how many times (n), the water (loc) and the
   // time (at) it was first seen, whether joining in added a line (more), and whether it has been read
   journal: {},
