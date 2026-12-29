@@ -7,7 +7,7 @@ Each comic is the trip to a new water. It starts with something that happened in
 - **Start fishing** shows the opening on a new save. Finishing or skipping records the first night. Leaving halfway through offers it again next time.
 - **Waters** shows a comic when you buy passage to a new water. The fare, destination and gifts are saved together before the first panel. Return trips use the usual fade.
 - Tap the page or **Next** to advance. **Skip** or Escape returns to fishing. With reduced motion the whole page appears at once.
-- The last frame opens onto the live game. **Story** replays any unlocked page, including those unlocked in older saves. When you replay a different water, a still view of that place fills the last frame and the boat stays put. **Settings** also replays the opening.
+- The last frame opens onto the live game. **Your story** in Settings replays any unlocked page, including the opening and those unlocked in older saves. When you replay a different water, a still view of that place fills the last frame and the boat stays put.
 - Your first catch earns the painted feather. Glass Lake earns moon glass, and The Long Deep earns the two-moon flag. Existing saves get any missing gifts on load. Drifting bottles only hold coins.
 
 ## Continuing the story
@@ -21,4 +21,4 @@ For each new water, append a `page` to `journeys` in `js/story.js` in water orde
 - Draw a wide view and two details with the pens in `js/sketches.js`. Each drawing gets a short caption and a description for screen readers. Set the fourth entry of a detail to `true` to show the surface.
 - Give the fourth frame a caption and description. The game supplies the view, including during replay.
 
-The Story menu and replay use the unlocked water count. The comic after the crossing is `homecoming`. It unlocks with `S.cross` and stays after Aurora Sound in the list. The ferry’s three stops are listed separately in `FERRY_STOPS` in `js/data.js`. Adding a water leaves the old crossing, chart and tickets intact.
+The list in Settings uses the unlocked water count. The comic after the crossing is `homecoming`. It unlocks with `S.cross` and stays after Aurora Sound in the list. The ferry’s three stops are listed separately in `FERRY_STOPS` in `js/data.js`. Adding a water leaves the old crossing, chart and tickets intact.

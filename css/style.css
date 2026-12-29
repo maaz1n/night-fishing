@@ -560,7 +560,7 @@ button:focus-visible {
   right: 12px;
   bottom: 12px;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   background: #141c3dd9;
   border-radius: 22px 18px 24px 19px;
   padding: 6px;

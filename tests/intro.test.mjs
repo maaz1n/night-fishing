@@ -135,6 +135,17 @@ test("all unlocked pages can be replayed without travelling, spending or earning
   const { WATERS } = await import("../js/data.js");
   state.adopt({ v: 1, caught: 12, open: 3, loc: 1, rev: 4 });
   const body = element("body");
+  // Settings leads to the list, and the arrow leads back.
+  element("rs").firstChild = element("restart");
+  G.mode = "idle";
+  UI.show("set");
+  element("story").onclick();
+  assert.equal(UI.open, "story");
+  assert.equal(element("bBack").hidden, false);
+  element("bBack").onclick();
+  assert.equal(UI.open, "set");
+  assert.equal(element("bBack").hidden, true);
+  UI.close();
   UI.story(body);
   assert.equal(body.innerHTML.match(/data-story=/g).length, 3);
   tell(3);
@@ -174,5 +185,5 @@ test("every script is there offline", () => {
     assert.ok(sw.includes(`"js/${f}"`), f);
     assert.ok(html.includes(`"js/${f}"`), f);
   }
-  assert.doesNotMatch(sw + html, /js\/letters\.js|data-open="mail"/);
+  assert.doesNotMatch(sw + html, /js\/letters\.js|data-open="(mail|story)"/);
 });

@@ -4,7 +4,7 @@ A calm one-thumb fishing game for the browser, made for phones. Lower a line fro
 
 **[Play it here](https://maaz1n.github.io/night-fishing/)**. It can be installed to your home screen and works offline.
 
-Each new water opens with a short comic about the trip there. Skip it or replay it anytime under **Story**.
+Each new water opens with a short comic about the trip there. Skip it or replay it anytime from **Your story** in Settings.
 
 The sketchbook gives clues instead of depths for the rarer fish. Each water has its own way of fishing, and its rarest fish only come to that.
 

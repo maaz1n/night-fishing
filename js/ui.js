@@ -1120,8 +1120,16 @@ const UI = {
     chart($("chart"));
     B.querySelector("button").onclick = () => this.close();
   },
-  story(B) {
+  // y: how far down Settings was, to go back to
+  story(B, y = 0) {
     $("sh").textContent = "Your story";
+    const back = $("bBack");
+    back.hidden = false;
+    back.ariaLabel = "Back to Settings";
+    back.onclick = () => {
+      this.show("set");
+      B.scrollTop = y;
+    };
     const pages = chapters.slice(0, S.open).map((page, i) => ({ page, i, place: WATERS[i].name })),
       tips = [];
     // The crossing's page keeps its place when there are waters beyond it.
@@ -1155,10 +1163,10 @@ const UI = {
           ([k, l]) => `<button data-level="${k}" aria-pressed="${k === S.level}">${l.name}</button>`,
         )
         .join("")}</div></div>` +
+      `<div class="row"><div><h3 id="l-story">Your story</h3><p>Replay any comic you have seen</p></div><button class="buy alt" id="story" aria-describedby="l-story">Open</button></div>` +
       (cloudReady
         ? `<p class="lead" style="margin:16px 0">Your progress is saved to your account.</p>`
         : `<div class="backup"><h3>Backup</h3><p class="lead">${saveFailed ? "This browser is not saving your progress. Save a copy before you leave." : "Your progress is saved in this browser only. Save a copy to keep it safe or move it to another device."}</p><div id="bk"><button class="wide alt" id="bkS">Save a copy</button><button class="wide alt" id="bkR">Restore a copy</button><input type="file" id="bkF" accept=".json,application/json" hidden></div><p id="bkT" role="status"></p></div>`) +
-      `<div class="row"><div><h3>The opening</h3><p>Your first night in Lantern Cove</p></div><button class="buy alt" id="story">Watch</button></div>` +
       `<p style="margin-bottom:16px"><claude-share></claude-share></p><div id="rs"><button class="wide alt">Start over</button></div>`;
     B.querySelectorAll("[data-s]").forEach(
       (b) =>
@@ -1189,10 +1197,7 @@ const UI = {
     };
     $("vol").onchange = () => save();
     if (!cloudReady) this.backup();
-    $("story").onclick = () => {
-      this.close();
-      tell();
-    };
+    $("story").onclick = () => this.show("story", B.scrollTop);
     $("rs").firstChild.onclick = () => {
       $("rs").innerHTML =
         `<p style="margin-bottom:10px;font-weight:700">This clears your sketchbook, aquarium, coins and gear. It cannot be undone.</p><button class="wide" id="rY" style="background:#a33d3a">Clear everything</button><button class="wide alt" id="rN" style="margin-top:10px">Keep my progress</button>`;
