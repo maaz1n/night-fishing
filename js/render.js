@@ -1,7 +1,7 @@
 import { PPM, WATERS, CH2, styleOf } from "./data.js";
 import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix, calm } from "./util.js";
-import { drawFish, mouth, hangs, longOf } from "./fish.js";
+import { drawFaded, drawFaint, drawFish, faint, layOut, mouth, hangs, longOf } from "./fish.js";
 import { dressed } from "./looks.js";
 import { drawTurning, turning } from "./turn.js";
 import { drawRelic } from "./relics.js";
@@ -76,6 +76,47 @@ function light(d, x) {
     0,
     1,
   );
+}
+// These two are drawn in a way of their own.
+const ownWay = (o) => (o.f.id === "follower" && o.st !== "hooked") || o.f.id === "gotaway";
+// How one looks in the water `w`: a dark shape (`shape`, `under` strong) with some of its own colors showing
+// over it (`fish`, `over`)
+function looksOf(o, w) {
+  const hooked = o.st === "hooked",
+    li = hooked ? 1 : light(o.d, o.x),
+    kn = o.f.relic || !!S.sp[o.f.id],
+    dress = dressed(o, o.f, o.look),
+    own = hooked && G.shut > 0.5 ? shutIn(dress) : dress,
+    // Those that face us never turn, and one on the line goes where that takes it.
+    head = hooked ? null : o.head,
+    round = head != null && turning(head, o.tail),
+    T = o.beat ?? o.p,
+    dm = G.mode === "reel" && !hooked ? 0.4 : 1,
+    hid = o.cover || 0,
+    dk = S.loc === 4 && !hooked && !guest(o) ? clamp(li * 2.4, 0, 1) : 1,
+    under = o.a * dm * dk * lerp(1, 0.3, hid),
+    col = mix(w.sil, w.silD, clamp(o.d / 14, 0, 1)),
+    lit = hooked
+      ? kn
+        ? 1
+        : 0.75
+      : o.lit
+        ? 0.92
+        : kn
+          ? clamp(0.25 + li * 0.7, 0, 0.95)
+          : clamp((li - 0.45) * 0.7, 0, 0.4),
+    ca = o.a * dm * lit,
+    over = hid
+      ? ca * lerp(1, 0.12, hid)
+      : dk < 1
+        ? Math.max(ca * dk, o.f.o.glow ? 0.2 * o.a * dm : 0)
+        : ca,
+    L = longOf(o);
+  return {
+    own, head, round, T, dm, dk, under, over, col,
+    shape: faint(own, L, T, "flat", col, o.pose, under),
+    fish: faint(own, L, T, "color", null, o.pose, over),
+  };
 }
 function render() {
   const c = cx,
@@ -219,15 +260,18 @@ function render() {
     c.fillRect(G.hk - rad, hy - rad, rad * 2, rad * 2);
   }
   // fish
-  const ds = clamp(1 - 0, 0, 1);
-  for (const o of G.fish) {
+  const inView = G.fish.filter((o) => {
+      const y = sy + o.d * PPM,
+        L = longOf(o);
+      return y >= -L && y <= H + L && o.x >= -L && o.x <= W + L && !disguised(o);
+    }),
+    looks = new Map(inView.filter((o) => !ownWay(o)).map((o) => [o, looksOf(o, w)]));
+  layOut([...looks.values()].filter((q) => !q.round).flatMap((q) => [q.shape, q.fish]), DPR);
+  for (const o of inView) {
     const y = sy + o.d * PPM,
-      L = longOf(o);
-    if (y < -L || y > H + L || o.x < -L || o.x > W + L || disguised(o)) continue;
-    const li = o.st === "hooked" ? 1 : light(o.d, o.x),
-      kn = o.f.relic || !!S.sp[o.f.id],
-      own = dressed(o, o.f, o.look),
-      shape = o.st === "hooked" && G.shut > 0.5 ? shutIn(own) : own;
+      L = longOf(o),
+      look = looks.get(o),
+      own = look ? look.own : dressed(o, o.f, o.look);
     c.save();
     c.translate(o.x, y);
     if (o.rot) c.rotate(o.rot);
@@ -248,12 +292,9 @@ function render() {
       c.restore();
       continue;
     }
-    // Those that face us never turn, and one on the line goes where that takes it.
-    const head = o.st === "hooked" ? null : o.head,
-      face = head == null ? o.dir : Math.cos(head),
-      round = head != null && turning(head, o.tail);
+    const { head, round, T } = look,
+      face = head == null ? o.dir : Math.cos(head);
     if (!round && face < 0) c.scale(-1, 1);
-    const T = o.beat ?? o.p;
     if (o.st === "hooked") {
       const z = 1 + G.swell * 0.38;
       c.scale(
@@ -272,37 +313,15 @@ function render() {
       c.fillStyle = q;
       c.fillRect(-L, -L, L * 2, L * 2);
     }
-    const dm = G.mode === "reel" && o.st !== "hooked" ? 0.4 : 1;
-    const sp = o.st === "hooked" || guest(o),
-      hid = o.cover || 0,
-      dk = S.loc === 4 && !sp ? clamp(li * 2.4, 0, 1) : 1;
-    const under = o.a * dm * dk * lerp(1, 0.3, hid),
-      col = mix(w.sil, w.silD, clamp(o.d / 14, 0, 1));
-    if (under > 0.02 && !round) {
-      c.globalAlpha = under;
-      drawFish(c, shape, L, T, "flat", col, o.pose);
-    }
-    const ca =
-      o.lit && o.st !== "hooked"
-        ? o.a * dm * 0.92
-        : o.a *
-          dm *
-          (o.st === "hooked"
-            ? kn
-              ? 1
-              : 0.75
-            : kn
-              ? clamp(0.25 + li * 0.7, 0, 0.95)
-              : clamp((li - 0.45) * 0.7, 0, 0.4));
-    const cb = hid ? ca * lerp(1, 0.12, hid) : dk < 1 ? Math.max(ca * dk, o.f.o.glow ? 0.2 * o.a * dm : 0) : ca;
+    const { under, over, col, dm, dk } = look;
     if (round) {
-      if (Math.max(under, cb) > 0.02)
-        drawTurning(c, shape, L, T, o.pose, head, o.tail, DPR, { col, under, over: cb });
+      if (Math.max(under, over) > 0.02)
+        drawTurning(c, own, L, T, o.pose, head, o.tail, DPR, { col, under, over });
       // what else is drawn on it goes round with it
       c.scale(Math.sign(face) * Math.max(0.05, Math.abs(face)), 1);
-    } else if (cb > 0.02) {
-      c.globalAlpha = cb;
-      drawFish(c, shape, L, T, "color", null, o.pose);
+    } else {
+      drawFaint(c, look.shape);
+      drawFaint(c, look.fish);
     }
     if (o.f.hid && o.st !== "hooked") shimmer(c, o, L, t);
     if (o.f.id === "traveller") {
@@ -549,7 +568,7 @@ function swingIn(c, q, b, sy, t) {
   c.rotate(rot);
   c.scale(q.dir, 1);
   c.translate(-mx * L, -my * L);
-  drawFish(c, q.f, L, q.beat, "color", null, { power: 1.1 - 0.6 * u, turn: 0, gulp: 0.5, blink: 0 });
+  drawFaded(c, DPR, q.f, L, q.beat, "color", null, { power: 1.1 - 0.6 * u, turn: 0, gulp: 0.5, blink: 0 }, q.a);
   c.restore();
 }
 // A few points of light about a hidden kind, so there is something to notice before it has a name

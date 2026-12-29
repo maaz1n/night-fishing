@@ -1,5 +1,5 @@
 import { clamp } from "./util.js";
-import { coil, drawFish, halo } from "./fish.js";
+import { coil, drawFish, halo, tall } from "./fish.js";
 import { shine, solidOf } from "./moonlight.js";
 import { flank } from "./fins.js";
 import { POT } from "./finery.js";
@@ -11,13 +11,8 @@ import { MYTH_ART } from "./myth-art.js";
 // and the body is bent, so a turning fish shows its face and the tail follows the head.
 // Angles: 0 faces right, half a turn faces left and halfway between it looks out of the glass.
 
-// How much of the picture is used, for a length of one: this far to each side, and up and down
-// with room for the fins
+// How much of the picture is used, for a length of one: this far to each side
 const WIDE = 0.68;
-const tall = (f) =>
-  f.form === "fish"
-    ? Math.max(0.3, f.o.h + 0.27)
-    : { eel: 0.36, squid: 0.34, naut: 0.5 }[f.form] || 0.6;
 // Dots to a length of one. A picture is made at the next size up and then drawn smaller.
 const SIZES = [40, 56, 80, 112, 160, 224, 320];
 // Twice as many across, so edges stay smooth when the picture is squeezed

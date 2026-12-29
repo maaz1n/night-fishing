@@ -169,6 +169,72 @@ function drawFish(c, f, L, t, mode, col, pose) {
   if (f.lit && mode !== "flat") drawPearl(c, drawKind, f, L, t, pose, mode === "color");
   else drawKind(c, f, L, t, mode, col, pose);
 }
+// Half the room one needs above and below, for a length of one, with room for the fins
+const tall = (f) =>
+  f.form === "fish"
+    ? Math.max(0.3, f.o.h + 0.27)
+    : { eel: 0.36, squid: 0.34, naut: 0.5 }[f.form] || 0.6;
+/* ----- faint ones ----- */
+// Painted faintly, a fish would show its fins through its body. So a faint one is painted solid on a sheet
+// of its own and then faded as one picture. All of a frame's go on the sheet before any is taken off it,
+// as going back and forth between two canvases is slow.
+const ACROSS = 0.86, // half the room one needs from end to end
+  GAP = 2; // dots between two of them
+let tray = null;
+// A fish to be drawn at this strength. mode: color | flat
+const faint = (f, L, t, mode, col, pose, alpha) => ({ f, L, t, mode, col, pose, alpha });
+// Paint those that need it. `dots` is how many there are to a pixel.
+function layOut(all, dots) {
+  // A moonlit one in color is painted apart as it is.
+  const some = all.filter((o) => o.alpha >= 0.02 && o.alpha <= 0.98 && !(o.f.lit && o.mode === "color"));
+  if (!some.length) return;
+  let x = 0,
+    y = 0,
+    row = 0,
+    wide = Math.max(1024, tray?.width || 0);
+  for (const o of some) {
+    o.w = Math.ceil(ACROSS * 2 * o.L * dots);
+    o.h = Math.ceil(tall(o.f) * 2 * o.L * dots);
+    if (x && x + o.w > wide) {
+      x = 0;
+      y += row;
+      row = 0;
+    }
+    o.x = x;
+    o.y = y;
+    x += o.w + GAP;
+    row = Math.max(row, o.h + GAP);
+    wide = Math.max(wide, o.w);
+  }
+  const high = y + row;
+  tray ??= document.createElement("canvas");
+  const q = tray.getContext("2d");
+  if (tray.width < wide || tray.height < high) {
+    tray.width = wide;
+    tray.height = Math.max(tray.height, high);
+  }
+  q.setTransform(1, 0, 0, 1, 0, 0);
+  q.clearRect(0, 0, wide, high);
+  for (const o of some) {
+    q.setTransform(dots, 0, 0, dots, o.x + o.w / 2, o.y + o.h / 2);
+    drawFish(q, o.f, o.L, o.t, o.mode === "color" ? "paper" : o.mode, o.col, o.pose);
+    o.dots = dots;
+  }
+}
+function drawFaint(c, { f, L, t, mode, col, pose, alpha, x, y, w, h, dots }) {
+  if (alpha < 0.02) return;
+  c.globalAlpha = alpha;
+  if (!dots) return drawFish(c, f, L, t, mode, col, pose);
+  // The light around it is added to the water, so it goes straight on.
+  if (mode === "color") halo(c, f, L);
+  c.drawImage(tray, x, y, w, h, -w / dots / 2, -h / dots / 2, w / dots, h / dots);
+}
+// One by itself
+function drawFaded(c, dots, ...fish) {
+  const o = faint(...fish);
+  layOut([o], dots);
+  drawFaint(c, o);
+}
 function drawKind(c, f, L, t, mode, col, pose) {
   const o = f.o,
     flat = mode === "flat",
@@ -1197,9 +1263,8 @@ function paintInto(cv, f, known, scale = 1, t = 0.3, pose) {
   c.translate(x, y);
   if (known) {
     c.save();
-    c.globalAlpha = 0.16;
     c.translate(3, 4);
-    drawFish(c, f, L, t, "flat", "#1d2a4f", pose);
+    drawFaded(c, r, f, L, t, "flat", "#1d2a4f", pose, 0.16);
     c.restore();
     drawFish(c, f, L, t, f.lit ? "color" : "paper", null, pose);
   } else drawFish(c, f, L, t, "flat", "#a9bccb", pose);
@@ -1239,4 +1304,4 @@ const sizeOf = ({ f, q }) => f.px * (f.relic ? 1 : lerp(0.85, 1.15, q));
 // it has been seen, so its length catches up little by little.
 const longOf = (o) => o.long ?? sizeOf(o);
 
-export { coil, drawFish, halo, mouth, hangs, fitFish, paintInto, swimInto, sizeOf, longOf };
+export { coil, drawFaded, drawFaint, drawFish, faint, halo, layOut, tall, mouth, hangs, fitFish, paintInto, swimInto, sizeOf, longOf };
