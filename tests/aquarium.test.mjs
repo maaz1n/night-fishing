@@ -787,18 +787,23 @@ test("two requests stay open, need a new catch, pay once and bring presents", ()
   assert.equal(kinds.size, 9);
 });
 
-test("passing on a request keeps its present on offer, and Bea waits until she has written with Ansel", () => {
+test("passing on a request keeps its present on offer, and anybody may ask next", () => {
   sketch(16);
   S.open = 2;
   for (const id of ["perch", "goby", "sprat"]) keep(caught(id), 0);
   openAsks();
   S.aquarium.asks[0].gift = 9;
+  const asked = new Set();
   for (let n = 0; n < 200; n++) {
     assert.ok(passAsk(0));
     assert.equal(S.aquarium.asks[0].gift, 9);
-    assert.notEqual(S.aquarium.asks[0].who, "b");
+    asked.add(S.aquarium.asks[0].who);
+    assert.notEqual(S.aquarium.asks[0].who, S.aquarium.asks[1].who);
     assert.ok(S.aquarium.asks[0].n <= capacity(0));
   }
+  // everybody but the one at the other door, who has not moved
+  asked.add(S.aquarium.asks[1].who);
+  assert.deepEqual([...asked].sort(), ["a", "b", "k", "n", "p", "s"]);
   assert.equal(S.aquarium.asked, 0);
 });
 

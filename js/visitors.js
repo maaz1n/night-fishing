@@ -68,7 +68,7 @@ const asks = {
 // Everybody asks in their own words. {it} is what they want to see: a kind of fish, a water or a mood.
 const people = {
   a: {
-    name: "Ansel",
+    name: "An artist",
     one: [
       "I have drawn {it} three times from memory. The tail is still crooked.",
       "I would like to check something about {it}. It may take me some time.",
@@ -88,14 +88,14 @@ const people = {
     ],
   },
   b: {
-    name: "Bea",
+    name: "The baker",
     one: [
-      "I iced {it} on a cake and Ansel said it looked like a boot. I want to see who's right.",
+      "I iced {it} on a cake and the postman said it looked like a boot. I want to see who's right.",
       "I told a customer all about {it}. Now I'd better find out if any of it was true.",
     ],
     water: ["I'd have a row round {it} myself, but my knees won't hear of it."],
     glow: ["I'm up before the sun every day. It'd be nice if somebody else was lit."],
-    odd: ["Ansel only ever draws fish. Let's give him a fright."],
+    odd: ["I've done fish biscuits all week. Show me something that isn't one."],
     eel: ["I'm working on a new loaf. A long one. It needs a bit of wriggle."],
     small: ["I like a small thing done well. Ask anybody about my buns."],
     large: ["I've seen one look at me from under a boat. I'd like a wall in between this time."],
@@ -103,7 +103,7 @@ const people = {
     school: ["It's like the bakery on a Saturday, only they don't push."],
     thanks: [
       "Oh, that was worth shutting the shop for.",
-      "I've left a bun on the desk for you. Don't let Ansel have it.",
+      "I've left a bun on the desk for you. Don't let the postman have it.",
       "I laughed out loud. The fish didn't mind.",
     ],
   },
@@ -239,7 +239,7 @@ export function askWhere(a, near, w) {
 }
 // Only ask for species already sketched, and for groups the largest exhibit can hold. `beside` is
 // whoever is at the door already.
-export function newAsk({ known, open, bea, room, after, avoid = [], beside }) {
+export function newAsk({ known, open, room, after, avoid = [], beside }) {
   const mine = FISH.filter((f) => known(f.id)),
     options = [];
   // A request for an early water still pays something worth having later on.
@@ -274,7 +274,7 @@ export function newAsk({ known, open, bea, room, after, avoid = [], beside }) {
   const types = [...new Set(options.map((o) => o.t))],
     fresh = types.filter((t) => !avoid.includes(t)),
     type = pick(fresh.length ? fresh : types),
-    who = pick(["a", ...(bea ? ["b"] : []), "p", "s", "k", "n"].filter((w) => w !== beside));
+    who = pick(["a", "b", "p", "s", "k", "n"].filter((w) => w !== beside));
   const { worth, ...ask } = pick(options.filter((o) => o.t === type));
   return {
     ...ask,

@@ -606,7 +606,6 @@ function nextAsk(gift, k) {
   const ask = newAsk({
     known: (id) => !!S.sp[id],
     open: S.open,
-    bea: onRoute(),
     room: Math.max(...Object.keys(a.tanks).map((i) => capacity(+i))),
     after: a.serial,
     avoid: a.asks.map((q) => q.t).concat(a.lastAsk || []),

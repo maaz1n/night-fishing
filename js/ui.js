@@ -187,7 +187,7 @@ function crossingGoals() {
     ].filter(Boolean).join(" ");
     return `<div class="row"><div><h3>${w.name}</h3><p>${hint || "Complete"}</p></div></div>`;
   });
-  return `<h2 class="sec">The crossing</h2><p class="lead">Follow the lights at all three stops to dim your lantern in Aurora Sound.</p>${stops.join("")}`;
+  return `<h2 class="sec">The crossing</h2><p class="lead">Follow the lights through all three waters. Then dim your lantern in Aurora Sound so they can pass.</p>${stops.join("")}`;
 }
 
 const UI = {

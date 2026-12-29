@@ -27,7 +27,7 @@ const opening = [
   },
   {
     say: "Then you saw a notice.",
-    see: "A notice on the pier reads, “The Night Museum. We buy sketches of fish. All kinds welcome.” A little fish with a crooked tail marks the corner.",
+    see: "A notice on the pier reads, “The Night Museum. We buy sketches of fish. All kinds welcome.” A little fish is drawn in the corner.",
     pic: notice,
     at: [152, 122],
   },
