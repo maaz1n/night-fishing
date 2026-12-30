@@ -1,6 +1,7 @@
 import { PPM, WATERS, FERRY_STOPS, styleOf } from "./data.js";
 import { S, G } from "./state.js";
-import { clamp, lerp, TAU, mix, calm } from "./util.js";
+import { clamp, lerp, TAU, mix, calm, rng } from "./util.js";
+import { blend } from "./tank-brush.js";
 import { drawFaded, drawFaint, drawFish, faint, layOut, mouth, hangs, longOf } from "./fish.js";
 import { dressed } from "./looks.js";
 import { drawTurning, turning } from "./turn.js";
@@ -826,54 +827,153 @@ function streams(c, sy, t, off) {
   }
   c.globalAlpha = 1;
 }
+// The reeds that fish hide in. Each stand is laid out once from its number, so it is the same stand
+// every time the boat rows past: thick in the middle and thinning to the edges, most stems up through
+// the surface and some still growing, with a few narrow leaves rising off them. The back ones are dimmer.
+const STANDS = new Map();
+function standOf(k) {
+  let s = STANDS.get(k);
+  if (s) return s;
+  const rand = rng(7919 + k * 131),
+    stem = (back, i) => {
+      const short = rand() < (back ? 0.2 : 0.32),
+        blades = [];
+      for (let n = short || rand() < 0.45 ? 0 : rand() < 0.75 ? 1 : 2; n > 0; n--)
+        blades.push({
+          at: 0.2 + rand() * (short ? 0.4 : 0.65),
+          side: rand() < 0.5 ? -1 : 1,
+          long: 26 + rand() * 30,
+          p: rand() * TAU,
+        });
+      return {
+        back,
+        dx: (rand() + rand() - 1) * (back ? 54 : 44),
+        w: back ? 2 + rand() * 1.8 : 2.8 + rand() * 2.6,
+        // how far a short one reaches above the mud, in metres
+        rise: short ? 3 + rand() * 9 : 0,
+        lean: (rand() - 0.5) * (short ? 26 : 12),
+        tone: i % 4 === 1 ? 1 : 0,
+        p: rand() * TAU,
+        blades,
+      };
+    };
+  s = [...Array.from({ length: 7 }, (_, i) => stem(true, i)), ...Array.from({ length: 11 }, (_, i) => stem(false, i))];
+  STANDS.set(k, s);
+  return s;
+}
 function reeds(c, sy, t) {
-  const top = Math.max(-20, sy - 2);
-  const g = c.createLinearGradient(0, sy, 0, sy + 820);
-  g.addColorStop(0, "#5c9668");
-  g.addColorStop(0.5, "#2f6a54");
-  g.addColorStop(1, "#1d4a42");
-  const g2 = c.createLinearGradient(0, sy, 0, sy + 820);
-  g2.addColorStop(0, "#7dae68");
-  g2.addColorStop(1, "#2d6350");
-  const u = G.rus;
+  const top = Math.max(-20, sy - 2),
+    shade = (stops) => {
+      const g = c.createLinearGradient(0, sy, 0, sy + 820);
+      stops.forEach((color, i) => g.addColorStop(i / (stops.length - 1), color));
+      return g;
+    },
+    deep = WATERS[1].water[1],
+    // front stems, the lighter front stems, the back stems, and the blades
+    paint = [
+      shade(["#5c9668", "#2f6a54", "#1d4a42"]),
+      shade(["#7dae68", "#3f7a5a", "#2d6350"]),
+      shade([blend("#4a8460", deep, 0.45), blend("#2f6a54", deep, 0.5), blend("#1d4a42", deep, 0.55)]),
+      shade(["#78aa6a", "#3b7656", "#24564a"]),
+    ],
+    u = G.rus;
   stands().forEach(({ x: sx, k }) => {
-    if (u && u.k === k) {
+    const astir = u && u.k === k,
+      // where the rustle is, how far it has stirred (easing in, and out in its last second), and how
+      // hard it is pushing in this burst. Without motion it only parts the reeds.
+      cx = sx + ((astir && u.px) || 0),
+      rise = astir ? Math.min(1, (u.age || 0) / 0.35, u.l) : 0,
+      hit = astir && !calm ? (u.hit || 0) ** 1.4 : 0,
+      // how far the rustle moves a stem at x, at a height on the screen: away from it, and in a burst
+      // back and forth as well
+      stir = (x, y, i) => {
+        if (!rise) return 0;
+        const side = x - cx,
+          near = Math.exp(-((((y - sy) / PPM - u.d) / 1.7) ** 2) / 2);
+        return (
+          near *
+          rise *
+          ((side / 26) * Math.exp(-((side / 26) ** 2) / 2) * (4.5 + 4 * hit) +
+            Math.exp(-((side / 40) ** 2) / 2) * Math.sin(t * 19 + i * 1.7) * 5.5 * hit)
+        );
+      };
+    if (rise) {
       const gy = sy + u.d * PPM,
-        q = c.createRadialGradient(sx, gy, 4, sx, gy, 62);
+        r = 62 * (1 + 0.12 * hit),
+        q = c.createRadialGradient(cx, gy, 4, cx, gy, r);
       q.addColorStop(0, "rgba(240,232,150,.36)");
       q.addColorStop(1, "rgba(240,232,150,0)");
       c.fillStyle = q;
-      c.globalAlpha = Math.min(1, u.l);
-      c.fillRect(sx - 62, gy - 62, 124, 124);
+      c.globalAlpha = rise * (0.75 + 0.25 * hit);
+      c.fillRect(cx - r, gy - r, r * 2, r * 2);
       c.globalAlpha = 1;
     }
-    c.lineCap = "round";
     c.save();
-    aboveMud(c, sy, sx - 60, sx + 60);
-    for (let i = 0; i < 9; i++) {
-      const bx = sx + (i - 4) * 9.4 + Math.sin(i * 7.7 + k) * 3,
-        bot = Math.min(H + 20, sy + floorAt(bx) * PPM + 22);
-      if (bot < top) continue;
-      c.strokeStyle = i % 4 === 1 ? g2 : g;
-      c.lineWidth = 4 + ((i * 7) % 4);
-      c.beginPath();
-      c.lineCap = "butt";
-      for (let y = top; ; y += u && u.k === k && Math.abs((y - sy) / PPM - u.d) < 4 ? 18 : 44) {
-        const yy = Math.min(y, bot),
-          d = (yy - sy) / PPM,
-          sh =
-            u && u.k === k
-              ? Math.exp(-((d - u.d) ** 2) / 2.6) *
-                Math.sin(t * 21 + i * 1.7) *
-                6.5 *
-                Math.min(1, u.l)
-              : 0,
-          x = bx + Math.sin(d * 0.42 + t * 0.7 + i * 0.8) * 4.5 + sh;
-        yy === top ? c.moveTo(x, yy) : c.lineTo(x, yy);
-        if (yy >= bot) break;
+    aboveMud(c, sy, sx - 110, sx + 110);
+    standOf(k).forEach((o, i) => {
+      const bx = sx + o.dx,
+        floor = floorAt(bx),
+        bot = Math.min(H + 20, sy + floor * PPM + 22),
+        tip = o.rise && floor - o.rise > 1.5 ? sy + (floor - o.rise) * PPM : top;
+      if (bot < top || tip >= bot) return;
+      const mud = sy + floor * PPM,
+        // where the stem is at a height on the screen: planted in the mud, swaying more higher up, and
+        // pushed about where something rustles
+        at = (y) => {
+          const d = (y - sy) / PPM,
+            up = clamp((mud - y) / 240, 0, 1),
+            q = clamp((mud - y) / (mud - tip), 0, 1);
+          return bx + Math.sin(d * 0.42 + t * 0.7 + o.p) * 4.5 * up + o.lean * q * q + stir(bx, y, i);
+        },
+        // full stems narrow a little upwards, and those still growing come to a point
+        wide = (y) => {
+          const q = clamp((mud - y) / (mud - tip), 0, 1);
+          return o.w * (o.rise ? (1 - q) ** 0.6 : 1 - q * 0.3);
+        },
+        ys = [];
+      for (let y = tip; ; y += rise && Math.abs((y - sy) / PPM - u.d) < 5 ? 14 : 30) {
+        ys.push(Math.min(y, bot));
+        if (y >= bot) break;
       }
-      c.stroke();
-    }
+      c.fillStyle = paint[o.back ? 2 : o.tone];
+      c.beginPath();
+      ys.forEach((y, n) => (n ? c.lineTo : c.moveTo).call(c, at(y) - wide(y) / 2, y));
+      for (let n = ys.length - 1; n >= 0; n--) c.lineTo(at(ys[n]) + wide(ys[n]) / 2, ys[n]);
+      c.fill();
+      if (!o.back) {
+        // moonlight down one side, and the joints in the stem
+        c.strokeStyle = "rgba(214,236,190,.16)";
+        c.lineWidth = 1;
+        c.beginPath();
+        ys.forEach((y, n) => (n ? c.lineTo : c.moveTo).call(c, at(y) + wide(y) * 0.22, y));
+        c.stroke();
+        c.strokeStyle = "rgba(8,30,28,.32)";
+        c.beginPath();
+        for (let y = mud - 46 - (i % 3) * 13; y > tip + 12; y -= 64 + (i % 4) * 9) {
+          if (y > bot) continue;
+          const x = at(y),
+            h = wide(y) / 2 + 0.6;
+          c.moveTo(x - h, y);
+          c.lineTo(x + h, y + 1.4);
+        }
+        c.stroke();
+      }
+      // leaves, narrow, rising beside the stem and leaning out at the tip
+      c.fillStyle = paint[o.back ? 2 : o.tone];
+      for (const b of o.blades) {
+        const y = mud - (mud - tip) * b.at;
+        if (y < top - 40 || y > bot) continue;
+        const x = at(y),
+          bw = Math.max(1.1, wide(y) * 0.45),
+          ex = x + b.side * b.long * 0.5 + Math.sin(t * 0.9 + b.p) * 3 + stir(bx, y - b.long, i + 3) * 0.8,
+          ey = y - b.long;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.quadraticCurveTo(x + b.side * b.long * 0.08, y - b.long * 0.6, ex, ey);
+        c.quadraticCurveTo(x + b.side * (b.long * 0.08 - bw * 2.2), y - b.long * 0.55, x - b.side * bw, y - bw * 3);
+        c.fill();
+      }
+    });
     c.restore();
   });
   c.globalAlpha = 1;

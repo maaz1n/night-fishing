@@ -652,19 +652,7 @@ const A = {
         lp = c.createBiquadFilter(),
         g = mk(0, R(-0.4, 0.4)),
         L = R(5, 7);
-      s.buffer =
-        this.brownRef ||
-        (this.brownRef = (() => {
-          const n = c.sampleRate * 4,
-            b = c.createBuffer(1, n, c.sampleRate),
-            d = b.getChannelData(0);
-          let y = 0;
-          for (let i = 0; i < n; i++) {
-            y += 0.12 * (Math.random() * 2 - 1 - y);
-            d[i] = y;
-          }
-          return b;
-        })());
+      s.buffer = this.brown();
       s.loop = true;
       lp.type = "lowpass";
       lp.frequency.setValueAtTime(300, t);
@@ -716,6 +704,59 @@ const A = {
     gg.connect(this.sfx);
     os.start(n);
     os.stop(n + a + d + 0.05);
+  },
+  // Four seconds of soft, low noise, made once, for the surf and the reeds
+  brown() {
+    const c = this.ctx;
+    if (this.brownRef) return this.brownRef;
+    const n = c.sampleRate * 4,
+      b = c.createBuffer(1, n, c.sampleRate),
+      d = b.getChannelData(0);
+    let y = 0;
+    for (let i = 0; i < n; i++) {
+      y += 0.12 * (Math.random() * 2 - 1 - y);
+      d[i] = y;
+    }
+    return (this.brownRef = b);
+  },
+  // Something moving in the reeds for len seconds: a soft swish of leaves, and a bubble as it settles
+  rustle(len, side = 0) {
+    const c = this.ctx;
+    if (!c || !S.sound || c.state !== "running") return;
+    const n0 = c.currentTime,
+      to = this.pan(side, this.sfx),
+      d = len + 0.25,
+      src = c.createBufferSource(),
+      lp = c.createBiquadFilter(),
+      g = c.createGain();
+    src.buffer = this.brown();
+    src.loop = true;
+    lp.type = "lowpass";
+    lp.Q.value = 0.7;
+    lp.frequency.setValueAtTime(500, n0);
+    lp.frequency.linearRampToValueAtTime(R(1100, 1400), n0 + d * 0.35);
+    lp.frequency.linearRampToValueAtTime(400, n0 + d);
+    g.gain.setValueAtTime(0, n0);
+    g.gain.linearRampToValueAtTime(0.2, n0 + d * 0.3);
+    g.gain.linearRampToValueAtTime(0, n0 + d);
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(to);
+    src.start(n0, Math.random() * 3);
+    src.stop(n0 + d + 0.05);
+    const a = n0 + len * 0.8,
+      f = R(360, 480),
+      o = c.createOscillator(),
+      bg = c.createGain();
+    o.frequency.setValueAtTime(f, a);
+    o.frequency.exponentialRampToValueAtTime(f * 2.1, a + 0.07);
+    bg.gain.setValueAtTime(0, a);
+    bg.gain.linearRampToValueAtTime(0.07, a + 0.004);
+    bg.gain.exponentialRampToValueAtTime(0.0001, a + 0.07);
+    o.connect(bg);
+    bg.connect(to);
+    o.start(a);
+    o.stop(a + 0.1);
   },
   plop() {
     this.note(420, { to: 150, d: 0.16, g: 0.22 });

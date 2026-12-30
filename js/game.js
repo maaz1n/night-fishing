@@ -217,10 +217,25 @@ function waterStep(dt) {
       s = rustling();
     if (u && !s) G.rus = null;
     else if (u) {
+      // Something pushes through the reeds in bursts, stops, and pushes again a little way off. hit: how
+      // hard it is pushing, from 1 as a burst starts down to 0. dx: where in the stand it is, and px:
+      // where the reeds show it, catching up.
       u.l -= dt;
-      if (Math.random() < dt * 9)
+      u.age = (u.age || 0) + dt;
+      u.dx ??= 0;
+      u.px ??= u.dx;
+      u.hit = Math.max(0, (u.hit || 0) - dt / (u.long || 0.5));
+      u.px += (u.dx - u.px) * Math.min(1, dt * 3);
+      if ((u.next = (u.next ?? 0.25) - dt) <= 0 && u.l > 1.2) {
+        u.next = R(1.1, 2.4);
+        u.long = R(0.35, 0.6);
+        u.hit = 1;
+        u.dx = clamp(u.dx + R(-16, 16), -24, 24);
+        A.rustle(u.long, clamp(((s.x + u.dx) / W) * 2 - 1, -1, 1) * 0.6);
+      }
+      if (Math.random() < dt * (1.5 + 14 * u.hit))
         G.parts.push({
-          x: s.x + R(-20, 20),
+          x: s.x + u.px + R(-14, 14),
           y: u.d * PPM + R(-14, 14),
           vx: R(-14, 14),
           vy: R(-26, -8),
@@ -248,9 +263,7 @@ function waterStep(dt) {
           G.mode === "wait"
             ? clamp(G.hook + R(-4.5, 4.5), 2.2, low)
             : R(2.4, Math.max(2.5, Math.min(low, 13)));
-      G.rus = { k: to.k, d, l: 11 };
-      for (let i = 0; i < 4; i++)
-        A.note(R(700, 1100), { t: i * 0.07, d: 0.05, g: 0.03, type: "triangle" });
+      G.rus = { k: to.k, d, l: 11, dx: R(-18, 18), next: 0.25 };
     }
   }
 }
@@ -270,7 +283,7 @@ function lifted() {
       o = f && addFish(false, d, f);
     if (o) {
       G.techAt = G.t;
-      o.x = at;
+      o.x = at + (u.px || 0);
       o.a = 0.6;
       o.q = Math.max(o.q, Math.random());
       o.dir = o.x < G.hk ? 1 : -1;
