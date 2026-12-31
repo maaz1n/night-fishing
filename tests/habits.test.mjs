@@ -25,7 +25,7 @@ const { G } = state;
 const { UI } = await import("../js/ui.js");
 const game = await import("../js/game.js");
 const scene = await import("../js/scene.js");
-const { HABITS, holdsBack, clueTo } = await import("../js/habits.js");
+const { HABITS, REFUSALS, AWAY, holdsBack, clueTo } = await import("../js/habits.js");
 const { rng } = await import("../js/util.js");
 const { FISH, BY, WATERS } = await import("../js/data.js");
 const initial = structuredClone(G);
@@ -195,9 +195,11 @@ for (const f of FISH.filter((f) => f.r === 3)) {
     { way, at } = HABITS[id],
     d = at ? at[0] + 2 : Math.min(f.d0 + 8, f.d1);
   test(`${f.name} goes by the first time, and comes to its water's way of fishing after that`, () => {
+    // it has turned away as often as it may, so the way always works. Turning away is tested below.
     const meet = (seen, seed, trick) => {
-      const s = start(w, seed, 0.95),
-        o = legend(id, seen);
+      const s = start(w, seed, 0.95);
+      s.hunt[id] = REFUSALS;
+      const o = legend(id, seen);
       if (at) assert.ok(o.d >= at[0] && o.d <= at[1]);
       o.d = o.home = d;
       let came = false;
@@ -230,6 +232,50 @@ for (const f of FISH.filter((f) => f.r === 3)) {
     }
   });
 }
+
+test("a legend won over may turn away, but not more than twice, and comes round again after a while", () => {
+  let turned = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const s = start(0, seed, 0.95),
+      o = legend("master", 1);
+    o.spied = true;
+    hang(o.d);
+    let came = 0,
+      away = 0,
+      was = 0;
+    tick(120, () => {
+      if (o.st === "swim") Object.assign(o, { x: G.hk + 60, vx: 0 });
+      if (came) return;
+      if (G.cur === o) came = G.t;
+      const n = s.hunt.master || 0;
+      if (n > was) {
+        was = n;
+        away = G.t;
+        assert.ok(o.shy > 0 && !o.keen && !o.nerve);
+      }
+      // it keeps its distance while it is shy
+      if (away && G.t - away < AWAY - 0.5) assert.ok(G.cur !== o);
+    });
+    assert.ok(came, `${seed}`);
+    assert.ok(was <= REFUSALS, `${seed} ${was}`);
+    turned += was;
+  }
+  assert.ok(turned > 0);
+});
+
+test("the lift that a legend turns away from brings nothing else", () => {
+  const s = start(1, 1, 0.95);
+  s.hunt.gran = 0;
+  Math.random = () => 0.99;
+  const o = legend("gran", 1);
+  Object.assign(o, { spied: true, x: G.hk + 60 });
+  hang(o.d);
+  tick(1);
+  lift();
+  assert.equal(s.hunt.gran, 1);
+  assert.ok(G.cur !== o && o.shy > 0);
+  assert.ok(!G.cur || !G.cur.at);
+});
 
 test("a hook that moves puts off a legend that likes it still", () => {
   start(0, 3);

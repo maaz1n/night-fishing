@@ -34,11 +34,13 @@ Clues are a sentence long and say where to go more than what to do.
 ## Legends
 
 - The first time one is seen, for two and a half seconds, it only goes by. That puts a clue on its page. `signs` in the save remembers it.
-- After that it can be caught whenever its weather comes, and it always comes to the right thing.
-- The Harbour Master, the Winter Queen and the Sunken Sun want a hook within 2.5 m of their depth that hangs still for 5 seconds. They stop and shine more while they look, and nothing else takes the hook.
+- After that it can be caught whenever its weather comes, and it comes to the right thing, though not always at once (see below).
+- The Harbour Master, the Winter Queen and the Sunken Sun want a hook within 2.5 m of their depth that hangs still for 5 seconds. They stop while they look, and nothing else takes the hook.
 - Grandmother Pike and the Moon's Twin come to one lift within 4 m of their depth.
 - The Lamplighter, the Bell Keeper and the Ferryman come when a flower, a window or the ribbon is used within 8 m of their depth. Windows light up beside the Bell Keeper, and the Ferryman brings the ribbon with it.
 - Until it is caught, the message about it does not give a depth. Its weather comes at least every second time the weather changes.
+- It does not shine to show where it is. It only shines while it takes an interest in the hook, growing brighter as it looks, so the light says the player is doing the right thing. Before that it is a shape in the dark like any other fish, and the gap other fish leave around it gives it away.
+- Even won over, it takes the hook 35% of the time. Otherwise it turns away at the last moment and keeps its distance for 18 seconds, and a lift it turns away from brings nothing else. It never turns away more than twice, so the third time is sure. `hunt` in the save counts the times, as it does for rare kinds, so this carries over to its next weather.
 
 ## Opening the next water
 
@@ -46,6 +48,6 @@ Each water has six common and uncommon kinds. The number of sketches each water 
 
 ## How long it takes
 
-In a simulation, a player with good reactions who did only what each water's line says took a median of 7 to 12 minutes to catch all eight kinds in a water, with a few runs over 20. The first six took 3 to 6. Most of the rest goes on the legend, whose weather has to come twice. Someone who never used the way of a water did not catch its rare kind or its legend, unless by drifting into a flower's light or the ribbon.
+In a simulation, a player with good reactions who did only what each water's line says took a median of 7 to 12 minutes to catch all eight kinds in a water, with a few runs over 20. The first six took 3 to 6. Most of the rest goes on the legend, whose weather has to come twice. Those figures are from before a legend could turn away, which adds up to two waits of 18 seconds and another go at its way. Someone who never used the way of a water did not catch its rare kind or its legend, unless by drifting into a flower's light or the ribbon.
 
 The clues and rules are in `js/habits.js`. The tests are in `tests/habits.test.mjs`.

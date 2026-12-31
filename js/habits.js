@@ -144,12 +144,29 @@ export function habitStep(dt) {
 }
 // At the hook already, or too rare a visitor to be pushed aside
 const taken = () => G.cur && (G.cur.at || guest(G.cur) || G.cur.f.hid);
+// Even won over it may turn away at the last moment, as a rare kind may not come, but never more than
+// REFUSALS times in a row. Then it keeps its distance for a while and comes round again. `hunt` in the
+// save counts the times, so one that was promised is still promised in its next weather.
+export const NERVE = 0.35, // the chance it takes the hook
+  REFUSALS = 2,
+  AWAY = 18; // seconds
+function decide(o) {
+  const n = S.hunt[o.f.id] || 0;
+  if (n >= REFUSALS || Math.random() < NERVE) return true;
+  S.hunt[o.f.id] = n + 1;
+  save();
+  Object.assign(o, { nerve: 0, keen: 0, v: 16, shy: AWAY, dir: o.x < G.hk ? -1 : 1 });
+  A.note(98, { to: 74, a: 0.2, d: 1.2, g: 0.1 });
+  say("It turned away at the last moment.");
+  return false;
+}
 // Returns the legend when it has made up its mind
 export function persuaded() {
   const o = shadow();
   if (!o || !(o.nerve >= PATIENCE) || taken()) return null;
-  if (G.cur) G.cur.st = "swim";
   o.nerve = 0;
+  if (!decide(o)) return null;
+  if (G.cur) G.cur.st = "swim";
   return o;
 }
 // While it is making it up, nothing else comes to the hook
@@ -160,10 +177,11 @@ export function considering() {
   G.cur = null;
   return true;
 }
-// This water's way has been used near a legend that likes it
+// This water's way has been used near a legend that likes it. false: it turned away.
 function keen(way) {
   const o = shadow();
   if (!o?.spied || wayOf(o) !== way || !near(o)) return null;
+  if (!decide(o)) return false;
   o.keen = 1;
   o.dir = o.x < G.hk ? 1 : -1;
   G.ring = 1;
@@ -173,13 +191,15 @@ function keen(way) {
   return o;
 }
 // A flower's light, a window or the ribbon has been used
-export const leader = () => keen("light");
-// The hook has been lifted. true: it has been answered.
+export const leader = () => keen("light") || null;
+// The hook has been lifted. true: it has been answered, even if only by a legend turning away.
 export function stirred() {
   if (taken()) return false;
+  const big = keen("lift");
+  if (big === false) return true;
   const deep = S.loc === 4,
     ready = !(G.jigCd > 0),
-    o = keen("lift") || (deep && ready && arrive(won()));
+    o = big || (deep && ready && arrive(won()));
   if (!o) return false;
   if (G.cur) G.cur.st = "swim";
   if (deep) {
