@@ -4,7 +4,7 @@ import { clamp, lerp, TAU, mix, calm, rng } from "./util.js";
 import { blend } from "./tank-brush.js";
 import { drawFaded, drawFaint, drawFish, faint, layOut, mouth, hangs, longOf } from "./fish.js";
 import { dressed } from "./looks.js";
-import { drawTurning, turning } from "./turn.js";
+import { drawTurning, freshen, turning } from "./turn.js";
 import { drawRelic } from "./relics.js";
 import { drawLure } from "./lures.js";
 import { lanternGlow, lanternPole, lemonTree, flag, stringLights, starRope } from "./boat-art.js";
@@ -78,6 +78,11 @@ function light(d, x) {
     1,
   );
 }
+// The pictures of those on their way round, how many milliseconds a frame may spend on new ones, and how
+// fine they are. They are only seen for a moment, so they need not be as sharp as the rest.
+const bent = new Map(),
+  SPARE = 3,
+  ROUGH = 0.7;
 // These two are drawn in a way of their own.
 const ownWay = (o) => (o.f.id === "follower" && o.st !== "hooked") || o.f.id === "gotaway";
 // How one looks in the water `w`: a dark shape (`shape`, `under` strong) with some of its own colors showing
@@ -267,7 +272,19 @@ function render() {
       return y >= -L && y <= H + L && o.x >= -L && o.x <= W + L && !disguised(o);
     }),
     looks = new Map(inView.filter((o) => !ownWay(o)).map((o) => [o, looksOf(o, w)]));
-  layOut([...looks.values()].filter((q) => !q.round).flatMap((q) => [q.shape, q.fish]), DPR, true);
+  const painted = layOut([...looks.values()].filter((q) => !q.round).flatMap((q) => [q.shape, q.fish]), DPR, true);
+  freshen(
+    bent,
+    [...looks]
+      .filter(([o, q]) => q.round && o.f.form !== "ray" && Math.max(q.under, q.over) > 0.02)
+      .map(([o, q]) => ({
+        who: o, f: q.own, L: longOf(o), t: q.T, pose: o.pose, head: q.head, tail: o.tail, seen: true,
+      })),
+    DPR * ROUGH,
+    SPARE,
+    // not in the same frame as the faint ones, if that can be helped
+    painted ? 40 : 20,
+  );
   for (const o of inView) {
     const y = sy + o.d * PPM,
       L = longOf(o),
@@ -317,7 +334,7 @@ function render() {
     const { under, over, col, dm, dk } = look;
     if (round) {
       if (Math.max(under, over) > 0.02)
-        drawTurning(c, own, L, T, o.pose, head, o.tail, DPR, { col, under, over });
+        drawTurning(c, own, L, T, o.pose, head, o.tail, DPR, { col, under, over }, bent.get(o));
       // what else is drawn on it goes round with it
       c.scale(Math.sign(face) * Math.max(0.05, Math.abs(face)), 1);
     } else {

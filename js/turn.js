@@ -364,8 +364,8 @@ function bendOne(f, k, t, pose, head, tail, paint, sheet = desk(k)[1]) {
 // sight first, and of those the one that has waited longest. They all still move every time.
 const SPARE = 9; // milliseconds
 // `all` is { who, f, L, t, pose, head, tail, seen } for each one on its way round, and `kept` a Map that
-// holds their pictures from one painting to the next.
-export function freshen(kept, all, dots, spare = SPARE) {
+// holds their pictures from one painting to the next. One younger than `fresh` milliseconds will do as it is.
+export function freshen(kept, all, dots, spare = SPARE, fresh = 0) {
   const start = performance.now(),
     here = new Set(all.map((o) => o.who)),
     free = [];
@@ -384,6 +384,7 @@ export function freshen(kept, all, dots, spare = SPARE) {
   for (const o of waiting) {
     // One that has just begun has no picture yet
     if (!o.first && done && performance.now() - start > spare) break;
+    if (!o.first && start - o.own.at < fresh) break;
     let sheet = o.own?.k === o.k ? o.own.sheet : null;
     if (!sheet) {
       const n = free.findIndex((own) => own.k === o.k);

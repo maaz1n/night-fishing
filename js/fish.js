@@ -188,7 +188,7 @@ const FRESH = 20; // milliseconds
 // A fish to be drawn at this strength. mode: color | flat
 const faint = (f, L, t, mode, col, pose, alpha) => ({ f, L, t, mode, col, pose, alpha });
 // Paint those that need it. `dots` is how many there are to a pixel, and with `again` the last sheet will
-// do if it is fresh and has the same fish on it.
+// do if it is fresh and has the same fish on it. Returns true if it painted them.
 function layOut(all, dots, again = false) {
   // A moonlit one in color is painted apart as it is.
   const some = all.filter((o) => o.alpha >= 0.02 && o.alpha <= 0.98 && !(o.f.lit && o.mode === "color"));
@@ -243,6 +243,7 @@ function layOut(all, dots, again = false) {
     drawFish(q, o.f, o.L, o.t, o.mode === "color" ? "paper" : o.mode, o.col, o.pose);
     o.dots = dots;
   }
+  return true;
 }
 function drawFaint(c, { f, L, t, mode, col, pose, alpha, x, y, w, h, dots }) {
   if (alpha < 0.02) return;
