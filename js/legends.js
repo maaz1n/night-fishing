@@ -6,6 +6,7 @@ import { thread, wash } from "./finery.js";
 // as it does the ones in finery.js. `over` comes last of all, on top of the eye.
 
 const INK = "#1a1d38",
+  GOLD = "#e9c46a",
   WHITE = { C: () => "#fff" },
   DARK = { C: () => INK };
 const oval = (c, x, y, a, b = a, turn = 0) => {
@@ -417,115 +418,253 @@ const master = {
 };
 
 /* ----- Grandmother Pike ----- */
-// The edge of her shawl, from her neck at 0 down to its point and up again to her back at 1
-const hem = (u) => {
-  const n = 1 - u;
-  return [
-    n ** 3 * 0.16 + 3 * n * n * u * 0.19 - 3 * n * u * u * 0.17 - u ** 3 * 0.18,
-    -0.2 * (n ** 3 + u ** 3) + 3 * n * u * 0.16,
-  ];
+// Old, but not dressed up: a round mark about her eye, and looped edges to her fins.
+// Her outline, as curves from the tip of her lower jaw to her tail: over her back, and under her
+// belly. She has the flat bill of a pike, which the body most fish share cannot have.
+const PIKE = [
+  [
+    [[0.53, 0.017], [0.524, 0.004], [0.513, 0], [0.505, -0.004]],
+    [[0.505, -0.004], [0.508, -0.02], [0.492, -0.028], [0.465, -0.032]],
+    [[0.465, -0.032], [0.415, -0.039], [0.365, -0.058], [0.318, -0.076]],
+    [[0.318, -0.076], [0.25, -0.102], [0.15, -0.125], [0.02, -0.125]],
+    [[0.02, -0.125], [-0.13, -0.125], [-0.22, -0.07], [-0.33, -0.04]],
+  ],
+  [
+    [[0.53, 0.017], [0.532, 0.046], [0.46, 0.051], [0.4, 0.063]],
+    [[0.4, 0.063], [0.3, 0.084], [0.19, 0.1275], [0.03, 0.1275]],
+    [[0.03, 0.1275], [-0.12, 0.1275], [-0.22, 0.062], [-0.33, 0.04]],
+  ],
+];
+// `dy` is how far down to draw it
+const pike = (c, dy = 0) => {
+  const [over, under] = PIKE,
+    to = (...points) => c.bezierCurveTo(...points.flatMap(([x, y]) => [x, y + dy]));
+  c.moveTo(0.53, 0.017 + dy);
+  for (const [, a, b, end] of over) to(a, b, end);
+  c.lineTo(-0.33, 0.04 + dy);
+  for (const [start, a, b] of [...under].reverse()) to(b, a, start);
+  c.closePath();
 };
-const grandmother = {
-  side: (c, k) => paddle(c, k, "f", k.o.b),
-  eye: [0.292, -0.043, 0.029],
-  coat(c, k) {
-    const { h } = k;
-    // pale dashes in rows, as pike have
-    c.beginPath();
-    for (let row = 0; row < 4; row++)
-      for (let i = 0; i < 11; i++) {
-        const x = 0.235 - i * 0.053 - (row % 2) * 0.026,
-          y = -h * 0.66 + row * h * 0.25 + Math.max(0, -x - 0.05) * (0.22 - row * 0.09);
-        oval(c, x, y, 0.014, 0.0055, 0.12);
-      }
-    wash(c, k, "a", 0.85);
-    // her shawl
-    const edge = () => {
+// Light along her back or shade under her belly: all of her but what the same shape covers, moved
+const pikeEdge = (c, color, alpha, dy) => {
+  c.beginPath();
+  c.rect(-1, -1, 2, 2);
+  pike(c, dy);
+  const whole = c.globalAlpha;
+  c.globalAlpha = whole * alpha;
+  c.fillStyle = color;
+  c.fill("evenodd");
+  c.globalAlpha = whole;
+};
+// The fin on her back at -1, or the one below at 1. Its far edge is `n` loops, from its tip to its
+// heel, with a pale line inside them and a dot in each.
+function loopedFin(c, k, side, { root, tip, bow, heel, end, n }) {
+  const between = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u),
+    far = (u) => between(between(tip, bow, u), between(bow, heel, u), u),
+    // part of the way from her body to the far edge
+    at = (u, out) => between(between(root, end, u), far(u), out),
+    path = () => {
       c.beginPath();
-      for (let i = 0; i <= 24; i++) c.lineTo(...hem(i / 24));
+      c.moveTo(...root);
+      c.quadraticCurveTo(
+        (root[0] + tip[0]) / 2 + 0.03,
+        (root[1] + tip[1]) / 2 + side * 0.03,
+        ...tip,
+      );
+      for (let i = 0; i < n; i++) {
+        const [ax, ay] = far(i / n),
+          [bx, by] = far((i + 1) / n);
+        c.quadraticCurveTo(
+          (ax + bx) / 2 + side * (by - ay) * 0.75,
+          (ay + by) / 2 - side * (bx - ax) * 0.75,
+          bx,
+          by,
+        );
+      }
+      c.quadraticCurveTo((heel[0] + end[0]) / 2 + 0.01, (heel[1] + end[1]) / 2, ...end);
+      c.closePath();
     };
-    edge();
+  path();
+  wash(c, k, "f", 1);
+  if (k.flat) return;
+  c.save();
+  c.clip();
+  c.beginPath();
+  for (let i = 0; i < 9; i++) {
+    c.moveTo(...at(i / 8, 0));
+    c.lineTo(...at(i / 8, 1.1));
+  }
+  thread(c, INK, 0.0055, 0.2);
+  c.beginPath();
+  for (let i = 0; i < 17; i++) c.lineTo(...at(i / 16, 0.8));
+  thread(c, k.o.a, 0.006, 0.85);
+  c.beginPath();
+  for (let i = 0; i < n; i++) oval(c, ...at((i + 0.5) / n, 0.93), 0.007);
+  wash(c, k, "a", 0.95);
+  c.restore();
+}
+const grandmother = {
+  eye: [0.296, -0.04, 0.027],
+  edges: PIKE,
+  body(c) {
+    c.beginPath();
+    pike(c);
+  },
+  tail(c, k) {
+    // where the loops meet, from the top to the middle
+    const ends = [
+        [-0.226, 0.135],
+        [-0.205, 0.094],
+        [-0.178, 0.056],
+        [-0.16, 0.019],
+      ],
+      loops = [...ends.map(([x, y]) => [x, -y]), ...ends.reverse()];
+    c.beginPath();
+    c.moveTo(0.04, -0.034);
+    c.bezierCurveTo(-0.05, -0.045, -0.11, -0.13, -0.19, -0.168);
+    c.quadraticCurveTo(-0.232, -0.175, ...loops[0]);
+    for (let i = 1; i < loops.length; i++) {
+      const [ax, ay] = loops[i - 1],
+        [bx, by] = loops[i];
+      c.quadraticCurveTo((ax + bx) / 2 - 0.03, (ay + by) / 2, bx, by);
+    }
+    c.quadraticCurveTo(-0.232, 0.175, -0.19, 0.168);
+    c.bezierCurveTo(-0.11, 0.13, -0.05, 0.045, 0.04, 0.034);
     c.closePath();
-    c.fillStyle = k.o.f;
-    c.fill();
+    wash(c, k, "f", 1);
+    if (k.flat) return;
     c.save();
     c.clip();
-    // knitted in diamonds, with a flower in every other one
     c.beginPath();
-    for (let i = -6; i < 7; i++) {
-      c.moveTo(i * 0.056 - 0.2, -0.2);
-      c.lineTo(i * 0.056 + 0.2, 0.2);
-      c.moveTo(i * 0.056 + 0.2, -0.2);
-      c.lineTo(i * 0.056 - 0.2, 0.2);
+    for (let i = -4; i <= 4; i++) {
+      c.moveTo(0.02, i * 0.006);
+      c.quadraticCurveTo(-0.08, i * 0.016, -0.26, i * 0.042);
     }
-    thread(c, k.o.b, 0.006, 0.5);
+    thread(c, INK, 0.0055, 0.2);
     c.beginPath();
-    for (let i = -4; i < 5; i++)
-      for (let j = -3; j < 3; j++) oval(c, i * 0.056, 0.028 + j * 0.056, 0.0085);
-    wash(c, k, "b", 0.8);
+    c.moveTo(-0.225, -0.17);
+    c.quadraticCurveTo(-0.087, 0, -0.225, 0.17);
+    thread(c, k.o.a, 0.006, 0.85);
+    c.beginPath();
+    for (let i = 1; i < loops.length; i++)
+      oval(c, (loops[i - 1][0] + loops[i][0]) / 2 + 0.002, (loops[i - 1][1] + loops[i][1]) / 2, 0.007);
+    wash(c, k, "a", 0.95);
     c.restore();
-    edge();
-    thread(c, k.o.b, 0.01);
+  },
+  fins(c, k) {
+    const stir = k.w * 0.008;
+    loopedFin(c, k, -1, {
+      root: [-0.02, -0.09],
+      tip: [-0.085, -0.205 + stir],
+      bow: [-0.2, -0.235],
+      heel: [-0.255, -0.125 + stir],
+      end: [-0.24, -0.03],
+      n: 6,
+    });
+    loopedFin(c, k, 1, {
+      root: [-0.07, 0.085],
+      tip: [-0.13, 0.185 - stir],
+      bow: [-0.22, 0.205],
+      heel: [-0.265, 0.115 - stir],
+      end: [-0.24, 0.03],
+      n: 5,
+    });
+  },
+  coat(c, k) {
+    c.beginPath();
+    c.moveTo(0.6, 0.012);
+    c.lineTo(0.42, 0.018);
+    c.bezierCurveTo(0.25, 0.05, 0, 0.065, -0.36, 0.012);
+    c.lineTo(-0.36, 0.5);
+    c.lineTo(0.6, 0.5);
+    c.closePath();
+    wash(c, k, "b", 1);
+    // the shadows of reeds down her side, which is how a pike hides
+    c.beginPath();
+    for (let i = 0; i < 12; i++) {
+      const x = 0.2 - i * 0.045,
+        tip = x - 0.035 - (i % 3) * 0.008,
+        low = 0.03 + ((i * 7) % 5) * 0.012 - Math.abs(i - 4) * 0.004,
+        middle = (low - 0.16) / 2 + 0.01;
+      c.moveTo(x - 0.0115, -0.16);
+      c.quadraticCurveTo((x + tip) / 2 - 0.01, middle, tip, low);
+      c.quadraticCurveTo((x + tip) / 2 + 0.013, middle, x + 0.0115, -0.16);
+    }
+    wash(c, { C: () => "#1b4526" }, "", 0.34);
+    c.beginPath();
+    for (let i = 0; i < 11; i++)
+      oval(c, 0.172 - i * 0.045, -0.035 + ((i * 5) % 3) * 0.014, 0.011, 0.005, 0.3);
+    wash(c, k, "a", 0.9);
+    pikeEdge(c, "#fff", 0.15, 0.013);
+    pikeEdge(c, INK, 0.11, -0.014);
   },
   face(c, k) {
-    gillAt(c, 0.236, 0.07, k.gulp);
-    // a long jaw, and a knowing smile at the end of it
-    smile(c, [nose(k) - 0.028, 0.017], [0.42, 0.035], [0.355, 0.012], k.gulp);
+    const { gulp } = k,
+      [x, y, r] = grandmother.eye;
+    gillAt(c, 0.23, 0.085, gulp);
+    // a long mouth, turned up at its corner
     c.beginPath();
-    oval(c, 0.345, -0.006, 0.02, 0.011);
-    wash(c, k, "f", 0.35);
+    c.moveTo(0.516, 0.008);
+    c.bezierCurveTo(0.46, 0.012 + gulp * 0.04, 0.395, 0.034 + gulp * 0.03, 0.347, 0.011);
+    if (gulp > 0.02) wash(c, DARK, "", 0.7);
+    thread(c, INK, 0.011, 0.6);
+    c.beginPath();
+    oval(c, 0.462, -0.018, 0.006, 0.0035, 0.1);
+    wash(c, DARK, "", 0.5);
+    // The round mark is clear like glass inside, and two more lead back to those on her side.
+    c.beginPath();
+    c.arc(x, y, r * 1.62, 0, TAU);
+    wash(c, WHITE, "", 0.2);
+    thread(c, GOLD, 0.0088);
+    c.beginPath();
+    oval(c, 0.236, -0.046, 0.0085, 0.0042, 0.1);
+    oval(c, 0.208, -0.041, 0.0085, 0.0042, 0.2);
+    wash(c, { C: () => GOLD }, "", 1);
   },
-  top(c, k) {
-    // the fringe of her shawl
-    if (!k.flat) {
-      c.beginPath();
-      for (let i = 0; i < 14; i++) {
-        const [x, y] = hem(0.24 + i * 0.041);
-        c.moveTo(x, y - 0.004);
-        c.lineTo(x - 0.004 + k.w * 0.006, y + 0.026);
-      }
-      thread(c, k.o.f, 0.009);
-    }
-    // her hair is up, with a reed through it
-    const y = -k.h * 0.8;
+  side(c, k) {
     c.beginPath();
-    c.moveTo(0.075, y - 0.092);
-    c.lineTo(0.235, y - 0.008);
-    thread(c, k.C("c"), 0.011);
-    c.beginPath();
-    c.moveTo(0.048, y - 0.106);
-    c.lineTo(0.092, y - 0.083);
-    thread(c, k.flat ? k.C("f") : "#6b442f", 0.028);
-    c.beginPath();
-    oval(c, 0.205, y + 0.002, 0.07, 0.034, 0.2);
-    oval(c, 0.158, y - 0.038, 0.041, 0.037);
-    c.fillStyle = k.flat ? k.C("f") : "#f2f0e6";
-    c.fill();
+    c.moveTo(0.135, 0.022);
+    c.bezierCurveTo(0.06, 0.022, -0.01, 0.04, -0.018, 0.075);
+    c.bezierCurveTo(-0.018, 0.11, 0.05, 0.105, 0.08, 0.085);
+    c.quadraticCurveTo(0.12, 0.06, 0.135, 0.022);
+    c.closePath();
+    wash(c, k, "f", 1);
     if (k.flat) return;
     c.beginPath();
-    c.arc(0.158, y - 0.038, 0.022, 0.4, 4.6);
-    c.moveTo(0.2, y - 0.02);
-    c.quadraticCurveTo(0.235, y - 0.012, 0.258, y + 0.016);
-    c.moveTo(0.17, y + 0.005);
-    c.quadraticCurveTo(0.205, y + 0.002, 0.23, y + 0.018);
-    thread(c, INK, 0.006, 0.25);
+    for (const end of [
+      [0, 0.058],
+      [-0.004, 0.078],
+      [0.02, 0.092],
+      [0.055, 0.092],
+    ]) {
+      c.moveTo(0.122, 0.034);
+      c.lineTo(...end);
+    }
+    thread(c, INK, 0.0055, 0.22);
+    c.beginPath();
+    c.moveTo(0.022, 0.04);
+    c.quadraticCurveTo(0, 0.07, 0.04, 0.097);
+    thread(c, k.o.a, 0.006, 0.8);
   },
   over(c, k) {
     if (k.flat) return;
-    // small round glasses
+    // Her lids are a little heavy.
     const [x, y, r] = grandmother.eye;
     c.beginPath();
-    c.arc(x, y, r * 1.5, 0, TAU);
-    wash(c, WHITE, "", 0.16);
-    c.moveTo(x - r * 1.5, y);
-    c.quadraticCurveTo(x - 0.075, y - 0.012, x - 0.098, y + 0.008);
-    c.moveTo(x + r * 1.5, y - 0.004);
-    c.quadraticCurveTo(x + r * 1.85, y - 0.018, x + r * 2.1, y - 0.004);
-    thread(c, INK, 0.013, 0.45);
-    thread(c, "#e9c46a", 0.008);
+    c.arc(x, y, r * 1.06, Math.PI * 1.08, Math.PI * 1.95);
+    c.quadraticCurveTo(x, y - r * 0.95, x - r * 1.02, y - r * 0.26);
+    c.closePath();
+    wash(c, k, "c", 1);
+    c.beginPath();
+    c.moveTo(x - r * 1.06, y - r * 0.18);
+    c.quadraticCurveTo(x, y - r, x + r * 1.04, y - r * 0.2);
+    thread(c, INK, 0.0075, 0.5);
+    // light on the glass
+    c.beginPath();
+    c.arc(x, y, r * 1.34, 3.5, 4.35);
+    thread(c, "#fff", 0.006, 0.75);
   },
 };
-const nose = (k) => 0.5 + (k.o.bill || 0) * 0.06;
 
 /* ----- The Ferryman ----- */
 // A light in a small round glass

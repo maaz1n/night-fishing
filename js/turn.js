@@ -3,7 +3,7 @@ import { coil, drawFish, halo, tall } from "./fish.js";
 import { shine, solidOf } from "./moonlight.js";
 import { flank } from "./fins.js";
 import { POT } from "./finery.js";
-import { ORB } from "./legends.js";
+import { LEGENDS, ORB } from "./legends.js";
 import { MYTH_ART } from "./myth-art.js";
 
 /* ---------- A fish on its way round ---------- */
@@ -63,7 +63,6 @@ const LUMPS = {
 // What some wear on their heads
 const HATS = {
   master: [[0.25, -0.27, 0.15, 0.08, 0.1]],
-  grandmother: [[0.19, -0.135, 0.085, 0.055, 0.05]],
   traveller: [[0.2, -0.19, 0.24, 0.1, 0.17]],
 };
 function tube(a, b, c, d, r) {
@@ -92,9 +91,12 @@ const lumpy = (lumps) => (x) => (y) => {
 function shape(f) {
   const o = f.o;
   if (f.form === "fish" && !LUMPS[o.fine]) {
-    // The same outline drawFish fills
-    const edge = (curve) => {
-        const points = Array.from({ length: 65 }, (_, i) => along(...curve, i / 64));
+    // The same outline drawFish fills: what all share, or the curves of a kind with its own
+    const [over, under] = LEGENDS[o.fine]?.edges || [[flank(o, -1)], [flank(o, 1)]],
+      edge = (curves) => {
+        const points = curves.flatMap((curve) =>
+          Array.from({ length: 65 }, (_, i) => along(...curve, i / 64)),
+        );
         return (x) => {
           const i = points.findIndex((p) => p[0] <= x);
           if (i < 1) return null;
@@ -102,8 +104,8 @@ function shape(f) {
           return a[1] + ((b[1] - a[1]) * (a[0] - x)) / (a[0] - b[0] || 1);
         };
       },
-      top = edge(flank(o, -1)),
-      low = edge(flank(o, 1)),
+      top = edge(over),
+      low = edge(under),
       hat = lumpy(HATS[o.fine] || []),
       // Tall fish are flat and slender ones round. One covered in spines is a ball.
       round = o.spine ? 0.85 : Math.min(0.8, 0.13 / (o.h * 0.9));

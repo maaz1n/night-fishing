@@ -1238,7 +1238,7 @@ const ABOVE = {
   sun: 0.07,
   moon: 0,
   master: 0.1,
-  grandmother: 0.11,
+  grandmother: 0.1,
   traveller: 0.17,
   follower: 0.17,
   nothing: 0.09,
