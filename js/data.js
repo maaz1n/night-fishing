@@ -1106,7 +1106,7 @@ const FISH = [
     120,
     220,
     116,
-    { c: "#242e6e", b: "#6f7fd0", f: "#1a2257", a: "#fff6cf", glow: 1 },
+    { c: "#323d80", b: "#6f7fd0", f: "#1a2257", a: "#fff6cf", glow: 1 },
     "Carries a map of a sky nobody has seen.",
   ),
   F(

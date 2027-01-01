@@ -17,7 +17,7 @@ import {
   onCurve,
   outline,
 } from "./fins.js";
-import { FINERY, drawLace, thread } from "./finery.js";
+import { FINERY, drawLace, drawSkate, drawStarRay, thread } from "./finery.js";
 import { LEGENDS, drawFerry } from "./legends.js";
 import { MYTH_ART } from "./myth-art.js";
 import { DAY_ART } from "./day-art.js";
@@ -390,75 +390,11 @@ function drawKind(c, f, L, t, mode, col, pose, part) {
       ht = 0.3;
     if (o.lace) drawLace(c, k, ht + fl, ht + fl * 0.5);
     else if (o.panes) drawFerry(c, k, ht + fl, ht + fl * 0.5);
-    else {
-      c.strokeStyle = C("f");
-      c.lineWidth = 0.022;
-      c.beginPath();
-      c.moveTo(-0.2, 0);
-      c.quadraticCurveTo(-0.4, 0.03 + w * 0.05, -0.52, w * 0.1);
-      c.stroke();
-      c.fillStyle = C("c");
-      c.beginPath();
-      if (o.vein) leafEdge(c, ht + fl, ht + fl * 0.5);
-      else {
-        c.moveTo(0.42, 0);
-        c.bezierCurveTo(0.34, -0.1, 0.22, -0.12, 0.06, -ht - fl);
-        c.quadraticCurveTo(-0.08, -0.16, -0.26, -0.03);
-        c.lineTo(-0.26, 0.03);
-        c.quadraticCurveTo(-0.08, 0.16, 0.06, ht + fl * 0.5);
-        c.bezierCurveTo(0.22, 0.12, 0.34, 0.1, 0.42, 0);
-      }
-      c.fill();
-      if (!flat) {
-        c.save();
-        c.clip();
-        const sown = f.look ? r : rng(f.name.length * 97),
-          // a clear night or a hazy one
-          stars = count(34, 14, 80),
-          bright = f.look ? Math.min(1.5, Math.max(0.75, 36 / stars)) : 1,
-          veins = count(6, 4, 9),
-          fine = vary(0.011, 0.007, 0.019) * Math.min(1, 6 / veins);
-        if (o.vein) {
-          c.strokeStyle = o.a;
-          c.lineWidth = fine;
-          c.beginPath();
-          c.moveTo(0.36, 0);
-          c.lineTo(-0.26, 0);
-          for (let i = 0; i < veins; i++) {
-            for (const m of [-1, 1]) {
-              const x = 0.26 - (i * 0.45) / veins + off(0.012);
-              c.moveTo(x, 0);
-              c.quadraticCurveTo(x - 0.05, m * 0.1, x - 0.13 + off(0.03), m * 0.3);
-              c.moveTo(x - 0.045, m * 0.1);
-              c.lineTo(x - 0.02 + off(0.02), m * 0.2);
-            }
-          }
-          c.stroke();
-        } else {
-          c.fillStyle = o.a;
-          for (let i = 0; i < stars; i++) {
-            const x = R2(sown, -0.22, 0.32),
-              y = R2(sown, -0.26, 0.26);
-            c.globalAlpha = 0.85;
-            c.beginPath();
-            c.arc(x, y, R2(sown, 0.005, 0.014) * bright, 0, TAU);
-            c.fill();
-          }
-          c.globalAlpha = 1;
-          c.strokeStyle = o.b;
-          c.globalAlpha = 0.5;
-          c.lineWidth = 0.01;
-          c.beginPath();
-          c.moveTo(0.3, 0);
-          c.lineTo(-0.24, 0);
-          c.stroke();
-          c.globalAlpha = 1;
-        }
-        c.restore();
-      }
-    }
+    else if (o.vein) drawSkate(c, k, ht + fl, ht + fl * 0.5);
+    else drawStarRay(c, k, ht + fl, ht + fl * 0.5);
     // the Ferryman's are further apart
-    if (!o.panes) for (const m of [-1, 1]) eye(0.27, m * 0.055, 0.024);
+    if (!o.panes)
+      for (const m of [-1, 1]) eye(0.27, m * 0.055, 0.024, o.vein ? mix(o.c, o.f, 0.28) : o.c);
   } else if (f.form === "jelly") {
     drawJelly(c, k);
   } else if (f.form === "relic") {
@@ -1082,39 +1018,6 @@ function drawKind(c, f, L, t, mode, col, pose, part) {
   c.restore();
 }
 const DIAL = [-0.065, 0];
-// The edge of a leaf, with small teeth that point to its stem
-function leafEdge(c, high, low) {
-  const side = (m, wide) =>
-    Array.from({ length: 13 }, (_, i) => {
-      const u = i / 12,
-        n = 1 - u;
-      return [
-        n ** 3 * 0.44 + 3 * n * n * u * 0.3 - 3 * n * u * u * 0.1 - u ** 3 * 0.29,
-        m * (3 * n * n * u * wide * 0.92 + 3 * n * u * u * wide * 1.32),
-      ];
-    });
-  c.moveTo(0.44, 0);
-  for (const [m, wide, back] of [
-    [-1, high, 0],
-    [1, low, 1],
-  ]) {
-    const points = side(m, wide);
-    if (back) points.reverse();
-    for (let i = 1; i < 13; i++) {
-      const [ax, ay] = points[i - 1],
-        [bx, by] = points[i];
-      // the tooth is at whichever end is nearer the stem
-      if (back) {
-        c.lineTo(ax - 0.012, ay + m * 0.012);
-        c.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + m * 0.008, bx, by);
-      } else {
-        c.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + m * 0.008, bx - 0.012, by + m * 0.012);
-        c.lineTo(bx, by);
-      }
-    }
-  }
-  c.closePath();
-}
 // What may be painted on a tile, each within 1 of its middle
 const petals = (c, n, from, out, long, wide) => {
     for (let i = 0; i < n; i++) {

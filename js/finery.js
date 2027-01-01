@@ -475,124 +475,427 @@ const ice = {
   },
 };
 
-/* ----- Lace Ray ----- */
-// Points round the edge of one wing, from its nose to its tail, and where each thread begins
-const RIM = 13;
-function wing(side, tip) {
-  const points = [];
-  for (let i = 0; i <= RIM; i++) {
-    let x, y;
-    if (i < 7) {
-      const u = i / 6.5,
-        n = 1 - u;
-      x = n ** 3 * 0.42 + 3 * n * n * u * 0.37 + 3 * n * u * u * 0.26 + u ** 3 * 0.05;
-      y = 3 * n * n * u * 0.1 + 3 * n * u * u * 0.2 + u ** 3 * tip;
-    } else {
-      const u = (i - 6.5) / (RIM - 6.5),
-        n = 1 - u;
-      x = n * n * 0.05 - 2 * n * u * 0.09 - u * u * 0.27;
-      y = n * n * tip + 2 * n * u * 0.19 + u * u * 0.03;
-    }
-    points.push([x, side * y, 0.33 - (i / RIM) * 0.56]);
-  }
-  // `v` is how far out: 0 at the edge of the solid back and 1 at the edge of the wing
-  return (i, v) => {
-    const [x, y, root] = points[i],
-      // the back is wide enough for the eyes
-      back = Math.min(1, Math.max(0.36, i < 7 ? 0.092 / Math.abs(y || 1) : 0)),
-      u = back + (1 - back) * v;
-    return [root + (x - root) * u, y * u];
-  };
-}
-// A row of loops across the wing, each bulging outwards
-function loops(c, at, v, bulge, first = 0) {
-  for (let i = first; i < RIM; i++) {
-    const a = at(i, v),
-      b = at(i + 1, v),
-      dx = b[0] - a[0],
-      dy = b[1] - a[1],
-      s = a[1] + b[1] < 0 ? -1 : 1;
-    c.quadraticCurveTo(
-      (a[0] + b[0]) / 2 + s * dy * bulge,
-      (a[1] + b[1]) / 2 - s * dx * bulge,
-      b[0],
-      b[1],
-    );
-  }
-}
-function drawLace(c, k, high, low) {
-  const wings = [wing(-1, high), wing(1, low)];
-  // a loose end of thread, which was never tied off
-  c.beginPath();
-  c.moveTo(-0.24, 0);
-  c.bezierCurveTo(-0.36, 0.05 + k.w * 0.05, -0.42, -0.06, -0.49, -0.02 + k.w * 0.06);
-  c.bezierCurveTo(-0.55, 0.02 + k.w * 0.06, -0.5, 0.075, -0.465, 0.035 + k.w * 0.06);
-  c.strokeStyle = k.C("a");
-  c.lineWidth = 0.013;
-  c.stroke();
-  // the cloth, thin enough to see through
-  for (const at of wings) {
+/* ----- what the rays share ----- */
+// Each is seen from above. `high` and `low` are how far out its two wings reach.
+const INK = "#1a1d38";
+const dot = (c, x, y, r) => {
+  c.moveTo(x + r, y);
+  c.arc(x, y, r, 0, TAU);
+};
+// Light along one side of a body, and shade along the other. It is clipped to the body already, and
+// `body` draws its outline a little way down.
+function shade(c, body, light = "#fff", most = 0.18) {
+  const whole = c.globalAlpha;
+  for (const [down, color, alpha] of [
+    [0.02, light, most],
+    [-0.018, INK, 0.14],
+  ]) {
     c.beginPath();
-    c.moveTo(...at(0, 1));
-    loops(c, at, 1, 0.6);
-    c.lineTo(-0.26, 0);
-    c.closePath();
-    wash(c, k, "c", 0.8);
+    c.rect(-1, -1, 2, 2);
+    body(down);
+    c.globalAlpha = whole * alpha;
+    c.fillStyle = color;
+    c.fill("evenodd");
   }
-  if (k.flat) return;
-  // the solid back
+  c.globalAlpha = whole;
+}
+// Wings a little darker than its back, which runs from its nose to its tail
+function backAndWings(c, k, dark) {
   c.beginPath();
-  c.moveTo(0.42, 0);
-  for (const [at, turn] of [
-    [wings[0], 0],
-    [wings[1], RIM],
-  ])
-    for (let i = 0; i <= RIM; i++) c.lineTo(...at(Math.abs(turn - i), 0));
-  c.closePath();
+  c.rect(-1, -1, 2, 2);
+  wash(c, k, "f", dark);
+  c.beginPath();
+  c.moveTo(0.5, 0);
+  c.bezierCurveTo(0.36, -0.15, 0.1, -0.13, -0.3, -0.012);
+  c.lineTo(-0.3, 0.012);
+  c.bezierCurveTo(0.1, 0.13, 0.36, 0.15, 0.5, 0);
   c.fillStyle = k.o.c;
   c.fill();
-  c.beginPath();
-  for (const at of wings) {
-    for (let i = 1; i < RIM; i++) {
-      c.moveTo(...at(i, 0));
-      c.lineTo(...at(i, 1));
-    }
-    c.moveTo(...at(1, 0.52));
-    loops(c, at, 0.52, 0.5, 1);
+}
+// Two small fins beside its tail
+function hindFins(c) {
+  for (const m of [-1, 1]) {
+    c.moveTo(-0.19, m * 0.02);
+    c.quadraticCurveTo(-0.24, m * 0.085, -0.305, m * 0.072);
+    c.quadraticCurveTo(-0.285, m * 0.03, -0.25, m * 0.01);
+    c.closePath();
   }
+}
+// A blush beside each eye, and a mouth at `x`
+function rayFace(c, k, x, blush = "#f08fb0", deep = 0.4) {
+  const whole = c.globalAlpha;
+  c.beginPath();
+  for (const m of [-1, 1]) dot(c, 0.325, m * 0.066, 0.015);
+  c.globalAlpha = whole * deep;
+  c.fillStyle = blush;
+  c.fill();
+  c.globalAlpha = whole;
+  c.beginPath();
+  c.moveTo(x, -0.024);
+  c.quadraticCurveTo(x + 0.022 + k.gulp * 0.01, 0, x, 0.024);
+  thread(c, INK, 0.0085, 0.6);
+}
+// One wing, from its nose round the tip to its tail. `tip` is how far out it reaches.
+const wing = (m, tip) => [
+  [0.42, 0],
+  [0.42, m * 0.055, 0.37, m * 0.085, 0.3, m * 0.105],
+  [0.19, m * 0.137, 0.13, m * tip, 0.015, m * tip],
+  [-0.085, m * tip, -0.1, m * 0.115, -0.265, m * 0.026],
+];
+function rayBody(c, wings, down = 0) {
+  for (const [[x, y], ...bends] of wings) {
+    c.moveTo(x, y + down);
+    for (const [a, b, d, e, f, g] of bends) c.bezierCurveTo(a, b + down, d, e + down, f, g + down);
+    c.lineTo(-0.265, down);
+    c.closePath();
+  }
+}
+// Places along the edge of a wing behind its head, evenly spaced: each with the way out from there
+function hem([, [, , , , x, y], ...bends], m) {
+  const line = [[x, y, 0]];
+  for (const [a, b, d, e, f, g] of bends) {
+    for (let i = 1; i <= 16; i++) {
+      const u = i / 16,
+        n = 1 - u,
+        at = (p, q, r, s) => n ** 3 * p + 3 * n * n * u * q + 3 * n * u * u * r + u ** 3 * s,
+        [px, py, far] = line.at(-1),
+        nx = at(x, a, d, f),
+        ny = at(y, b, e, g);
+      line.push([nx, ny, far + Math.hypot(nx - px, ny - py)]);
+    }
+    [x, y] = [f, g];
+  }
+  const long = line.at(-1)[2];
+  // `out` is how far past the edge, or inside it if it is less than nothing
+  return (u, out) => {
+    const far = u * long;
+    let i = 1;
+    while (i < line.length - 1 && line[i][2] < far) i++;
+    const [ax, ay, a] = line[i - 1],
+      [bx, by, b] = line[i],
+      part = (far - a) / (b - a),
+      size = (m * out) / (b - a);
+    return [ax + (bx - ax) * part + (by - ay) * size, ay + (by - ay) * part - (bx - ax) * size];
+  };
+}
+/* ----- Lace Ray ----- */
+// A plain ray in one piece, with a strip of lace sewn round its wings
+const HEM = 15, // loops of lace along one wing
+  TRIM = 0.05; // how far they reach past the wing
+function drawLace(c, k, high, low) {
+  const wings = [wing(-1, high - TRIM), wing(1, low - TRIM)],
+    edges = wings.map((points, i) => hem(points, i ? 1 : -1)),
+    // the lace is narrow where it starts and ends
+    deep = (u) => TRIM * Math.min(1, 0.3 + 2.6 * Math.sin(Math.PI * u) ** 1.2),
+    sway = k.w * 0.06;
+  // a loose end of thread past its tail, which was never tied off
+  c.beginPath();
+  c.moveTo(-0.4, sway * 0.6);
+  c.bezierCurveTo(-0.46, -0.03 + sway, -0.5, -0.03 + sway, -0.525, 0.005 + sway);
+  c.bezierCurveTo(-0.545, 0.045 + sway, -0.49, 0.055 + sway, -0.49, 0.022 + sway);
+  thread(c, k.C("b"), 0.0095);
+  c.beginPath();
+  c.moveTo(-0.22, -0.022);
+  c.quadraticCurveTo(-0.34, 0.012 + sway * 0.3, -0.425, sway * 0.6 - 0.004);
+  c.lineTo(-0.425, sway * 0.6 + 0.004);
+  c.quadraticCurveTo(-0.34, 0.034 + sway * 0.3, -0.22, 0.022);
+  c.closePath();
+  hindFins(c);
+  wash(c, k, "f", 1);
+  // the lace, with the water showing through its holes
+  c.beginPath();
+  for (const at of edges) {
+    c.moveTo(...at(0, -0.02));
+    c.lineTo(...at(0, 0));
+    for (let i = 0; i < HEM; i++) {
+      const [a, b] = [i / HEM, (i + 1) / HEM],
+        most = deep((a + b) / 2);
+      c.bezierCurveTo(...at(a, most * 1.12), ...at(b, most * 1.12), ...at(b, most * 0.42));
+    }
+    for (let i = HEM; i >= 0; i--) c.lineTo(...at(i / HEM, -0.02));
+    c.closePath();
+    for (let i = 0; i < HEM; i++) {
+      const u = (i + 0.5) / HEM,
+        most = deep(u);
+      if (most > TRIM * 0.7) dot(c, ...at(u, most * 0.47), most * 0.2);
+    }
+  }
+  c.fillStyle = k.C("b");
+  c.fill("evenodd");
+  c.fillStyle = k.C("c");
+  c.beginPath();
+  rayBody(c, wings);
+  c.fill();
+  if (k.flat) return;
+  c.save();
+  c.clip();
+  backAndWings(c, k, 0.55);
+  // the rays in them
+  c.beginPath();
+  for (const at of edges)
+    for (let i = 2; i < HEM - 1; i++) {
+      const [x, y] = at(i / HEM, -0.03),
+        root = 0.2 - (i / HEM) * 0.36;
+      c.moveTo(root + (x - root) * 0.42, y * 0.42);
+      c.quadraticCurveTo(root + (x - root) * 0.75, y * 0.68, x, y);
+    }
+  thread(c, INK, 0.006, 0.24);
+  shade(c, (down) => rayBody(c, wings, down));
+  c.restore();
+  // the stitches that hold the lace on
+  c.beginPath();
+  for (const at of edges)
+    for (let i = 1; i < HEM * 2 - 1; i++) {
+      const u = (i + 0.5) / (HEM * 2);
+      c.moveTo(...at(u - 0.008, -0.017));
+      c.lineTo(...at(u + 0.008, -0.017));
+    }
   thread(c, k.o.a, 0.0065, 0.75);
+  // a flower worked in the middle of its back, and knots down to its tail
   c.beginPath();
-  for (const at of wings) {
-    c.moveTo(...at(0, 1));
-    loops(c, at, 1, 0.6);
-    c.moveTo(...at(1, 0));
-    loops(c, at, 0, 0.4, 1);
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) * TAU) / 8,
+      [x, y] = [Math.cos(a), Math.sin(a)];
+    c.moveTo(0.06 + x * 0.016, y * 0.016);
+    c.ellipse(0.06 + x * 0.037, y * 0.037, 0.021, 0.0115, a, 0, TAU);
   }
-  thread(c, k.o.a, 0.011);
-  // The head is plain, so that its face is easy to find.
-  c.beginPath();
-  c.ellipse(0.29, 0, 0.133, 0.094, 0, 0, TAU);
-  c.fill();
-  // knots between the threads, and a flower worked in the middle of the back
-  c.fillStyle = k.o.b;
-  c.beginPath();
-  for (const at of wings)
-    for (let i = 3; i < RIM - 1; i++) {
-      const a = at(i, 0.8),
-        b = at(i + 1, 0.8);
-      c.moveTo((a[0] + b[0]) / 2 + 0.01, (a[1] + b[1]) / 2);
-      c.arc((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.01, 0, TAU);
+  for (let i = 0; i < 5; i++) dot(c, -0.035 - i * 0.041, 0, 0.0105 - i * 0.0014);
+  wash(c, k, "b", 0.85);
+  rayFace(c, k, 0.374);
+}
+
+/* ----- Star Ray ----- */
+// Two shapes on its chart, one on each wing, and the lines that join them: a fish, and a hook
+const CHART = [
+    [0.14, -0.137, 0.022],
+    [0.077, -0.18, 0.014],
+    [0.005, -0.137, 0.016],
+    [0.077, -0.096, 0.013],
+    [-0.042, -0.17, 0.015],
+    [-0.042, -0.106, 0.013],
+    [0.06, 0.082, 0.022],
+    [0.06, 0.158, 0.013],
+    [0.03, 0.203, 0.015],
+    [-0.02, 0.2, 0.014],
+    [-0.046, 0.15, 0.018],
+    [-0.012, 0.143, 0.011],
+  ],
+  LINES = [
+    [0, 1, 2, 3, 0],
+    [2, 4, 5, 2],
+    [6, 7, 8, 9, 10, 11],
+  ],
+  charts = new WeakMap();
+// The chart one of them carries: the stars in the two shapes, and the small ones about them
+function chartOf(k) {
+  if (!charts.has(k.o)) {
+    const r = rng(77 + Math.round(k.off(2 ** 20))),
+      // a clear night or a hazy one
+      many = k.count(34, 16, 64),
+      bright = k.dressed ? Math.min(1.5, Math.max(0.8, 36 / many)) : 1,
+      big = CHART.map(([x, y, size]) => [x + k.off(0.009), y + k.off(0.009), size]),
+      small = [];
+    for (let i = 0; i < 600 && small.length < many; i++) {
+      const x = -0.23 + r() * 0.48,
+        y = -0.25 + r() * 0.5,
+        far = Math.abs(y),
+        room = (x > 0 ? 0.25 - x * 0.6 : 0.25 * (1 + x / 0.265) ** 1.5) - 0.01;
+      // inside its edge, off its face and its spine, and clear of the rest
+      if (far > room || far < 0.022 || (x > 0.17 && far < 0.1)) continue;
+      const clear = (stars, most) => stars.every(([a, b]) => Math.hypot(a - x, b - y) > most);
+      if (clear(big, 0.036) && clear(small, 0.027))
+        small.push([x, y, (0.0035 + r() * 0.005) * bright]);
     }
-  for (let i = 0; i < 6; i++) {
-    const a = (i * TAU) / 6;
-    c.moveTo(0.1, 0);
-    c.ellipse(0.1 + Math.cos(a) * 0.036, Math.sin(a) * 0.036, 0.026, 0.012, a, 0, TAU);
+    charts.set(k.o, { big, small });
   }
-  for (let i = 0; i < 5; i++) {
-    c.moveTo(-0.0 - i * 0.045, 0);
-    c.arc(-0.01 - i * 0.045, 0, 0.011 - i * 0.0012, 0, TAU);
-  }
+  return charts.get(k.o);
+}
+// A star with four points
+const spark = (c, x, y, r) => {
+  const n = r * 0.24;
+  c.moveTo(x, y - r);
+  c.lineTo(x + n, y - n);
+  c.lineTo(x + r, y);
+  c.lineTo(x + n, y + n);
+  c.lineTo(x, y + r);
+  c.lineTo(x - n, y + n);
+  c.lineTo(x - r, y);
+  c.lineTo(x - n, y - n);
+  c.closePath();
+};
+function drawStarRay(c, k, high, low) {
+  const wings = [
+      [-1, high],
+      [1, low],
+    ].map(([m, tip]) => [
+      [0.42, 0],
+      [0.42, m * 0.055, 0.37, m * 0.085, 0.3, m * 0.108],
+      [0.2, m * 0.145, 0.12, m * tip * 0.72, 0.03, m * tip * 0.97],
+      [0.01, m * tip * 1.01, -0.025, m * tip * 1.01, -0.03, m * tip * 0.93],
+      [-0.055, m * tip * 0.6, -0.13, m * 0.095, -0.265, m * 0.026],
+    ]),
+    // its stars go up and down with its wings
+    at = ([x, y]) => [x, (y * (y < 0 ? high : low)) / 0.3],
+    end = [-0.5, k.w * 0.09];
+  c.beginPath();
+  c.moveTo(-0.22, -0.024);
+  c.quadraticCurveTo(-0.36, 0.008 + k.w * 0.04, end[0], end[1] - 0.004);
+  c.lineTo(end[0], end[1] + 0.004);
+  c.quadraticCurveTo(-0.36, 0.034 + k.w * 0.04, -0.22, 0.024);
+  c.closePath();
+  hindFins(c);
+  wash(c, k, "f", 1);
+  c.beginPath();
+  rayBody(c, wings);
+  c.fillStyle = k.C("c");
   c.fill();
+  if (!k.flat) {
+    const { big, small } = chartOf(k);
+    c.save();
+    c.clip();
+    backAndWings(c, k, 0.6);
+    // the rings of a chart
+    c.beginPath();
+    for (const r of [0.13, 0.215, 0.3]) {
+      c.moveTo(0.02 + r, 0);
+      c.arc(0.02, 0, r, 0, TAU);
+    }
+    thread(c, k.o.b, 0.005, 0.3);
+    shade(c, (down) => rayBody(c, wings, down), k.o.b, 0.4);
+    c.restore();
+    c.beginPath();
+    for (const star of small) {
+      const [x, y] = at(star);
+      dot(c, x, y, star[2]);
+    }
+    wash(c, k, "a", 0.75);
+    c.beginPath();
+    for (const line of LINES)
+      line.forEach((n, i) => (i ? c.lineTo(...at(big[n])) : c.moveTo(...at(big[n]))));
+    thread(c, k.o.a, 0.0055, 0.5);
+    c.beginPath();
+    big.forEach((star, i) => spark(c, ...at(star), star[2] * (0.94 + 0.12 * Math.sin(k.t * 1.7 + i * 2))));
+    // and a few down its back
+    for (let i = 0; i < 5; i++) dot(c, 0.1 - i * 0.065, 0, 0.0085 - i * 0.001);
+    wash(c, k, "a", 1);
+    rayFace(c, k, 0.374);
+  }
+  // one more on the end of its tail, to steer by
+  c.beginPath();
+  spark(c, ...end, 0.034);
+  wash(c, k, "a", 1);
+}
+
+/* ----- Lacewing Skate ----- */
+// A leaf with its stem for a tail. Small teeth round its edge point back along it.
+const TEETH = 12;
+function leaf(c, edges, down = 0) {
+  for (const at of edges) {
+    const to = (u, out) => {
+      const [x, y] = at(u, out);
+      return [x, y + down];
+    };
+    c.moveTo(0.44, down);
+    c.quadraticCurveTo(0.4, to(0, 0)[1] * 0.62 + down * 0.38, ...to(0, 0));
+    for (let i = 0; i < TEETH; i++) {
+      const [a, b] = [i / TEETH, (i + 1) / TEETH],
+        out = 0.017 * Math.min(1, 3 * Math.sin(Math.PI * b));
+      c.quadraticCurveTo(...to((a + b) / 2, out), ...to(b, out));
+      c.lineTo(...to(b, 0));
+    }
+    c.lineTo(-0.285, down);
+    c.closePath();
+  }
+}
+function drawSkate(c, k, high, low) {
+  const edges = [
+      [-1, high - 0.017],
+      [1, low - 0.017],
+    ].map(([m, wide]) =>
+      hem(
+        [
+          [0.44, 0],
+          [0, 0, 0, 0, 0.33, m * 0.1],
+          [0.24, m * 0.175, 0.15, m * wide, 0.01, m * wide],
+          [-0.13, m * wide, -0.19, m * 0.115, -0.285, m * 0.014],
+        ],
+        m,
+      ),
+    ),
+    sway = k.w * 0.09;
+  // the stem, a little thicker where it was picked
+  c.beginPath();
+  c.moveTo(-0.24, -0.018);
+  c.quadraticCurveTo(-0.4, 0.014 + k.w * 0.05, -0.515, sway - 0.014);
+  c.lineTo(-0.52, sway + 0.014);
+  c.quadraticCurveTo(-0.4, 0.038 + k.w * 0.05, -0.24, 0.018);
+  c.closePath();
+  hindFins(c);
+  wash(c, k, "f", 1);
+  c.beginPath();
+  leaf(c, edges);
+  c.fillStyle = k.C("c");
+  c.fill();
+  if (k.flat) return;
+  const whole = c.globalAlpha,
+    veins = k.count(7, 5, 9),
+    fine = k.vary(0.0085, 0.0065, 0.012) * Math.min(1, 7 / veins);
+  c.save();
+  c.clip();
+  // darker at its edge, and bright in the middle where the lamp is behind it
+  c.beginPath();
+  c.rect(-1, -1, 2, 2);
+  wash(c, k, "f", 0.34);
+  const lamp = c.createRadialGradient(0.03, 0, 0, 0.03, 0, 0.3);
+  lamp.addColorStop(0, k.o.b + "a8");
+  lamp.addColorStop(0.45, k.o.b + "55");
+  lamp.addColorStop(1, k.o.b + "00");
+  c.fillStyle = lamp;
+  c.fillRect(-0.3, -0.35, 0.7, 0.7);
+  // its veins, and a net of finer ones between them like the wing of a lacewing
+  for (const at of edges) {
+    const lines = Array.from({ length: veins }, (_, i) => {
+      const x = 0.235 - (i * 0.43) / veins + k.off(0.008),
+        [ex, ey] = at(0.24 + (0.7 * (i + 0.5)) / veins, -0.004),
+        mid = [x - (x - ex) * 0.3, ey * 0.56];
+      return {
+        from: [x, 0],
+        mid,
+        to: [ex, ey],
+        on: (u) => [0, 1].map((n) => (1 - u) ** 2 * (n ? 0 : x) + 2 * u * (1 - u) * mid[n] + u * u * (n ? ey : ex)),
+      };
+    });
+    c.beginPath();
+    for (let i = 1; i < veins; i++)
+      for (const u of [0.36, 0.58, 0.8]) {
+        const a = lines[i - 1].on(u + 0.05 + k.off(0.03)),
+          b = lines[i].on(u - 0.05 + k.off(0.03)),
+          out = lines[i].on(u + 0.07),
+          mid = [(a[0] + b[0]) / 2, (a[1] + out[1]) / 2];
+        c.moveTo(...a);
+        c.lineTo(...mid);
+        c.lineTo(...b);
+      }
+    thread(c, k.o.f, 0.0045, 0.5);
+    c.beginPath();
+    for (const { from, mid, to } of lines) {
+      c.moveTo(...from);
+      c.quadraticCurveTo(...mid, ...to);
+    }
+    thread(c, k.o.f, fine, 0.8);
+  }
+  shade(c, (down) => leaf(c, edges, down));
+  c.restore();
+  c.globalAlpha = whole;
+  // the vein down its middle, from the stem
+  c.beginPath();
+  c.moveTo(-0.29, -0.0115);
+  c.lineTo(0.25, -0.002);
+  c.lineTo(0.25, 0.002);
+  c.lineTo(-0.29, 0.0115);
+  c.closePath();
+  wash(c, k, "f", 1);
+  rayFace(c, k, 0.376, "#f58a7c", 0.62);
 }
 
 /* ----- Starlight Ribbonfish ----- */
@@ -645,22 +948,11 @@ function drawStars(c, k, at) {
     line.forEach((n, i) => (i ? c.lineTo(...stars[n]) : c.moveTo(...stars[n])));
   thread(c, k.o.a, 0.006, 0.7);
   c.beginPath();
-  BOAT.forEach(([, , size], i) => {
-    const [x, y] = stars[i],
-      r = size * (0.92 + 0.12 * Math.sin(k.t * 1.7 + i * 2)),
-      n = r * 0.24;
-    c.moveTo(x, y - r);
-    c.lineTo(x + n, y - n);
-    c.lineTo(x + r, y);
-    c.lineTo(x + n, y + n);
-    c.lineTo(x, y + r);
-    c.lineTo(x - n, y + n);
-    c.lineTo(x - r, y);
-    c.lineTo(x - n, y - n);
-    c.closePath();
-  });
+  BOAT.forEach(([, , size], i) =>
+    spark(c, ...stars[i], size * (0.92 + 0.12 * Math.sin(k.t * 1.7 + i * 2))),
+  );
   c.fill();
 }
 
 const FINERY = { pot, petals, blossom, ice };
-export { FINERY, POT, drawLace, drawStars, thread, wash };
+export { FINERY, POT, drawLace, drawSkate, drawStarRay, drawStars, thread, wash };
