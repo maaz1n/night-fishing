@@ -200,8 +200,16 @@ function oars(go, dt) {
 }
 // The slope rises on the shore side, so the hook and the fish on it are kept out of the rock
 function clear(x, dx) {
-  while (dx < 0 && floorAt(x + dx) < G.hook + 0.6) dx = Math.min(0, dx + 3);
-  return dx;
+  const rock = (by) => floorAt(x + by) < G.hook + 0.6;
+  if (dx >= 0 || !rock(dx)) return dx;
+  // Right up to the rock and no further. In steps, a current pushing at it would make the hook shake.
+  let out = 0;
+  for (let i = 0; i < 12; i++) {
+    const mid = (dx + out) / 2;
+    if (rock(mid)) dx = mid;
+    else out = mid;
+  }
+  return out;
 }
 function waterStep(dt) {
   rowStep(dt);

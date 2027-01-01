@@ -458,3 +458,28 @@ test("the rower puts the rod down for the oars, sits facing back, and picks it u
     assert.ok(G.oar < 0.05 && G.face > 0.95);
   }
 });
+
+test("a hook that a current holds against the reef hangs still, clear of the rock", () => {
+  for (const at of [0.44, 0.47, 0.5]) for (const up of [0.7, 1.4, 2]) {
+    start(3);
+    anchor(at);
+    G.mode = "wait";
+    G.hook = scene.reach() - up;
+    if (game.current(G.hook) > -0.3) continue;
+    let was = null, held = 0;
+    for (let i = 0; i < 120 * 6; i++) {
+      G.fish = [];
+      G.cur = null;
+      G.wait = 0;
+      now += 1000 / 120;
+      game.step(1 / 120);
+      assert.ok(G.drift === 0 || scene.floorAt(G.hk) >= G.hook + 0.6 - 1e-6);
+      if (i > 360) {
+        if (was !== null) assert.ok(Math.abs(G.hk - was) < 0.1, `it jumped ${G.hk - was} at ${at}, ${up}`);
+        if (G.drift < 0) held++;
+      }
+      was = G.hk;
+    }
+    assert.ok(held > 300, "the current pushes it in");
+  }
+});
