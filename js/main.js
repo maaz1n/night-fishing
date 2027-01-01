@@ -18,6 +18,7 @@ import { A } from "./audio.js";
 import { cv, resize, enterWater, moor, stock } from "./scene.js";
 import { press, raiseOn, raiseOff, release, bringUp, step, takeBottle, awayPay } from "./game.js";
 import { render } from "./render.js";
+import { holdUp } from "./reveal.js";
 import { UI } from "./ui.js";
 import { signal } from "./passing.js";
 import { tellOnce, finish, newcomer, hands } from "./intro.js";
@@ -285,6 +286,7 @@ function loop(n) {
   odd = !odd;
   const sheet = UI.open && UI.open !== "card" && UI.open !== "intro";
   if (!sheet || (odd && !document.querySelector(".watching"))) render();
+  holdUp();
   if (!drawn) {
     drawn = true;
     cv.classList.add("on");

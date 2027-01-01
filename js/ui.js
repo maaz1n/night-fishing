@@ -589,7 +589,6 @@ const UI = {
     else if (e.isNew) tags.push(first ? "Your first sketch" : "New in your sketchbook");
     else if (e.litNew) tags.push("First moonlit sketch of its kind");
     if (e.trophy) tags.push("First trophy of its kind");
-    else if (e.rec && !tags.length) tags.push("Your largest yet");
     if (e.ate) tags.push(`It ate your ${e.ate}`);
     if (e.postcard) tags.push(`A postcard from ${WATERS[e.postcard.w].name.replace(/^The /, "the ")}`);
     if (e.guise) tags.push(`A new disguise, from ${WATERS[e.guise.w].name}`);
@@ -1257,4 +1256,4 @@ const UI = {
   },
 };
 
-export { toast, UI };
+export { kindOf, toast, UI };

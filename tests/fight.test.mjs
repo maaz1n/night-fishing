@@ -212,6 +212,7 @@ test("a catch is paid for at once, and its card waits until it is swung in or fo
     let cards = 0;
     UI.card = () => cards++;
     hook("bream");
+    state.S.sp.bream = { n: 5, best: 45, w: 1 }; // nothing new about it
     G.hook = 0.4;
     tick({ hold: true });
     assert.equal(G.mode, "card");

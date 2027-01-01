@@ -1246,9 +1246,11 @@ const ABOVE = {
 };
 const mouth = (f) => MOUTH[f.form] || [0.5, 0],
   hangs = (f) => HANGS.includes(f.form);
+// Longer from top to bottom than from end to end
+const upright = (f) => ["jelly", "pony", "octo", "relic"].includes(f.form);
 // How long to draw a fish so that it fits in a box, and how far from the middle of the box to put it
 function fitFish(f, w, h, scale = 1) {
-  const tall = ["jelly", "pony", "octo", "relic"].includes(f.form),
+  const tall = upright(f),
     hh = f.o.h
       ? 2 * (f.o.h + (ABOVE[f.o.fine || f.o.dors] || 0.09)) + 0.03
       : tall
@@ -1294,6 +1296,8 @@ function paintInto(cv, f, known, scale = 1, t = 0.3, pose) {
 }
 // A moving fish needs a little more room than a still one.
 const IDLE_ROOM = 0.94;
+// Where that one is in its box
+const restsAt = (f, w, h) => fitFish(f, w, h, f.lit ? IDLE_ROOM * GLOW_ROOM : IDLE_ROOM);
 // The same picture, idling in place for as long as `here` says so.
 function swimInto(cv, f, here) {
   if (calm) return paintInto(cv, f, true);
@@ -1327,4 +1331,4 @@ const sizeOf = ({ f, q }) => f.px * (f.relic ? 1 : lerp(0.85, 1.15, q));
 // it has been seen, so its length catches up little by little.
 const longOf = (o) => o.long ?? sizeOf(o);
 
-export { coil, drawFaded, drawFaint, drawFish, faint, halo, layOut, tall, mouth, hangs, fitFish, paintInto, swimInto, sizeOf, longOf };
+export { coil, drawFaded, drawFaint, drawFish, faint, halo, layOut, tall, mouth, hangs, fitFish, upright, restsAt, paintInto, swimInto, sizeOf, longOf };

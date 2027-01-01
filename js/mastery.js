@@ -15,6 +15,13 @@ export const MARKS = {
 export const CLEAN = "Clean catch";
 // The length on the page is a whole number, so this is the shortest one a trophy can show.
 export const trophyCm = (f) => Math.round(lerp(f.c0, f.c1, TROPHY));
+// How big one is for its kind. Trophies go by the length on the page, so that the card, the book and the
+// museum never disagree about one.
+export const GRADES = ["Ordinary", "Fine", "Exceptional", "Trophy"];
+export const gradeOf = (f, cm, q) => (cm >= trophyCm(f) ? 3 : q >= 0.8 ? 2 : q >= 0.5 ? 1 : 0);
+// What its size does to the pay. It goes up evenly, with something on top for the big ones.
+const TOP_UP = [1, 1, 1.25, 2];
+export const sizePay = (q, grade) => (0.85 + q * 0.6) * TOP_UP[grade];
 const earned = {
   studied: (f, e) => e.n >= STUDIES[1],
   trophy: (f, e) => e.best >= trophyCm(f),

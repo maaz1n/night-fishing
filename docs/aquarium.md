@@ -87,7 +87,7 @@ Each resident keeps the shade and markings it had in the water, from `look` in t
 One point of appeal attracts one visitor every five hours, or two an hour while its kind has a [poster](#posters) up. Admission starts at two coins. The till keeps fractional coins between collections. The crab pot runs separately.
 
 - Common, uncommon, rare and legendary fish contribute 2, 5, 12 and 20 points.
-- Quality uses the position in the species' size range before rounding to centimetres. Fine starts at 50%, Exceptional at 80% and Trophy at 95%. Trophies earn 1.5 times the appeal and moonlit fish earn double. Both can apply.
+- Quality uses the position in the species' size range. Fine starts at 50%, Exceptional at 80% and Trophy at 95%. Trophies go by the rounded length, as in the [sketchbook](sketchbook.md), and the others by the size before rounding. Trophies earn 1.5 times the appeal and moonlit fish earn double. Both can apply.
 - Copies of a kind count across the whole museum. The most valuable one earns in full, the second half, the third a third and so on. Silver Sprats, Reed Minnows, Window Sprats, Glass Herring and Lantern Smelt earn in full for the first three. Holding tanks do not count.
 - Bonuses belong to the fish that qualify and add together. The best of each kind in an exhibit with at least two kinds earns +15%. Fish sharing a home water with another kind there earn +20%. Fish from the water of the scenery earn +15%. All eight kinds of one water earn +40%.
 - Because of these two rules, one more fish on display never lowers the museum's income.

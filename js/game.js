@@ -4,7 +4,7 @@ import { S, G, journeyGifts } from "./state.js";
 import { save, applyPending } from "./save.js";
 import { R, clamp, lerp, pick, fmt, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
-import { has } from "./mastery.js";
+import { gradeOf, has, sizePay } from "./mastery.js";
 import { dressed } from "./looks.js";
 import { mouth, hangs, sizeOf, longOf } from "./fish.js";
 import {
@@ -38,6 +38,7 @@ import { encounter, lureReach, peek } from "./lures.js";
 import { callOff, curious, followed, hideStep, pretend, prowl, scent, tempted, travelStep, watched } from "./prowl.js";
 import { breakaway, clearOf, grapple, offTheLine, veil, visited, visitStep, weary } from "./got-away.js";
 import { considering, habitStep, holdsBack, instead, persuaded, stirred, won } from "./habits.js";
+import { DROP, heldFor, newsOf, tagAt } from "./reveal.js";
 import { guest, meetGotAway, meetNothing, meetTraveller, oneFewer } from "./myths.js";
 
 /* ---------- Rules ---------- */
@@ -1022,14 +1023,17 @@ function landingStep(dt) {
     G.parts.push({
       x: q.x + R(-7, 7), y: R(-22, -4), vx: R(-8, 8), vy: R(-6, 10), g: 210, l: 0.4, r: R(0.8, 1.7), k: "s",
     });
-  if (q.show && q.t >= q.long) showCatch();
-  if (!q.show && (q.a -= dt * 3.5) <= 0) G.landing = null;
+  // with some news it is held up for a moment before its card
+  if (q.show && q.news && q.t >= q.long + tagAt(q.news)) q.cheer();
+  if (q.show && q.t >= q.long + (q.news ? heldFor(q.news) : 0)) showCatch();
+  if (!q.show && (q.a -= dt * (q.cut == null ? 3.5 : 1 / DROP)) <= 0) G.landing = null;
 }
 function showCatch() {
   const q = G.landing,
     show = q && q.show;
   if (!show) return;
   q.show = null;
+  if (q.news && q.t >= q.long) q.cut = q.t;
   show();
 }
 // The rod is a spring: it bends with the line, and whips back when the line goes.
@@ -1037,7 +1041,7 @@ function rodStep(dt) {
   const on = G.mode === "reel",
     o = G.cur,
     to = (key, v, rate) => (G[key] += (v - G[key]) * Math.min(1, dt * rate)),
-    swung = !!(G.landing && G.landing.show),
+    swung = !!(G.landing && G.landing.show && G.landing.t < G.landing.long),
     // the fish's tail can be felt in it
     throb = on && o && !calm ? Math.sin(o.beat * 6) * 0.07 * o.pow * G.ten : 0,
     pull = on
@@ -1526,12 +1530,14 @@ function land() {
   callOff();
   G.visit = null;
   // It is paid for and saved here, before it is swung in, so closing the page cannot lose it.
-  const swing = (show) => {
+  const swing = (show, news, cheer) => {
     if (calm) return show();
     G.landing = {
       f,
       size,
       show,
+      news,
+      cheer,
       x,
       from: x,
       dir: o.dir,
@@ -1554,10 +1560,11 @@ function land() {
   react("catch");
   if (f.relic) return swing(landRelic(f));
   const cm = Math.round(lerp(f.c0, f.c1, o.q)),
+    grade = gradeOf(f, cm, o.q),
     steady = G.zoneT > 0 ? G.zone / G.zoneT : 0,
     good = steady >= 0.55;
   const worth = RV[f.r] * WATERS[f.w].mult * (f.hid ? 1.5 : f.pays || 1);
-  let pay = 1.12 * worth * (0.85 + o.q * 0.6) * (1 + (good ? 0.3 : steady * 0.3));
+  let pay = 1.12 * worth * sizePay(o.q, grade) * (1 + (good ? 0.3 : steady * 0.3));
   const wise = G.rdT > 0.8 && G.rd / G.rdT >= 0.8;
   if (wise) pay *= 1.2;
   if (G.wx === "mist") pay *= 1.2;
@@ -1566,7 +1573,8 @@ function land() {
   const e = S.sp[f.id],
     isNew = !e,
     big = has(f, "trophy"),
-    rec = e && cm > e.best;
+    was = e?.best, // the longest before this one
+    rec = !isNew && cm > was;
   if (isNew) {
     S.sp[f.id] = { n: 1, best: cm, w: 0 };
     delete S.hunt[f.id];
@@ -1612,12 +1620,19 @@ function land() {
     tale = f.id === "gotaway" ? meetGotAway() : null;
   const star = putUp(f.id);
   save();
-  const card = { star, f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, rec, good, litNew, trophy, clean, cleanNew, postcard, ate, guise, tale };
-  swing(() => {
+  const card = { n, star, f, cm, q: o.q, weather: G.wx, wise, pay, bonus, bt, isNew, was, rec, good, litNew, trophy, clean, cleanNew, postcard, ate, guise, tale };
+  let cheered = false;
+  const cheer = () => {
+    if (cheered) return;
+    cheered = true;
     A.win(f.r);
+    if (trophy || (rec && n > 3)) A.record(f.r);
     buzz(f.r > 1 ? [60, 60, 60, 60, 140] : 70);
+  };
+  swing(() => {
+    cheer();
     UI.card(card);
-  });
+  }, newsOf(card), cheer);
 }
 function takeBottle() {
   if (!G.bottle) return;

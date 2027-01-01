@@ -48,6 +48,7 @@ const IDS = DECOR.filter((d) => d.slot === "friend").map((d) => d.id);
 
 UI.card = () => { UI.open = "card"; };
 const closeCard = () => {
+  if (G.landing?.show) game.press(); // it may still be held up
   UI.open = null;
   G.mode = "idle";
 };

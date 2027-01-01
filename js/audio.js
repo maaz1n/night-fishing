@@ -784,6 +784,13 @@ const A = {
       }),
     );
   },
+  // Two high notes over the end of the catch, for the longest yet
+  record(r) {
+    const w = WATERS[S.loc];
+    [2, 4].forEach((k, i) =>
+      this.note(w.root * 8 * Math.pow(2, w.scale[k] / 12), { t: (3 + r + i * 1.4) * 0.11, d: 1.3, g: 0.07 }),
+    );
+  },
   coin() {
     this.note(1180, { d: 0.12, g: 0.1 });
     this.note(1570, { t: 0.07, d: 0.25, g: 0.1 });

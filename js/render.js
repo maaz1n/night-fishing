@@ -560,14 +560,24 @@ function swingIn(c, q, b, sy, t) {
     rot = lerp(q.rot, hang, Math.min(1, u * 3)) + sway * 0.16 + Math.sin(q.t * 23) * 0.13 * (1 - u);
   q.x = x;
   q.y = y - sy;
+  // One with some news is taken off the line here and held up. See js/reveal.js.
+  const held = q.news && (q.show || q.cut != null) ? q.t - q.long : -1;
+  if (held > 0.15) return;
+  if (held < 0) {
+    // where its middle is
+    const a = -mx * L * q.dir,
+      b = -my * L;
+    q.at = { x: x + a * Math.cos(rot) - b * Math.sin(rot), y: y + a * Math.sin(rot) + b * Math.cos(rot), rot };
+  }
   c.save();
-  c.globalAlpha = q.a;
+  c.globalAlpha = held < 0 ? q.a : 1 - held / 0.15;
   c.strokeStyle = "rgba(240,246,255,.75)";
   c.lineWidth = 1.2;
   c.beginPath();
   c.moveTo(b[0], b[1]);
   c.lineTo(x, y);
   c.stroke();
+  if (held >= 0) return c.restore();
   c.translate(x, y);
   c.rotate(rot);
   c.scale(q.dir, 1);

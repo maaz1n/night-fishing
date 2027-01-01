@@ -302,6 +302,7 @@ function fishStop(w) {
   const s = state.S;
   const startTime = G.t;
   while (G.t - startTime < 600) {
+    if (G.landing?.news && G.landing.t > G.landing.long) game.press(); // no need to see it held up
     if (UI.open === "card") {
       tick(12);
       element("button").onclick();

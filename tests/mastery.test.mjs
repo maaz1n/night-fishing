@@ -40,7 +40,9 @@ const scene = await import("../js/scene.js");
 const aquarium = await import("../js/aquarium.js");
 const { askShort, askWhere } = await import("../js/visitors.js");
 const mastery = await import("../js/mastery.js");
-const { FISH, BY, WATERS, litOf } = await import("../js/data.js");
+const { newsOf, heldFor, tagAt } = await import("../js/reveal.js");
+const { A } = await import("../js/audio.js");
+const { FISH, HIDDEN, BY, WATERS, litOf } = await import("../js/data.js");
 const { rng } = await import("../js/util.js");
 const { readFileSync } = await import("node:fs");
 const initial = structuredClone(G);
@@ -107,6 +109,35 @@ test("landing a trophy says so once", () => {
   }
   assert.deepEqual(cards.map((e) => e.trophy), [false, true, false, false]);
   assert.ok(mastery.has(BY.perch, "moonlit"));
+});
+
+test("bigger fish of a kind pay more, and the big ones a good deal more", () => {
+  const cards = [], real = UI.card, f = BY.star; // dear enough that rounding does not matter
+  UI.card = (e) => cards.push(e);
+  Object.assign(G, { wx: "clear" });
+  try {
+    for (const q of [0, 0.5, 0.79, 0.8, 0.94, 1]) {
+      Object.assign(G, { zone: 0, zoneT: 10, rd: 0, rdT: 0 });
+      land(f, q);
+    }
+  } finally {
+    UI.card = real;
+  }
+  const least = cards[0].pay,
+    times = cards.map((e) => e.pay / least);
+  [1, 1.35, 1.56, 1.96, 2.08, 3.41].forEach((n, i) => assert.ok(Math.abs(times[i] - n) < 0.05, `${i}: ${times[i]}`));
+  for (let i = 1; i < times.length; i++) assert.ok(times[i] > times[i - 1]);
+});
+
+test("the card, the book and the museum agree on what a trophy is", () => {
+  for (const f of Object.values(BY))
+    for (let q = 0; q <= 1; q += 0.01) {
+      const cm = Math.round(f.c0 + (f.c1 - f.c0) * q),
+        trophy = cm >= mastery.trophyCm(f);
+      assert.equal(mastery.gradeOf(f, cm, q) === 3, trophy, f.id);
+      assert.equal(aquarium.specimen(f, cm, q, "clear").grade === 3, trophy, f.id);
+      if (q >= 0.95) assert.ok(trophy, f.id);
+    }
 });
 
 test("a clean catch needs a steady hand and a good read, and is told of once", () => {
@@ -338,5 +369,81 @@ test("a catch puts up a poster only for a fish that was already on display", () 
     assert.ok(saved.aquarium.posters.perch > Date.now());
   } finally {
     UI.card = real;
+  }
+});
+
+test("a catch with some news is held up with one headline, and any other is not", () => {
+  const cm = (f, q) => Math.round(f.c0 + (f.c1 - f.c0) * q),
+    usual = { f: BY.perch, cm: 30, was: 33, n: 9 },
+    record = { ...usual, was: 27, rec: true };
+  assert.equal(newsOf(usual), null);
+  assert.equal(newsOf({ ...usual, cleanNew: true }), null);
+  assert.equal(newsOf({ ...record, n: 3 }), null);
+  assert.deepEqual([newsOf(record).tag, newsOf(record).sub], ["Your largest yet", "3 cm longer"]);
+  const trophy = newsOf({ ...record, trophy: true });
+  assert.deepEqual([trophy.tag, trophy.sub, trophy.was], ["First trophy of its kind", "3 cm longer than your best", 27]);
+  assert.equal(newsOf({ ...usual, litNew: true }).tag, "First moonlit sketch of its kind");
+  const first = { f: BY.perch, cm: 30, n: 1, isNew: true };
+  assert.deepEqual([newsOf(first).tag, newsOf(first).sub, newsOf(first).was], ["New in your sketchbook", "", 0]);
+  const both = newsOf({ ...first, trophy: true });
+  assert.deepEqual([both.tag, both.sub], ["First trophy of its kind", "New in your sketchbook"]);
+  assert.equal(newsOf({ ...first, f: HIDDEN[0] }).tag, "Hidden discovery");
+  // the very first catch has a card of its own
+  S.caught = 1;
+  assert.equal(newsOf(first), null);
+  // and it is really so on the water, from the sizes alone
+  S.caught = 50;
+  S.sp.bream = { n: 5, best: cm(BY.bream, 0.5), w: 1 };
+  assert.equal(held(BY.bream, 0.2).news, null);
+  assert.equal(held(BY.bream, 0.7).news.tag, "Your largest yet");
+  assert.equal(held(BY.bream, 0.99).news.tag, "First trophy of its kind");
+  assert.equal(held(BY.bream, 0.99).news, null);
+});
+// lands one and leaves it on its way to the boat
+function held(f, q) {
+  G.landing = null;
+  UI.open = null;
+  G.mode = "reel";
+  G.cur = { f, q, x: 0, d: 0 };
+  G.fish = [G.cur];
+  Object.assign(G, { hook: 0.4, hookedAt: 5, ten: 0.6, sta: 0, reelT: 1, ph: null, tugT: 9, strain: 0, slack: 0 });
+  tick();
+  return G.landing;
+}
+
+test("one held up is cheered as its headline lands, and a tap at any time goes to the card", () => {
+  const card = UI.card, win = A.win, log = [];
+  UI.card = () => log.push("card");
+  A.win = () => log.push("cheer");
+  try {
+    let q = held(BY.bream, 0.6);
+    const coins = S.coins;
+    assert.ok(coins > 0);
+    while (q.t < q.long + tagAt(q.news) - 0.05) tick();
+    assert.deepEqual(log, []);
+    while (q.t < q.long + tagAt(q.news)) tick();
+    assert.deepEqual(log, ["cheer"]);
+    while (q.show) tick();
+    assert.deepEqual(log, ["cheer", "card"]);
+    assert.ok(q.t - q.long - heldFor(q.news) < 0.04);
+    tick(20);
+    assert.equal(G.landing, null);
+    assert.equal(S.coins, coins);
+    // while it is swung in, as it is measured, and once the headline is there
+    for (const part of [0.5, 1.5, 2.6]) {
+      log.length = 0;
+      delete S.sp.bream;
+      q = held(BY.bream, 0.6);
+      while (q.t < part) tick();
+      game.press();
+      assert.deepEqual(log, ["cheer", "card"], `${part}`);
+      assert.equal(q.cut != null, part > q.long);
+      tick(20);
+      assert.equal(G.landing, null);
+      assert.equal(log.length, 2);
+    }
+  } finally {
+    UI.card = card;
+    A.win = win;
   }
 });

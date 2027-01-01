@@ -15,10 +15,34 @@ Each kind in the sketchbook has three marks to earn, in any order. Nothing in th
 Legends never come up moonlit, so they have two marks and each water has 23.
 
 - The marks are worked out from `n`, `best` and `m` in the save, so older saves already have the ones they earned.
-- `best` is a whole number of centimetres. The trophy mark goes by the shortest length a trophy can round to, so for a small fish it can come slightly before the museum's Trophy quality. It never comes after it.
+- `best` is a whole number of centimetres. A trophy is the shortest length the top 5% can round to, or longer. The catch card, the mark and the museum's Trophy quality all go by that, so they never disagree. It makes trophies a little less rare for the smallest kinds, which only have a few lengths to be.
 - After the second study of a kind, one in five of them is trophy size until its mark is earned. Without this a trophy is about 1 fish in 30, and finishing a page could take over 50 catches. With it, half of all pages take 10 catches and nine in ten take 12, not counting moonlight.
 - A fish in the water is drawn from 15% under to 15% over its kind's usual length, by where it is in its size range, so a trophy can be picked out before it bites. The size is `sizeOf` in `js/fish.js`. Sketches do not change size.
 - No two fish are quite alike. Each has a number, `look`, that sets its shade and its markings: how many bands it has, whether its spots are few and large or many and small, whether its stripe is whole, broken or double, and so on. Its outline never changes. Plain kinds, such as the Silver Sprat, may have a dark back, flecks, saddles or spots of their own. Each Tile Bream has its own tiles. Kinds whose markings are what they are named for, such as the Penny Wrasse and the Clockface Puffer, only change their shade. It earns nothing and is not a mark. Legends always look the same, and sketches show the kind as it usually is. It is in `js/looks.js`.
+
+## What size is worth
+
+A bigger one of its kind pays more. The card only shows the length and the total, to keep it simple.
+
+| Size | How far up its range | Pay, against the smallest |
+| --- | --- | --- |
+| Ordinary | Under 50% | 1 to 1.35 times |
+| Fine | From 50% | 1.35 to 1.56 times |
+| Exceptional | From 80% | 2 to 2.1 times |
+| Trophy | The top 5% | 3.2 to 3.4 times |
+
+The rules are `gradeOf` and `sizePay` in `js/mastery.js`.
+
+### Held up
+
+A catch with some news is held up before its card: it comes close, a line measures it, and a paper tag says the biggest piece of news. It adds about 2.3 seconds, or 2.6 for a legend or a myth. Every other catch goes straight to its card.
+
+- The news is a new kind, a first trophy, a first moonlit sketch, or a new longest one from the fourth catch of a kind on. There is one headline. If more than one of these is true, a first trophy comes before the rest, except for a new hidden kind or myth.
+- The line passes a mark for the longest one before it and takes its color there.
+- The win notes play as the tag lands, with two high ones after them for a first trophy or a new longest one. The coins are paid and saved before any of it.
+- A tap at any time goes to the card. With reduced motion, and for the very first catch, there is only the card. The card does not mention a new longest one.
+
+This is `js/reveal.js`. `newsOf` decides what is news.
 
 ## The Moonlit Sketchbook
 

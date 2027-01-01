@@ -1832,6 +1832,91 @@ button:focus-visible {
 #card h2 + dl {
   margin-top: 14px;
 }
+/* A catch held up before its card. Where things go is set here, and js/reveal.js moves them. */
+#reveal {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  padding: 12dvh 12px 0;
+  text-align: center;
+  pointer-events: none;
+}
+#reveal.on {
+  display: flex;
+}
+/* the lake goes darker behind it, and the card comes up in front of that */
+#dusk {
+  position: absolute;
+  inset: 0;
+  background: #070b22;
+  opacity: 0;
+  pointer-events: none;
+}
+#reveal canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#reveal > :not(canvas) {
+  position: relative;
+  flex: none;
+}
+#reveal .name,
+#reveal .num {
+  font: 700 31px/1.15 var(--serif);
+  text-wrap: balance;
+}
+#reveal .rarity {
+  min-height: 22px;
+  margin-top: 3px;
+  font-weight: 700;
+}
+#reveal .fish {
+  width: min(100%, 460px);
+  height: clamp(84px, 27dvh, 240px);
+  margin-top: 8px;
+}
+#reveal .rule {
+  height: 48px;
+  margin-top: 6px;
+}
+#reveal .num {
+  font-size: 44px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+#reveal .num small {
+  margin-left: 5px;
+  font-size: 22px;
+}
+#reveal .tag {
+  max-width: 92%;
+  margin-top: 18px;
+  padding: 10px 18px;
+  border-radius: 10px 8px 11px 7px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+#reveal .tag small {
+  display: block;
+  margin-top: 1px;
+  font-size: 15px;
+  color: var(--soft);
+}
+@media (max-height: 480px) {
+  #reveal {
+    padding-top: 4dvh;
+  }
+  #reveal .tag {
+    margin-top: 8px;
+  }
+}
 #card .wish {
   margin-bottom: 14px;
   font-size: 15.5px;

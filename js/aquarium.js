@@ -1,4 +1,5 @@
-import { BY, CH2, FISH, TROPHY, WATERS } from "./data.js";
+import { BY, CH2, FISH, WATERS } from "./data.js";
+import { GRADES, gradeOf } from "./mastery.js";
 import { S } from "./state.js";
 import { onRoute } from "./util.js";
 import { schooling, answers, headway, couldBe, newAsk } from "./visitors.js";
@@ -98,7 +99,7 @@ export const destinations = () =>
     .concat(level("hold") ? [HOLD] : []);
 export const tankName = (i) => (i === HOLD ? "Holding tanks" : exhibits[i].name);
 export const displayName = (p) => (p.lit ? "Moonlit " : "") + BY[p.id].name;
-export const quality = (p) => ["Ordinary", "Fine", "Exceptional", "Trophy"][p.grade];
+export const quality = (p) => GRADES[p.grade];
 // Hidden kinds and myths draw a crowd somewhere between a rare fish and a legend.
 export const appeal = (p) =>
   (BY[p.id].hid || BY[p.id].myth ? 16 : [2, 5, 12, 20][BY[p.id].r]) * (p.lit ? 2 : 1) * (p.grade === 3 ? 1.5 : 1);
@@ -109,7 +110,7 @@ export function specimen(f, cm, q, weather) {
     lit: !!f.lit,
     ...(f.look && { look: f.look }), // see looks.js
     weather,
-    grade: q >= TROPHY ? 3 : q >= 0.8 ? 2 : q >= 0.5 ? 1 : 0,
+    grade: gradeOf(f, cm, q),
     personality: personalities[Math.floor(Math.random() * personalities.length)],
     name: "",
     caught: Date.now(),

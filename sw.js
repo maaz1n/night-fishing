@@ -72,6 +72,7 @@ const FILES = [
   "js/relics.js",
   "js/roam.js",
   "js/render.js",
+  "js/reveal.js",
   "js/save.js",
   "js/scene.js",
   "js/skies.js",
