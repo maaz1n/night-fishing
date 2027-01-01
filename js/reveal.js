@@ -40,7 +40,7 @@ const GOLD = "#f4c95d",
 const RISE = 0.42,
   NAME = 0.3,
   RULE = 0.45,
-  READ = 1.15;
+  READ = 3;
 export const tagAt = (news) => RULE + news.long + 0.1;
 export const heldFor = (news) => tagAt(news) + READ;
 // and for it to drop into its place on the card

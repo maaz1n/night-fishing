@@ -45,8 +45,12 @@ import { guest, meetGotAway, meetNothing, meetTraveller, oneFewer } from "./myth
 const level = () => LEVELS[S.level];
 function press() {
   if (G.hold || UI.open || G.cool > 0 || G.fading || G.mode === "watch") return;
-  // a tap does not wait for the fish to be swung in
-  if (G.mode === "card") return showCatch();
+  // A tap does not wait for the card. One with some news has to be up first, though, or a last tap from
+  // reeling it in would skip all of it.
+  if (G.mode === "card") {
+    if (!G.landing?.news || G.landing.t >= G.landing.long) showCatch();
+    return;
+  }
   G.hold = true;
   G.holdT = 0;
   if (G.mode === "idle") {

@@ -411,7 +411,7 @@ function held(f, q) {
   return G.landing;
 }
 
-test("one held up is cheered as its headline lands, and a tap at any time goes to the card", () => {
+test("one held up is cheered as its headline lands, and a tap goes to the card", () => {
   const card = UI.card, win = A.win, log = [];
   UI.card = () => log.push("card");
   A.win = () => log.push("cheer");
@@ -429,15 +429,18 @@ test("one held up is cheered as its headline lands, and a tap at any time goes t
     tick(20);
     assert.equal(G.landing, null);
     assert.equal(S.coins, coins);
-    // while it is swung in, as it is measured, and once the headline is there
-    for (const part of [0.5, 1.5, 2.6]) {
+    // as it comes up, as it is measured, and once the headline is there
+    for (const part of [0.9, 1.5, 2.6]) {
       log.length = 0;
       delete S.sp.bream;
       q = held(BY.bream, 0.6);
+      while (q.t < 0.5) tick();
+      game.press(); // left over from reeling it in
+      assert.deepEqual(log, []);
       while (q.t < part) tick();
       game.press();
       assert.deepEqual(log, ["cheer", "card"], `${part}`);
-      assert.equal(q.cut != null, part > q.long);
+      assert.ok(q.cut > q.long);
       tick(20);
       assert.equal(G.landing, null);
       assert.equal(log.length, 2);

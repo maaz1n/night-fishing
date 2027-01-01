@@ -35,12 +35,12 @@ The rules are `gradeOf` and `sizePay` in `js/mastery.js`.
 
 ### Held up
 
-A catch with some news is held up before its card: it comes close, a line measures it, and a paper tag says the biggest piece of news. It adds about 2.3 seconds, or 2.6 for a legend or a myth. Every other catch goes straight to its card.
+A catch with some news is held up before its card: it comes close, a line measures it, and a paper tag says the biggest piece of news. It stays for about 4 seconds, 3 of them with the tag up, or until a tap. Every other catch goes straight to its card.
 
 - The news is a new kind, a first trophy, a first moonlit sketch, or a new longest one from the fourth catch of a kind on. There is one headline. If more than one of these is true, a first trophy comes before the rest, except for a new hidden kind or myth.
 - The line passes a mark for the longest one before it and takes its color there.
 - The win notes play as the tag lands, with two high ones after them for a first trophy or a new longest one. The coins are paid and saved before any of it.
-- A tap at any time goes to the card. With reduced motion, and for the very first catch, there is only the card. The card does not mention a new longest one.
+- A tap goes to the card once the fish has been swung in. Before that it is most likely left over from reeling, and does nothing. With reduced motion, and for the very first catch, there is only the card. The card does not mention a new longest one.
 
 This is `js/reveal.js`. `newsOf` decides what is news.
 
