@@ -25,7 +25,7 @@ They steer around each other, mostly up or down. Legends, moonlit fish and those
 ## What they notice
 
 - **The lamp.** Each fish has `bold`, from 0 to 1. Once the hook has hung still for a second, the bold come and hang about at the edge of the light until they have seen enough. The shy keep out of it.
-- **The hook.** A fish has a look before it comes (`notice` and `stalk`). Common and bold ones come straight in. Rarer and shyer ones stop short of it for a moment, and some go right past first.
+- **The hook.** A fish has a look before it comes (`notice` and `stalk`). Common and bold ones come straight in. Rarer and shyer ones stop short of it for a moment, and some go right past first. If the hook is moved while one is on its way, it follows for 2.4 to 5 m up or down, the bold and common for longest, and then turns back for its own depth. Only the One That Got Away follows it anywhere.
 - **A fight.** When a fish is hooked, makes a move or gets away, those nearby start away from it, and soon settle. It does not make them any harder to catch. This and the darts are left out with reduced motion.
 - **A legend.** Everyone makes way for it, so a gap among the small fish can show it is near.
 

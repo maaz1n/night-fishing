@@ -299,7 +299,13 @@ export function notice(o) {
   o.pass = wary > 0.75 && Math.random() < 0.5;
   o.side = o.x < G.hk ? -1 : 1;
   o.fright = 0;
+  o.from = G.hook;
+  o.chase = 5 - wary * 2;
 }
+// Whether the hook has been moved further up or down than it cares to follow, from where it was when
+// the fish noticed it. The One That Got Away follows it anywhere.
+export const outrun = (o) =>
+  !o.at && o.f.id !== "gotaway" && Math.abs(G.hook - o.from) > o.chase;
 // Moves it until it commits, and says whether it is still making up its mind.
 export function stalk(o, dt, wall) {
   const to = Math.sign(G.hk - o.x) || 1;

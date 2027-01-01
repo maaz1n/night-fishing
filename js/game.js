@@ -28,7 +28,7 @@ import {
   comeMoonlit,
   setWx,
 } from "./scene.js";
-import { roam, glide, carry, facing, gather, gone, lost, notice, heedless, stalk, startle, foot } from "./roam.js";
+import { roam, glide, carry, facing, gather, gone, lost, notice, heedless, outrun, stalk, startle, foot } from "./roam.js";
 import { noseAt } from "./turn.js";
 import { toast, UI } from "./ui.js";
 import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep } from "./voyage.js";
@@ -551,6 +551,15 @@ function step(dt) {
         G.wait = 0;
       }
     }
+  }
+  if (m === "wait" && G.cur && outrun(G.cur)) {
+    // it turns back for its own depth, and is in no hurry to come again
+    const o = G.cur;
+    o.st = "swim";
+    o.shy = 4;
+    o.dir = o.x < G.hk ? -1 : 1;
+    G.cur = null;
+    G.wait = 0;
   }
   if (m === "raise") {
     G.hook -= dt * (14 + G.hook * 1.1);

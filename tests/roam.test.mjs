@@ -354,3 +354,29 @@ test("nobody dithers while the hook hangs in the water", () => {
     assert.ok(turns / (seen / 60) < 12, `${loc}: ${turns / (seen / 60)}`);
   }
 });
+
+test("a fish follows a hook that moves for a few metres, and then goes back to its own depth", () => {
+  for (const up of [true, false])
+    for (const bold of [0, 1]) {
+      const o = alone(2, "trout", 20, { x: 110, bold });
+      G.at = 0.8; // where it is deeper than that
+      Object.assign(G, { mode: "wait", hook: 20, wait: 0, cur: o });
+      Object.assign(o, { st: "come", at: false });
+      notice(o);
+      let led = 0;
+      const follow = () => {
+        if (G.cur === o) led = Math.abs(G.hook - 20);
+        G.fish = [o];
+      };
+      if (up) game.raiseOn();
+      else Object.assign(G, { hold: true, holdT: 0.2 });
+      tick(5, follow);
+      assert.ok(Math.abs(G.hook - 20) > 10, "the hook went on");
+      assert.ok(led > 2 && led < 5.5, `${led}`);
+      assert.equal(o.st, "swim");
+      game.raiseOff();
+      G.hold = false;
+      tick(12, () => (G.fish = [o], o.x = 195, G.wait = 0));
+      assert.ok(Math.abs(o.d - o.home) < 1.5, `${o.d}`);
+    }
+});

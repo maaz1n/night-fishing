@@ -251,6 +251,7 @@ test("special fish stay on approach through a discovery and overlapping weed", (
       const fish = scene.addFish(false, d, BY[id]);
       fish.x = G.hk - 130;
       fish[flag] = true;
+      G.hook = d; // it notices the hook where it is going to be used
       game.lureIn(fish);
       G.relic = { id: "r_coins", d, l: 10, s: 1, x: G.hk + 13 };
       trigger(w, d);
