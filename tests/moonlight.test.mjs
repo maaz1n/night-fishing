@@ -36,10 +36,10 @@ Object.assign(globalThis, {
   matchMedia: () => ({ matches: false }), devicePixelRatio: 1, requestAnimationFrame: noop,
 });
 
-const { FISH, HIDDEN, litOf } = await import("../js/data.js");
+const { FISH, HIDDEN, DAYLIGHT, litOf } = await import("../js/data.js");
 const { drawFish } = await import("../js/fish.js");
 const { dress } = await import("../js/looks.js");
-const KINDS = [...FISH, ...HIDDEN].filter((f) => f.r < 3);
+const KINDS = [...FISH, ...HIDDEN, ...DAYLIGHT].filter((f) => f.r < 3);
 const lightness = (color) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
   return (r * 0.3 + g * 0.59 + b * 0.11) / 255;

@@ -221,6 +221,9 @@ const G = {
   visit: null, // the One That Got Away, from when the other fish clear off until it is hooked or gone
   part: null, // the part it plays on the line, until it can be landed
   hung: 0, // how long the hook has hung still
+  suns: 0, // how many small suns are up beside it, for the Midnight Sunfin
+  sunT: 0, // how long until there can be more
+  sunset: null, // those going out
   mate: null, // the companion: its mood and how it sits
   patting: false, // a finger is down on it
 };

@@ -20,7 +20,7 @@ globalThis.document = { createElement: () => ({ click() { clicked.push(this.down
 
 const { catchWords, tankWords } = await import("../js/postcard.js");
 const { handOver, canShare, today } = await import("../js/share.js");
-const { BY, FISH, HIDDEN, WX, litOf } = await import("../js/data.js");
+const { BY, FISH, HIDDEN, DAYLIGHT, WX, litOf } = await import("../js/data.js");
 const at = new Date(2026, 11, 26, 22).getTime();
 
 test("a catch says what, how long, where, in what weather and when", () => {
@@ -33,7 +33,7 @@ test("a catch says what, how long, where, in what weather and when", () => {
     title: "Moonlit Lantern Perch",
     lines: ["34 cm, a trophy, a clean catch", "Lantern Cove in the rain, 26 December 2026"],
   });
-  for (const f of [...FISH, ...HIDDEN])
+  for (const f of [...FISH, ...HIDDEN, ...DAYLIGHT])
     for (const weather of Object.keys(WX)) {
       const { title, lines } = catchWords({ f, cm: f.c1, weather }, at);
       assert.doesNotMatch([title, ...lines].join(), /undefined|false|NaN/);

@@ -69,6 +69,8 @@ export const ornaments = [
   "Stone lantern",
   // For six hidden discoveries
   "Treasure chest",
+  // For both fish of the day
+  "Sundial",
 ];
 const GIFTS = [9, 10, 11, 12];
 export const MAX_ORNAMENTS = 3;

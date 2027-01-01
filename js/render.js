@@ -1,9 +1,8 @@
-import { LEGENDS } from "./legends.js";
 import { PPM, WATERS, FERRY_STOPS, styleOf } from "./data.js";
 import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix, calm, rng } from "./util.js";
 import { blend } from "./tank-brush.js";
-import { drawFaded, drawFaint, drawFish, faint, layOut, mouth, hangs, longOf } from "./fish.js";
+import { DRESSED, drawFaded, drawFaint, drawFish, faint, layOut, mouth, hangs, longOf } from "./fish.js";
 import { dressed } from "./looks.js";
 import { drawTurning, freshen, turning } from "./turn.js";
 import { drawRelic } from "./relics.js";
@@ -359,7 +358,7 @@ function render() {
               ? [0.1, -0.02]
               : o.f.form === "eel"
                 ? [0.45, -0.02]
-                : LEGENDS[o.f.o.fine]?.eye || [0.31, -(o.f.o.h || 0.2) * 0.24];
+                : DRESSED[o.f.o.fine]?.eye || [0.31, -(o.f.o.h || 0.2) * 0.24];
       c.beginPath();
       c.arc(ey[0] * L, ey[1] * L, 1.9, 0, TAU);
       c.fill();
@@ -463,7 +462,7 @@ function render() {
       c.stroke();
       c.globalAlpha = 1;
     }
-    if (FERRY_STOPS.includes(S.loc) && G.mode === "wait") wayRing(c, ex, hy);
+    if (FERRY_STOPS.includes(S.loc) && G.mode === "wait") wayRing(c, ex, hy, t);
     if (G.mode === "bite") {
       const p = (t * 1.6) % 1;
       c.strokeStyle = "#f6e3a8";

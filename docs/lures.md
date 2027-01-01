@@ -62,3 +62,23 @@ The hidden kind sits under each water's eight. At first there is an outline and 
 Each comes once, when the boat is idle and nothing else is open, after any finished water. The boat things are `DECOR` with `hidden`. The rod has a slot of its own, `wear.rod`.
 
 At the museum hidden kinds have 16 appeal, between a rare fish and a legend. They never complete a set or spoil one. A seventh standing request, **Hidden wonders**, asks for two of them together and appears once one is on display.
+
+## The two fish of the day
+
+Two more fish come only to the bare hook. Each turns its water's own way of fishing around, and can be met once the hidden kind of that water has been sketched. They are `DAYLIGHT` in `js/data.js`, kept out of `FISH` and `HIDDEN`, so the sketchbook's 64, the eight hidden kinds and their rewards, and finished waters are all unchanged. Their `hid` is `hook`, so in everything else they are treated as hidden kinds are: what they pay, their appeal, their shimmer and their mark on the sounder.
+
+| Water | Fish | Depth | How it comes | Weather |
+| --- | --- | --- | --- | --- |
+| Moonflower Bay | Daybreak Bream | 4 to 16 m | Be under a flower as it shuts | Mist |
+| Aurora Sound | Midnight Sunfin | 12 to 30 m | Keep still in the dark, away from the ribbon, for seven seconds | Clear |
+
+- **Daybreak Bream.** A flower turns the color of a sunrise for its last nine seconds, if the hook is bare and the bream could be there. Stop under it any time before it shuts, and stay. Stopping under it before it turns brings the usual fish, as ever. Until a flower shuts the other fish leave a bare hook alone beside it, or one of them would nearly always take it first.
+- **Midnight Sunfin.** With the ribbon at least 4 m off, small suns light up under the hook, one each second. Moving the hook puts them out, and they wait 8 seconds before they start again. The ribbon keeps away while they are up. After the seventh, the next go is 24 seconds later, or 75 once it is sketched.
+- Each proper try brings it 34% of the time, and always by the fifth. Once sketched it is 20%. Its weather makes that half as much again. `hunt` in the save counts the tries, and one that gets away leaves the count as it was.
+- Nothing else brings them, except that a sketched one can come moonlit to the bare hook.
+- The sketchbook shows them under the hidden kind, with the depth and the clue from the start. The bare hook in Gear says that something wants no lure.
+- Landing both earns a **Sundial** ornament for the museum, once.
+
+In a simulation of somebody who knows what to do, with 20 seconds for each other fish that bites, half had the bream within 2 minutes and the sunfin within 3, and the longest took 15. `tests/daylight.test.mjs` keeps the middle one under 10 minutes and the longest under 28.
+
+The rules are in `js/daylight.js`, which `js/voyage.js` asks, and the drawings are in `js/day-art.js`.

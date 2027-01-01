@@ -260,6 +260,14 @@ export const ABOUT = {
   ],
   lion: ["Don't pick it.", ["Is that a flower?", "It's got a face, so I'd say not."]],
   koi: ["I set my watch by that one.", ["Who winds it up?", "I've never seen anybody do it."]],
+  daybreak: [
+    "I'd better be getting home. Oh. It's only the fish.",
+    ["Is it breakfast time?", "For that one it is."],
+  ],
+  midnight: [
+    "Seven suns, and it still looks tired.",
+    ["When does it sleep?", "I don't think anybody's told it to."],
+  ],
   traveller: [
     "It's dressed for rain. In there.",
     ["Where's it going?", "It hasn't said. It'll write."],

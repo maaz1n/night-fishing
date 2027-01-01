@@ -7,6 +7,7 @@ import { DPR, W, H, US, SURF, reach, span, offset, adrift, floorAt } from "./sce
 import { stems, POOL, beam, paradeX, houseX, RIBBON, WINDOWS, HANG, CROSS, WATCH_TIME } from "./voyage.js";
 import { EAVES, OVER, roof, storey } from "./city.js";
 import { guest } from "./myths.js";
+import { SUNS } from "./daylight.js";
 
 /* ---------- Painting the ferry route ---------- */
 const PINK = "#f6b3d2";
@@ -65,13 +66,16 @@ function flowers(c, sy, t) {
   }
   if (!b || b.a < 0.01) return;
   const { x, px, a } = b,
+    // It turns the color of a sunrise when something is waiting for it to shut.
+    dawn = b.dawn || 0,
+    tint = (from, to, alpha) => mix(from, to, dawn).replace(")", `,${alpha})`),
     y = sy + b.d * PPM,
     py = y + 62;
   // a pool of light, hanging from the flower
   const g = c.createRadialGradient(px, py, 8, px, py, POOL);
-  g.addColorStop(0, "rgba(255,214,232,.42)");
-  g.addColorStop(0.55, "rgba(255,196,224,.16)");
-  g.addColorStop(1, "rgba(255,196,224,0)");
+  g.addColorStop(0, tint("#ffd6e8", "#ffc98a", 0.42 + dawn * 0.2));
+  g.addColorStop(0.55, tint("#ffc4e0", "#ff8f8a", 0.16 + dawn * 0.14));
+  g.addColorStop(1, tint("#ffc4e0", "#ff8f8a", 0));
   c.globalAlpha = a;
   c.fillStyle = g;
   c.save();
@@ -81,7 +85,7 @@ function flowers(c, sy, t) {
   c.fillRect(px - 120, py - 120, 240, 240);
   c.restore();
   c.globalAlpha = a * (0.4 + 0.15 * Math.sin(t * 2));
-  c.strokeStyle = "#ffe1ee";
+  c.strokeStyle = mix("#ffe1ee", "#ffcf86", dawn);
   c.lineWidth = 1.6;
   c.setLineDash([3, 9]);
   c.lineCap = "round";
@@ -90,16 +94,16 @@ function flowers(c, sy, t) {
   c.stroke();
   c.setLineDash([]);
   c.globalAlpha = 1;
-  moonflower(c, x, y, 30 * (0.35 + 0.65 * a), a, t);
+  moonflower(c, x, y, 30 * (0.35 + 0.65 * a), a, t, dawn);
 }
-function moonflower(c, x, y, r, a, t) {
+function moonflower(c, x, y, r, a, t, dawn = 0) {
   c.save();
   c.translate(x, y);
   c.rotate(Math.sin(t * 0.5) * 0.06);
   for (const [n, k, col] of [
-    [8, 1, "#d98cb8"],
-    [8, 0.8, PINK],
-    [6, 0.52, "#ffe3ee"],
+    [8, 1, mix("#d98cb8", "#e8636f", dawn)],
+    [8, 0.8, mix(PINK, "#f5957c", dawn)],
+    [6, 0.52, mix("#ffe3ee", "#ffd790", dawn)],
   ])
     for (let i = 0; i < n; i++) {
       const u = (i * TAU) / n + k * 2;
@@ -473,8 +477,35 @@ function lantern(c, X, y, radius, alpha) {
   c.fill();
   c.restore();
 }
+// Small suns under the hook, in a row that dips and comes up again, and the last of those going out
+function smallSuns(c, x, y, t) {
+  const out = G.sunset,
+    n = G.suns || out?.n;
+  if (!n) return;
+  for (let i = 0; i < Math.min(SUNS, Math.ceil(n)); i++) {
+    const u = (i - 3) / 3,
+      a = clamp((n - i) * 2, 0, 1) * (G.suns ? 1 : clamp(1.6 - out.t * 1.6 - i * 0.08, 0, 1)),
+      X = x + u * 66,
+      Y = y + 62 - u * u * 26 + Math.sin(t * 1.3 + i) * 1.2,
+      r = 4.6 + (1 - clamp(n - i - 0.6, 0, 1)) * 1.6;
+    if (a < 0.02) continue;
+    const g = c.createRadialGradient(X, Y, 0, X, Y, 24);
+    g.addColorStop(0, "rgba(255,214,140,.6)");
+    g.addColorStop(0.4, "rgba(255,176,120,.2)");
+    g.addColorStop(1, "rgba(255,160,120,0)");
+    c.globalAlpha = a;
+    c.fillStyle = g;
+    c.fillRect(X - 24, Y - 24, 48, 48);
+    c.fillStyle = "#fff3b0";
+    c.beginPath();
+    c.arc(X, Y, r, 0, TAU);
+    c.fill();
+  }
+  c.globalAlpha = 1;
+}
 // how nearly the flower, the ribbon or the weed has answered
-function wayRing(c, x, y) {
+function wayRing(c, x, y, t) {
+  smallSuns(c, x, y, t);
   const k = Math.max(G.snag || 0, G.bloom && !G.bloom.done ? G.bloom.k : 0, G.ride || 0);
   if (k < 0.03 || (G.cur && G.cur.at)) return;
   c.lineCap = "round";

@@ -1,9 +1,9 @@
 import { clamp } from "./util.js";
-import { coil, drawFish, halo, tall } from "./fish.js";
+import { DRESSED, coil, drawFish, halo, tall } from "./fish.js";
 import { shine, solidOf } from "./moonlight.js";
 import { flank } from "./fins.js";
 import { POT } from "./finery.js";
-import { LEGENDS, ORB } from "./legends.js";
+import { ORB } from "./legends.js";
 import { MYTH_ART } from "./myth-art.js";
 import { bendAll, ready } from "./turn-gl.js";
 
@@ -92,7 +92,7 @@ export function shape(f) {
   const o = f.o;
   if (f.form === "fish" && !LUMPS[o.fine]) {
     // The same outline drawFish fills: what all share, or the curves of a kind with its own
-    const [over, under] = LEGENDS[o.fine]?.edges || [[flank(o, -1)], [flank(o, 1)]],
+    const [over, under] = DRESSED[o.fine]?.edges || [[flank(o, -1)], [flank(o, 1)]],
       edge = (curves) => {
         const points = curves.flatMap((curve) =>
           Array.from({ length: 65 }, (_, i) => along(...curve, i / 64)),

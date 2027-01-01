@@ -13,7 +13,7 @@ export function newsOf({ f, cm, was, isNew, litNew, trophy, rec, n }) {
   // the very first one has its own card, where the sketch is drawn
   if (S.caught === 1) return null;
   const longer = rec ? `${cm - was} cm longer than your best` : "",
-    found = f.hid ? "Hidden discovery" : f.myth ? "A myth for your sketchbook" : "New in your sketchbook",
+    found = f.day ? "A fish of the day" : f.hid ? "Hidden discovery" : f.myth ? "A myth for your sketchbook" : "New in your sketchbook",
     say = (tag, sub = longer) => ({
       tag,
       sub,

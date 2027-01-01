@@ -10,6 +10,8 @@ import { clearPassing } from "./passing.js";
 import { toast, UI } from "./ui.js";
 import { guest } from "./myths.js";
 import { leader, won } from "./habits.js";
+import { shy } from "./lures.js";
+import { SHUT, blush, dusk, patient, dawns, dayIn, sunStep, sunrise } from "./daylight.js";
 
 /* ---------- The ferry route ---------- */
 // How each of the three waters is fished, the things to find in them, and the crossing at the end
@@ -30,7 +32,8 @@ function clearWay() {
   G.watch = null;
   G.wayT = 2.5;
   G.relicT = R(22, 40);
-  G.snag = G.ride = 0;
+  G.snag = G.ride = G.suns = G.sunT = 0;
+  G.sunset = null;
   G.wxN = 0;
 }
 
@@ -94,8 +97,9 @@ function wayStep(dt) {
     if (b) {
       b.l -= dt;
       // it shuts once it is out of sight
-      if (b.px < -POOL || b.px > W + POOL) b.l = Math.min(b.l, 1.2);
-      b.a += ((b.l > 1.2 ? 1 : 0) - b.a) * Math.min(1, dt * 2.2);
+      if (b.px < -POOL || b.px > W + POOL) b.l = Math.min(b.l, SHUT);
+      blush(b, dt);
+      b.a += ((b.l > SHUT ? 1 : 0) - b.a) * Math.min(1, dt * 2.2);
       if (b.l <= 0) {
         G.bloom = null;
         G.wayT = R(3, 6);
@@ -148,6 +152,9 @@ function wayStep(dt) {
     const big = G.fish.find((o) => o.legend && !o.leave);
     if (big) r.b += (big.d - r.b) * Math.min(1, dt * 0.3);
     else if (G.mode === "wait" && Math.abs(r.b - G.hook) > 7) r.b += (G.hook - r.b) * dt * 0.07;
+    sunStep(dt);
+    // It keeps away from the small suns.
+    if (G.suns) r.b += Math.sign(r.d - G.hook) * dt * 1.6;
     r.d = clamp(r.b + Math.sin(r.p * 0.2) * 5 + Math.sin(r.p * 0.083 + 1) * 3, 3, Math.max(3, top));
     if (G.mode !== "wait") G.ride = 0;
     else if (inRibbon()) {
@@ -220,6 +227,19 @@ function draw(n, extra, say) {
   A.note(660, { to: 990, d: 0.2, g: 0.09, type: "triangle" });
   buzz(40);
 }
+// One of the two fish of the day is at the hook, ahead of anything else
+function dayCome(f, text) {
+  const o = shy(f);
+  if (!o) return false;
+  if (G.cur) G.cur.st = "swim";
+  lureIn(o);
+  G.wait = 0;
+  G.ring = 1;
+  UI.say = text;
+  UI.sayT = 2.4;
+  buzz(40);
+  return true;
+}
 function throughWindow(w) {
   if (G.cur && G.cur.at) return;
   w.done = true;
@@ -247,6 +267,19 @@ function wayLogic(dt) {
     const b = G.bloom,
       u = b ? G.hook - b.d : 0;
     if (b && !b.done && inPool() && u > UNDER[0] && u < UNDER[1] && !moving()) {
+      const late = special() ? null : dusk(b);
+      if (late !== null) {
+        // Nothing else comes while it waits for the flower to shut.
+        if (G.cur) G.cur.st = "swim";
+        G.cur = null;
+        b.k = late;
+        if (late < 1) return true;
+        b.done = true;
+        const f = dayIn(5);
+        if (!dawns(f) || !dayCome(f, "Something slipped out as it shut."))
+          draw(2, 3, "It shut. Only the usual ones came out.");
+        return !G.cur;
+      }
       if ((b.k += dt / 1.3) >= 1) {
         b.done = true;
         b.l = Math.min(b.l, 4);
@@ -254,6 +287,16 @@ function wayLogic(dt) {
       }
       return !G.cur;
     }
+    if (b && !G.cur && !special() && patient(b)) return true;
+  }
+  if (S.loc === 7) {
+    const sun = sunrise(dt, G.rib ? Math.abs(G.hook - G.rib.d) : 99, special() || G.fish.some(guest));
+    if (sun === false) return true;
+    if (sun === true) {
+      UI.say = "They went out again, one by one.";
+      UI.sayT = 2.4;
+    } else if (sun) dayCome(sun, "It has brought its own light.");
+    if (sun) return true;
   }
   if (S.loc === 7 && inRibbon()) {
     if (G.ride >= 1) {
@@ -276,6 +319,7 @@ function wayTip() {
     const b = G.bloom;
     if (!b || b.done || G.cur) return "";
     if (!inPool()) return "The flower's light is to one side. Bring the line up and row to it";
+    if (b.dawn > 0 && dusk(b) !== null) return "It is about to shut. Wait there";
     return d < b.d + UNDER[0]
       ? "A flower is open below. Stop just under it"
       : d > b.d + UNDER[1]
@@ -292,6 +336,7 @@ function wayTip() {
   }
   const r = G.rib;
   if (!r || G.cur) return "";
+  if (G.suns) return "Something is lighting up. Keep still";
   return inRibbon()
     ? "You are in the ribbon. Stay with it"
     : r.d < d

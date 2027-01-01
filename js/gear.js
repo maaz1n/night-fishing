@@ -1,4 +1,4 @@
-import { GEAR, DECOR, TOOLS, LURES, HIDDEN, WATERS, LINE, POT, PPM, grip, sense, lightRadius } from "./data.js";
+import { GEAR, DECOR, TOOLS, LURES, HIDDEN, DAYLIGHT, WATERS, LINE, POT, PPM, grip, sense, lightRadius } from "./data.js";
 import { S, G } from "./state.js";
 import { $, fmt, onRoute, tapGuard, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
@@ -7,6 +7,7 @@ import { stock } from "./scene.js";
 import { previewBoat } from "./render.js";
 import { paintLantern } from "./boat-art.js";
 import { greeting, greet } from "./companion.js";
+import { dayOpen } from "./daylight.js";
 import { known, forSale, lockedHint, unseen, useLure, tackleOpen, paintLure } from "./lures.js";
 
 const price = (k) => {
@@ -83,13 +84,24 @@ function lureState(l) {
   // where it will be sold
   return forSale(l) ? coins(l.cost) : l.gift ? "First catch" : l.route ? "Ferry route" : WATERS[l.w].name;
 }
+// What comes to the bare hook and to nothing else, as far as anybody knows
+const bareSecret = () => {
+  const open = DAYLIGHT.filter(dayOpen),
+    left = open.filter((f) => !S.sp[f.id]).map((f) => WATERS[f.w].name);
+  return [
+    ...open.filter((f) => S.sp[f.id]).map((f) => `The ${f.name}, in ${WATERS[f.w].name}, comes to nothing else.`),
+    left.length && `Something in ${left.join(" and something in ")} ${left[1] ? "want" : "wants"} no lure at all.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+};
 // The one lure being looked at, kept in view above the rest
 function lureShow(l) {
   const on = (S.wear.bait || "") === l.id,
     have = !l.id || S.own.includes(l.id),
     f = l.id && HIDDEN.find((h) => h.hid === l.id),
     // each lure has one hidden kind that comes to nothing else
-    secret = !f ? "" : S.sp[f.id]
+    secret = !l.id ? bareSecret() : !f ? "" : S.sp[f.id]
       ? `The only lure for the ${f.name}, in ${WATERS[f.w].name}.`
       : S.open > f.w
         ? `Something in ${WATERS[f.w].name} will only come to this.`

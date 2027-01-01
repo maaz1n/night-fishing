@@ -1,4 +1,4 @@
-import { LURES, TOOLS, HIDDEN, FISH, WATERS, ODD, DECOR } from "./data.js";
+import { LURES, TOOLS, HIDDEN, DAYLIGHT, FISH, WATERS, ODD, DECOR } from "./data.js";
 import { S, G } from "./state.js";
 import { R, clamp, TAU, onRoute, calm } from "./util.js";
 import { A } from "./audio.js";
@@ -24,11 +24,15 @@ const owned = (l) => S.own.includes(l.id),
   unseen = () => LURES.filter((l) => known(l) && !S.lseen.includes(l.id)),
   lureOn = () => LURES.find((l) => l.id === S.wear.bait) || null;
 
+// The bare hook counts as one for the two fish that come to nothing else.
+const NONE = { id: "hook", name: "Bare hook" },
+  wanted = (f) => (S.wear.bait || NONE.id) === f.hid;
+
 // Put a lure on the line, or take it off with null. The first feather earns a glimpse of something.
 function useLure(id) {
   S.wear.bait = id;
   // a hidden kind that came moonlit to another lure loses interest
-  for (const o of G.fish) if (o.f.hid && o.f.hid !== id) o.leave = true;
+  for (const o of G.fish) if (o.f.hid && !wanted(o.f)) o.leave = true;
   if (id === "feather" && !S.peek) S.peek = 1;
 }
 
@@ -64,7 +68,7 @@ const deepThird = () => G.hook > (WATERS[S.loc].floor * 2) / 3,
 /* ----- the hidden kinds ----- */
 const hiddenIn = (w) => HIDDEN.find((f) => f.w === w),
   hiddenFound = () => HIDDEN.filter((f) => S.sp[f.id]).length,
-  lureFor = (f) => LURES.find((l) => l.id === f.hid),
+  lureFor = (f) => LURES.find((l) => l.id === f.hid) || NONE,
   PITY = 20;
 // Of the fish that come to the right lure at the right depth, how many are the hidden one.
 // tech: this water's own way of fishing has just been used. Its weather helps too.
@@ -91,6 +95,10 @@ function encounter(o, tech) {
     if (first) S.hunt[f.id] = n;
     return null;
   }
+  return shy(f);
+}
+// Bring in a kind that is kept secret, beside the hook
+function shy(f) {
   const low = Math.max(f.d0, Math.min(f.d1, floorAt(G.hk) - 1)),
     h = addFish(false, clamp(G.hook + R(-0.6, 0.6), f.d0, low), f);
   if (!h) return null;
@@ -128,9 +136,10 @@ function peek() {
 }
 
 /* ----- rewards for hidden discoveries ----- */
-const CHEST = 13; // the museum ornament for six of them
+const CHEST = 13, // the museum ornament for six of them
+  SUNDIAL = 14; // and the one for both fish of the day
 const allMarks = () => HIDDEN.every((f) => marksOf(f).every((k) => has(f, k)));
-// The next reward that is due, once. A boat thing, or the chest for the museum.
+// The next reward that is due, once. A boat thing, or an ornament for the museum.
 function hiddenPrize() {
   const d = DECOR.find(
     (d) =>
@@ -146,6 +155,10 @@ function hiddenPrize() {
   if (hiddenFound() >= 6 && !g.includes(CHEST)) {
     g.push(CHEST);
     return { chest: true, name: "Treasure chest", text: "Six hidden kinds found. A chest for one of your exhibits, under Ornaments at the museum." };
+  }
+  if (DAYLIGHT.every((f) => S.sp[f.id]) && !g.includes(SUNDIAL)) {
+    g.push(SUNDIAL);
+    return { sundial: true, name: "Sundial", text: "Both fish of the day found. A sundial for one of your exhibits, under Ornaments at the museum." };
   }
   return null;
 }
@@ -447,9 +460,12 @@ export {
   hiddenChance,
   hunting,
   encounter,
+  shy,
+  wanted,
   PITY,
   peek,
   CHEST,
+  SUNDIAL,
   hiddenPrize,
   drawLure,
   paintLure,

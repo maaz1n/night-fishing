@@ -878,4 +878,4 @@ function drawFerry(c, k, high, low) {
 }
 
 const LEGENDS = { sun, moon, master, grandmother };
-export { LEGENDS, ORB, drawFerry };
+export { LEGENDS, ORB, drawFerry, trace, rimLight };

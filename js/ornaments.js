@@ -1152,6 +1152,68 @@ const ORNAMENTS = {
       glint(c, t, 1, 3.5, -25.4, 4, "#fff6d8");
       glint(c, t, 2, 13, -18.6, 3.4, "#fff6d8");
     },
+  },  // Sundial
+  14: {
+    lit: ["#ffc98a", 0.2],
+    still(c, sand) {
+      const stone = "#8f93b4",
+        brass = "#cf9a4c";
+      shadow(c, 0, 3, 21, 1);
+      // two steps and a pillar
+      for (const [y, wide, tall] of [
+        [3, 18, 4.5],
+        [-1.5, 13.5, 4],
+      ]) {
+        c.fillStyle = rounded(c, stone, -wide, wide);
+        c.beginPath();
+        c.roundRect(-wide, y - tall, wide * 2, tall, 1.2);
+        c.fill();
+        line(c, veil(LIGHT, 0.35), 0.7, [-wide + 1, y - tall + 0.5], [wide - 1, y - tall + 0.5]);
+      }
+      form(c, rounded(c, stone, -8, 8), () => {
+        c.moveTo(-8, -5.5);
+        c.quadraticCurveTo(-4.6, -9, -4.8, -17);
+        c.quadraticCurveTo(-4.8, -24, -8.5, -27);
+        c.lineTo(8.5, -27);
+        c.quadraticCurveTo(4.8, -24, 4.8, -17);
+        c.quadraticCurveTo(4.6, -9, 8, -5.5);
+      });
+      // the dial, seen a little from above
+      oval(c, 0, -28, 21, 7.4, down(brass, 0.4));
+      oval(c, 0, -29.6, 21, 7.4, gilt(c, -21, -34, 21, -26));
+      oval(c, 0, -29.6, 17.6, 5.9, up(stone, 0.22));
+      // the hours: pink where the day begins, and dark at the other end
+      for (let i = 0; i < 9; i++) {
+        const a = Math.PI * (0.06 + i * 0.11),
+          x = Math.cos(a),
+          y = Math.sin(a);
+        line(c, blend("#4a4180", "#e0736f", i / 8), 1.2, [x * 12.6, -29.6 + y * 4.1], [x * 16.4, -29.6 + y * 5.4]);
+      }
+      // the arm, and its shadow
+      shape(c, veil(DARK, 0.4), [-1, -30.6], [13, -28.6], [2, -28.4]);
+      form(c, gilt(c, -7, -48, 6, -28), () => {
+        c.moveTo(-8.5, -30.4);
+        c.lineTo(7.5, -48);
+        c.quadraticCurveTo(4.6, -38, 7, -29);
+        c.closePath();
+      });
+      line(c, "#fff0bd", 0.8, [-8, -31], [7.2, -47.4]);
+      drift(c, sand, -11, 5.6, 16, 3.8);
+      drift(c, sand, 13, 5.6, 14, 2.6);
+    },
+    live(c, t) {
+      // Seven small suns go over it, and there is always one up.
+      for (let i = 0; i < 7; i++) {
+        const u = (i - 3) / 3,
+          on = Math.max(0, 1 - Math.abs(((t * 0.4) % 7) - i - 0.5)),
+          x = u * 24,
+          y = -56 + u * u * 15;
+        oval(c, x, y, 1.1, 1.1, veil("#ffe6a8", 0.45));
+        if (on < 0.03) continue;
+        glow(c, x, y, 11, "#ffc98a", 0.5 * on);
+        oval(c, x, y, 1.2 + on * 1.4, 1.2 + on * 1.4, veil("#fff3b0", on));
+      }
+    },
   },
 };
 

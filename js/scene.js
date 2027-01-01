@@ -1,4 +1,4 @@
-import { PPM, WATERS, RW, TROPHY, FISH, HIDDEN, litOf, LINE, WX } from "./data.js";
+import { PPM, WATERS, RW, TROPHY, FISH, HIDDEN, DAYLIGHT, litOf, LINE, WX } from "./data.js";
 import { newLook } from "./looks.js";
 import { S, G } from "./state.js";
 import { HABITS, holdsBack } from "./habits.js";
@@ -9,7 +9,7 @@ import { tool, clearWay } from "./voyage.js";
 import { bigOne } from "./mastery.js";
 import { clearPassing } from "./passing.js";
 import { startOf, paintSky, paintShore } from "./skies.js";
-import { lureWeight, hiddenIn } from "./lures.js";
+import { lureWeight, wanted } from "./lures.js";
 import { clearBeds } from "./seabed.js";
 import { schooling } from "./visitors.js";
 import { styleOf } from "./swim.js";
@@ -118,7 +118,7 @@ function buildWater() {
   for (let i = 0; i < 64; i++) stars.push([r() * W, r() * SURF * 0.62, 0.6 + r() * 1.1, r() * TAU]);
   stars = stars.filter(([x, y, size]) => !clouded(x + size / 2, y + size / 2));
   clearBeds();
-  warm([...FISH, ...HIDDEN].filter((f) => f.w === S.loc));
+  warm([...FISH, ...HIDDEN, ...DAYLIGHT].filter((f) => f.w === S.loc));
 }
 function enterWater(i, quiet) {
   S.loc = i;
@@ -282,12 +282,12 @@ function company(lead, first) {
 }
 function comeMoonlit() {
   // a hidden kind, once sketched, can come moonlit too, but only to its own lure
-  const c = [...FISH, hiddenIn(S.loc)].filter(
+  const c = [...FISH, ...HIDDEN, ...DAYLIGHT].filter(
     (f) =>
       f.w === S.loc &&
       f.r < 3 &&
       S.sp[f.id] &&
-      (!f.hid || S.wear.bait === f.hid) &&
+      (!f.hid || wanted(f)) &&
       f.d0 + 1 < reach() &&
       !homeward(f, G.hk),
   );

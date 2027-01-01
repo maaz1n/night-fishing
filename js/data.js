@@ -226,6 +226,7 @@ const WATERS = [
       skate: [28],
       biscuit: [34.6],
       lion: [12],
+      daybreak: [9],
     },
   },
   {
@@ -305,6 +306,7 @@ const WATERS = [
       oar: [76],
       ferry: [82],
       starlit: [36],
+      midnight: [30],
     },
   },
 ];
@@ -1642,6 +1644,28 @@ const HIDDEN = [
     "When the ribbon of light goes by under falling stars, sailors say a piece of the night sky swims along with it. It follows anything that turns like the moon.",
   ),
 ];
+/* Two fish of the day, which only come to a bare hook. Each can be met once the hidden kind of its water
+   has been sketched, and comes to one thing that is the other way round from how that water is fished (see
+   daylight.js). They are kept apart from HIDDEN, so the eight and their rewards are unchanged, but they pay
+   and look the same in the water. */
+const DAYLIGHT = [
+  H(
+    F("daybreak", 5, "Daybreak Bream", "fish", 4, 16, 2, 28, 55, 72,
+      { c: "#86abc6", b: "#ffcf86", f: "#f08f86", a: "#fff7dc", h: 0.3, fine: "daybreak", glow: 1 },
+      "The first of the morning, a few hours early."),
+    "hook", "mist",
+    "A little morning, up before everybody else.",
+    "When a flower turns the colour of a sunrise it is about to shut. Be there when it shuts, not when it opens, with nothing on the hook.",
+  ),
+  H(
+    F("midnight", 7, "Midnight Sunfin", "fish", 12, 30, 2, 50, 95, 84,
+      { c: "#6f8fb5", b: "#f7b79c", f: "#7a68b4", a: "#fff3b0", h: 0.28, fine: "midnight", glow: 1 },
+      "Far enough north, the sun forgets to go to bed."),
+    "hook", "clear",
+    "A small sun that never quite goes down.",
+    "It brings its own light, so let the ribbon go by. Hang a bare hook in the dark, and keep still until you have counted seven suns.",
+  ),
+].map((f) => Object.assign(f, { day: true }));
 /* Myths belong to no water and need no lure. Like the hidden kinds they are kept out of FISH, and so
    out of everything that counts the 64. pays: how much more than a rare fish they are worth. wants:
    what the sketchbook says before one is caught. lives: where it can be found. */
@@ -1674,7 +1698,7 @@ const MYTHS = [
   ),
 ];
 const BY = {};
-[...FISH, ...HIDDEN, ...MYTHS].forEach((f) => (BY[f.id] = f));
+[...FISH, ...HIDDEN, ...DAYLIGHT, ...MYTHS].forEach((f) => (BY[f.id] = f));
 // How each kind behaves on the line. seq: moves in order, gap: rest after the sequence, in: rest between its moves, len: how long moves last, sway: how far it swims about, slips: how many slips it takes on Hard if not the usual number
 // run: takes line, let go. rush: swims at you, reel. dig: holds on, keep steady tension until it comes loose. puff: swells, wait. beat: pulls in time. twist: jerks the line, short taps.
 const FIGHT = {
@@ -1746,6 +1770,25 @@ const FIGHT = {
     len: 1.5,
     sway: 1.2,
     t: "Twists and jerks the line. Use short taps.",
+  },
+  dawn: {
+    pace: 0.8,
+    seq: ["beat", "beat", "run", "run"],
+    in: 0.7,
+    gap: [1.8, 2.6],
+    len: 0.7,
+    grow: 0.15,
+    sway: 0.9,
+    t: "Half asleep for two slow pulls, then wide awake. Let go when it runs, twice.",
+  },
+  midsun: {
+    pace: 0.8,
+    seq: ["run", "beat", "rush"],
+    in: 0.7,
+    gap: [1.8, 1.8],
+    len: 0.95,
+    sway: 0.8,
+    t: "Goes down, turns, and comes up again, as even as a clock. Let go, then reel as it rises.",
   },
   master: {
     seq: ["dig", "run"],
@@ -1933,6 +1976,8 @@ Object.entries({
   queen: "queen",
   sun: "sun",
   twin: "twin",
+  dawn: "daybreak",
+  midsun: "midnight",
   stroll: "traveller",
   jaws: "follower",
   stiff: "nothing",
@@ -2016,6 +2061,8 @@ const MOON_NOTES = {
   naut: "The rim of its shell lit up like the dial of my compass. We disagreed about north.",
   oar: "I ran out of page twice before I got to the end of that silver ribbon.",
   starlit: "I found the little boat among the stars on its side. Tonight the lantern was lit.",
+  daybreak: "Everything was silver but the sun on its back. I checked my watch. It was still night.",
+  midnight: "By moonlight its suns go pale, all seven. They still do not go down.",
 };
 // a moonlit fish is the same fish seen by a paler light
 const LIT = {},
@@ -2382,6 +2429,7 @@ export {
   TOOLS,
   LURES,
   HIDDEN,
+  DAYLIGHT,
   MYTHS,
   ODD,
   WX,

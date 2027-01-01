@@ -33,7 +33,7 @@ const { drawFish } = await import("../js/fish.js");
 const { dress, lookOf, residentLook } = await import("../js/looks.js");
 const { keep, specimen } = await import("../js/aquarium.js");
 const { pack, unpack } = await import("../js/backup.js");
-const { BY, FISH, HIDDEN, litOf } = await import("../js/data.js");
+const { BY, FISH, HIDDEN, DAYLIGHT, litOf } = await import("../js/data.js");
 const { asCatch, RELICS } = await import("../js/relics.js");
 const { rng } = await import("../js/util.js");
 const initial = structuredClone(G);
@@ -52,7 +52,7 @@ const rgb = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))
 const apart = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
 
 test("a look is the same every time, differs from the next one, and stays close to its kind", () => {
-  for (const kind of [...FISH, ...HIDDEN].filter((f) => f.r < 3))
+  for (const kind of [...FISH, ...HIDDEN, ...DAYLIGHT].filter((f) => f.r < 3))
     for (const f of [kind, litOf(kind)]) {
       const all = Array.from({ length: 40 }, (_, i) => dress(f, 1 + i * 7919));
       assert.deepEqual(all[5], dress(f, 1 + 5 * 7919));
@@ -130,7 +130,7 @@ function drawn(f, mode) {
 const SHADE_ONLY = "tetra penny window clock ghost pony lace".split(" ");
 
 test("markings differ from one fish to the next, hold still, and never change its outline", () => {
-  for (const f of [...FISH, ...HIDDEN]) {
+  for (const f of [...FISH, ...HIDDEN, ...DAYLIGHT]) {
     const [a, b] = [dress(f, 11), dress(f, 7919)];
     assert.equal(drawn(a, "color"), drawn(a, "color"), f.id);
     assert.equal(drawn(a, "flat"), drawn(f, "flat"), f.id);

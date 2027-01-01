@@ -28,12 +28,12 @@ Object.assign(globalThis, {
   matchMedia: () => ({ matches: false }), devicePixelRatio: 1, requestAnimationFrame: () => {},
 });
 
-const { FISH, HIDDEN } = await import("../js/data.js");
+const { FISH, HIDDEN, DAYLIGHT } = await import("../js/data.js");
 const { drawFish, keepsStill, paintSolid } = await import("../js/fish.js");
 const { dress } = await import("../js/looks.js");
 const { ready } = await import("../js/turn-gl.js");
 
-const still = [...FISH, ...HIDDEN].filter(keepsStill);
+const still = [...FISH, ...HIDDEN, ...DAYLIGHT].filter(keepsStill);
 
 test("nothing about these kinds moves but what the pictures allow for", () => {
   assert.ok(still.length > 30, `${still.length}`);
