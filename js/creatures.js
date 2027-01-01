@@ -26,7 +26,8 @@ const leaf = (c, x, y, angle, long, wide) => {
 
 /* ----- eels ----- */
 // What each kind has on its sides. `at` gives a point: how far down it, and across from its back
-// at -1 to its belly at 1. `edge` is how far out the fin on its back reaches.
+// at -1 to its belly at 1. `at.lean` is how far its body is turned there. `edge` is how far out the fin on
+// its back reaches.
 const MARKS = {
   // Bramble Eel: thorns down its back and a trailing stem
   bramble(c, k, at, edge) {
@@ -35,10 +36,13 @@ const MARKS = {
     for (let i = 0; i < 11; i++) {
       const u = 0.17 + i * 0.066,
         [x, y] = at(u, -edge(u) * 0.86),
-        size = 0.03 - i * 0.0014;
-      c.moveTo(x + size * 0.6, y);
-      c.lineTo(x - size * 0.75, y - size);
-      c.lineTo(x - size * 0.55, y + size * 0.1);
+        size = 0.03 - i * 0.0014,
+        cos = Math.cos(at.lean(u)) * size,
+        sin = Math.sin(at.lean(u)) * size,
+        to = (a, b) => [x + a * cos + b * sin, y - a * sin + b * cos];
+      c.moveTo(...to(0.6, 0));
+      c.lineTo(...to(-0.75, -1));
+      c.lineTo(...to(-0.55, 0.1));
     }
     c.fill();
     if (k.flat) return;
@@ -51,7 +55,7 @@ const MARKS = {
     c.beginPath();
     for (let i = 0; i < 9; i++) {
       const u = 0.19 + i * 0.072;
-      leaf(c, ...stem(u), i % 2 ? 2.5 : -2.5, 0.032, 0.013);
+      leaf(c, ...stem(u), (i % 2 ? 2.5 : -2.5) - at.lean(u), 0.032, 0.013);
     }
     wash(c, k, "a", 0.95);
   },
@@ -98,7 +102,7 @@ const MARKS = {
         leaf(
           c,
           ...at(u, side * 0.7),
-          Math.PI + side * -0.75 + k.w * 0.12,
+          Math.PI - at.lean(u) + side * -0.75 + k.w * 0.12,
           0.085 - i * 0.003,
           0.026,
         );
@@ -109,9 +113,8 @@ const MARKS = {
     leaves(-1);
     leaves(1);
     // a bud at the end of it
-    const [x, y] = at(1, 0);
     c.beginPath();
-    for (const turn of [-0.5, 0.5, 0]) leaf(c, x + 0.01, y, Math.PI + turn, 0.06, 0.022);
+    for (const turn of [-0.5, 0.5, 0]) leaf(c, ...at(0.99, 0), Math.PI - at.lean(1) + turn, 0.06, 0.022);
     wash(c, k, "a", 1);
     if (k.flat) return;
     c.fillStyle = k.o.a;
@@ -146,15 +149,18 @@ const MARKS = {
   },
   // Scarf Eel: woven stripes, and a fringe at the end
   scarf(c, k, at) {
-    const [x, y] = at(0.97, 0);
+    c.save();
+    c.translate(...at(0.97, 0));
+    c.rotate(-at.lean(0.97));
     c.strokeStyle = k.C("f");
     c.lineWidth = 0.011;
     c.beginPath();
     for (let i = -2; i <= 2; i++) {
-      c.moveTo(x + 0.03, y + i * 0.004);
-      c.quadraticCurveTo(x - 0.02, y + i * 0.013, x - 0.07, y + i * 0.02 + k.w * 0.03);
+      c.moveTo(0.03, i * 0.004);
+      c.quadraticCurveTo(-0.02, i * 0.013, -0.07, i * 0.02 + k.w * 0.03);
     }
     c.stroke();
+    c.restore();
     if (k.flat) return;
     const stripe = (u, wide) => {
       c.beginPath();
@@ -189,18 +195,32 @@ const MARKS = {
 };
 // More points where the snout is round
 const ALONG = [0, 0.002, 0.006, 0.013, ...Array.from({ length: 44 }, (_, i) => (i + 1) / 44)];
-export function drawEel(c, k, { wave, thick }) {
+export function drawEel(c, k, { wave, thick, spine }) {
   const { o, C, flat, t, w, gulp } = k,
     n = ALONG.length - 1,
-    P = ALONG.map((u) => [0.5 - u, wave(u), thick(u)]),
-    at = (u, v) => [0.5 - u, wave(u) + thick(u) * v],
-    neck = wave(1 / 22),
-    side = (v, from = 0) => {
-      for (let i = from; i <= n; i++) c.lineTo(P[i][0], P[i][1] + P[i][2] * v);
+    // a point `out` from the middle of its body, towards its belly
+    off = (u, out) => {
+      const [x, y, lean] = spine(u);
+      return [x + Math.sin(lean) * out, y + Math.cos(lean) * out];
     },
-    back = (v, to = 0) => {
-      for (let i = n; i >= to; i--) c.lineTo(P[i][0], P[i][1] + P[i][2] * v);
+    at = (u, v) => off(u, wave(u) + thick(u) * v),
+    P = ALONG.map((u) => {
+      const [x, y, lean] = spine(u);
+      return [x, y, Math.sin(lean), Math.cos(lean), wave(u), thick(u)];
+    }),
+    edge = (i, v) => {
+      const [x, y, sin, cos, mid, half] = P[i],
+        out = mid + half * v;
+      return [x + sin * out, y + cos * out];
+    },
+    neck = off(1 / 22, wave(1 / 22))[1],
+    side = (v) => {
+      for (let i = 0; i <= n; i++) c.lineTo(...edge(i, v));
+    },
+    back = (v) => {
+      for (let i = n; i >= 0; i--) c.lineTo(...edge(i, v));
     };
+  at.lean = (u) => spine(u)[2];
   // The fins along its back and belly. A ribbon's are frilled.
   const frill = (i, from, most) =>
       1 + most * clamp((i - from) / 8, 0, 1) * (1 + 0.28 * Math.sin(i * 1.15 - t * 3)),
@@ -210,8 +230,9 @@ export function drawEel(c, k, { wave, thick }) {
   c.fillStyle = C("f");
   if (!o.stem) {
     c.beginPath();
-    P.forEach((p, i) => (i ? c.lineTo(p[0], p[1] - p[2] * above(i)) : c.moveTo(p[0], p[1])));
-    for (let i = n; i >= 0; i--) c.lineTo(P[i][0], P[i][1] + P[i][2] * below(i));
+    c.moveTo(...edge(0, 0));
+    for (let i = 1; i <= n; i++) c.lineTo(...edge(i, -above(i)));
+    for (let i = n; i >= 0; i--) c.lineTo(...edge(i, below(i)));
     c.fill();
     if (!flat && !o.stars) {
       // the rays that hold the fin up
@@ -267,7 +288,7 @@ export function drawEel(c, k, { wave, thick }) {
       c.stroke();
     }
     c.beginPath();
-    c.moveTo(0.38, wave(3 / 22) + 0.05);
+    c.moveTo(...off(0.12, wave(3 / 22) + 0.05));
     c.quadraticCurveTo(0.3, 0.18, 0.16, 0.16 + w * 0.04);
     c.stroke();
     if (!o.stars) {

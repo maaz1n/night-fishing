@@ -345,7 +345,7 @@ function bendOne(f, k, t, pose, head, tail, paint, sheet = desk(k)[1]) {
     to = side.createImageData(W, H);
   let sway;
   if (f.form === "eel") {
-    const { wave } = coil(f.o, t, pose ? 0.45 + 0.65 * pose.power : 1);
+    const { wave } = coil(f.o, t, pose ? 0.45 + 0.65 * pose.power : 1, pose);
     sway = Int16Array.from({ length: W }, (_, i) =>
       Math.round(wave(clamp(0.5 - ((i + 0.5) / (k * FINE) - WIDE), 0, 1)) * k),
     );

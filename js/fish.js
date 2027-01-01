@@ -49,12 +49,45 @@ const snout = (u, ribbon) =>
       : 1
     : (u < 0.09 ? (1 - (1 - u / 0.09) ** 2) ** 0.58 : 1) *
       (u < 0.16 ? 1 + 0.16 * Math.sin((u / 0.16) * Math.PI) : 1);
-// The wave that runs down an eel, and how thick it is, from its head at 0 to its tail at 1
-const coil = (o, t, stroke) => ({
-  wave: (u) => Math.sin(u * 7 - t * 4) * 0.085 * stroke * (0.25 + u),
-  thick: (u) =>
-    (o.thin ? 0.035 : o.stars ? 0.088 : 0.06) * snout(u, o.stars) * (1 - Math.pow(u, 2.4) * 0.92),
-});
+const LINKS = 40; // how many steps the back of a twisting eel is worked out in
+// The wave that runs down an eel, and how thick it is, from its head at 0 to its tail at 1. One that
+// twists on the line, by `writhe` from 0 to 1, throws its body into deep bends that run down to its
+// tail. It is as long as ever, and its head stays where it is. `spine` gives the middle of its body there
+// and how far that is turned from straight. What is left of a twist in one that is on its way `round` is
+// part of the wave, as its picture is then wrapped round a body that only goes up and down.
+const coil = (o, t, stroke, pose) => {
+  const { writhe = 0, round = false } = pose || {},
+    straight = (u) => [0.5 - u, 0, 0],
+    spine = writhe > 0.001 ? writhing(t, writhe * (o.thin ? 1.3 : o.stars ? 0.95 : 1.15)) : straight,
+    swim = (u) => Math.sin(u * 7 - t * 4) * 0.085 * stroke * (0.25 + u) * (1 - writhe);
+  return {
+    wave: round ? (u) => swim(u) + spine(u)[1] : swim,
+    spine: round ? straight : spine,
+    thick: (u) =>
+      (o.thin ? 0.035 : o.stars ? 0.088 : 0.06) * snout(u, o.stars) * (1 - Math.pow(u, 2.4) * 0.92),
+  };
+};
+// `most` is how far it turns from straight, in radians. A thick one cannot bend as far as a thin one.
+function writhing(t, most) {
+  const bend = (u) => {
+      const loose = clamp(u / 0.4, 0, 1);
+      return most * loose * loose * (3 - 2 * loose) * Math.sin(u * 8.2 - t * 2.7);
+    },
+    links = [[0.5, 0]];
+  for (let i = 0; i < LINKS; i++) {
+    const [x, y] = links[i],
+      a = bend((i + 0.5) / LINKS);
+    links.push([x - Math.cos(a) / LINKS, y + Math.sin(a) / LINKS]);
+  }
+  return (u) => {
+    // some fins reach a little past either end
+    const i = clamp(Math.floor(u * LINKS), 0, LINKS - 1),
+      on = u * LINKS - i,
+      [x, y] = links[i],
+      [x1, y1] = links[i + 1];
+    return [x + (x1 - x) * on, y + (y1 - y) * on, bend(clamp(u, 0, 1))];
+  };
+}
 /* ----- the body most fish share ----- */
 const INK = "#1a1d38",
   DRESSED = { ...FINERY, ...LEGENDS, ...MYTH_ART, ...DAY_ART };
@@ -169,7 +202,8 @@ function drawPlain(c, { o, h, lit, off, vary, count }, gill) {
 }
 // Facing right, centred on 0,0. mode: color | flat. A living fish also has a pose, each part from
 // 0 to 1: power (how hard it swims, a little over 1 in a dart), turn (how fast it is turning
-// round), blink and gulp (how far the eyes are shut and the mouth is open).
+// round), blink and gulp (how far the eyes are shut and the mouth is open). An eel also has writhe (how
+// hard it twists on the line) and round (whether it is on its way round).
 function drawFish(c, f, L, t, mode, col, pose) {
   if (f.lit && mode !== "flat") drawPearl(c, drawKind, f, L, t, pose, mode === "color");
   else drawKind(c, f, L, t, mode, col, pose);
@@ -385,7 +419,7 @@ function drawKind(c, f, L, t, mode, col, pose, part) {
     }
   };
   if (f.form === "eel") {
-    drawEel(c, k, coil(o, t, stroke));
+    drawEel(c, k, coil(o, t, stroke, pose));
   } else if (f.form === "ray" && o.flat) {
     drawFlounder(c, k);
   } else if (f.form === "ray") {

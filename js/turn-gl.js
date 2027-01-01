@@ -290,7 +290,7 @@ function netOf({ f, L, dots, t, pose, head, tail, picture }, place, flat, n) {
     { corners: to } = tool,
     net = netFor(f),
     { x, z, angle } = bend(f.form, head, tail, BENDS, (2 * WIDE) / BENDS),
-    eel = f.form === "eel" && coil(f.o, t, pose ? 0.45 + 0.65 * pose.power : 1),
+    eel = f.form === "eel" && coil(f.o, t, pose ? 0.45 + 0.65 * pose.power : 1, pose),
     midX = place.x + place.w / 2,
     midY = place.y + place.h / 2,
     fromX = picture.x + picture.w / 2,

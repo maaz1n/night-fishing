@@ -32,7 +32,7 @@ const game = await import("../js/game.js");
 const scene = await import("../js/scene.js");
 const { BY, FISH, LEVELS, leapsOf } = await import("../js/data.js");
 const { rng } = await import("../js/util.js");
-const { mouth, sizeOf, longOf } = await import("../js/fish.js");
+const { coil, drawFish, mouth, sizeOf, longOf } = await import("../js/fish.js");
 const initial = structuredClone(G);
 UI.card = noop;
 
@@ -108,6 +108,69 @@ test("the fish shows that a move is coming before it makes it", () => {
   assert.equal(G.ph, null);
   assert.ok(G.told && game.brewing() > 0.9);
   assert.ok(o.rot * o.dir > still + 0.15, "it levels out before it runs");
+});
+
+test("an eel twists by bending its body, and hardly swings", () => {
+  const o = hook("ribbon");
+  for (let i = 0; i < 60; i++) tick(rest);
+  assert.ok(o.pose.writhe < 0.01);
+  let was = o.rot,
+    { writhe } = o.pose;
+  for (let i = 0; i < 180; i++) {
+    tick(i < 120 ? { ...rest, ph: "twist", phT: 1 } : rest);
+    assert.ok(Math.abs(o.rot - was) < 0.05, "it does not jerk about");
+    assert.ok(Math.abs(o.pose.writhe - writhe) < 0.12, "it bends and straightens little by little");
+    was = o.rot;
+    ({ writhe } = o.pose);
+    if (i === 119) assert.ok(writhe > 0.95);
+  }
+  assert.ok(writhe < 0.01);
+});
+
+test("a twisting eel keeps its length, its head on the hook and its body in its picture", () => {
+  for (const f of Object.values(BY).filter((f) => f.form === "eel"))
+    for (let t = 0; t < 5; t += 0.1) {
+      const { spine, thick } = coil(f.o, t, 1, { writhe: 1 });
+      assert.ok(Math.hypot(spine(0)[0] - 0.5, ...spine(0).slice(1)) < 1e-9);
+      let long = 0;
+      for (let u = 0; u < 0.995; u += 0.01) {
+        const [x, y] = spine(u),
+          [x1, y1] = spine(u + 0.01);
+        long += Math.hypot(x1 - x, y1 - y);
+        assert.ok(Math.abs(y) + thick(u) * 1.85 < 0.36, `${f.id} at ${u}: ${y}`);
+      }
+      assert.ok(Math.abs(long - 1) < 0.02, `${long}`);
+    }
+});
+
+test("an eel without a pose is drawn as it swims", () => {
+  for (const f of Object.values(BY).filter((f) => f.form === "eel"))
+    for (const pose of [null, undefined, { power: 0.5, turn: 0, blink: 0, gulp: 0 }]) {
+      assert.deepEqual(coil(f.o, 1, 1, pose).spine(0.5), [0, 0, 0]);
+      drawFish(canvas, f, 60, 1, "paper", null, pose);
+    }
+});
+
+test("an eel lost in the middle of a twist straightens little by little, even as it turns round", () => {
+  let rounds = 0;
+  for (const side of [1, -1]) {
+    const o = hook("ribbon");
+    for (let i = 0; i < 60; i++) tick({ ...rest, ph: "twist", phT: 1, side });
+    tick({ hold: true, ten: 1, strain: 9, side });
+    assert.equal(o.st, "flee");
+    let was = null;
+    for (let i = 0; i < 60; i++) {
+      tick({ hold: false });
+      const { wave, spine } = coil(o.f.o, o.beat, 1, o.pose),
+        // how high its body is at each of these places
+        now = [0.2, 0.4, 0.6, 0.8, 1].map((u) => spine(u)[1] + Math.cos(spine(u)[2]) * wave(u));
+      if (was) now.forEach((y, n) => assert.ok(Math.abs(y - was[n]) < 0.07, `${side} at ${i}: ${y - was[n]}`));
+      was = now;
+      if (o.pose.round && o.pose.writhe > 0.1) rounds++;
+    }
+    assert.ok(o.pose.writhe < 0.01);
+  }
+  assert.ok(rounds > 0, "one of them had to turn round");
 });
 
 test("the sign fades once a move is known, and comes back when it is misread", () => {

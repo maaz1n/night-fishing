@@ -29,7 +29,7 @@ import {
   setWx,
 } from "./scene.js";
 import { roam, glide, carry, facing, gather, gone, lost, notice, heedless, outrun, stalk, startle, foot } from "./roam.js";
-import { noseAt } from "./turn.js";
+import { noseAt, turning } from "./turn.js";
 import { toast, UI } from "./ui.js";
 import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep } from "./voyage.js";
 import { passStep, rowPast } from "./passing.js";
@@ -693,7 +693,7 @@ function step(dt) {
       if (o.round) o.rot = face < 0 ? -o.round * face : want * face;
       // and a heavy one takes its time
       else if (big) o.rot += clamp((want - o.rot) * Math.min(1, dt * 6), -5 * dt, 5 * dt);
-      else o.rot += (want - o.rot) * Math.min(1, dt * (k === "leap" ? 16 : k === "twist" ? 12 : 6));
+      else o.rot += (want - o.rot) * Math.min(1, dt * (k === "leap" ? 16 : k === "twist" && !coils(o) ? 12 : 6));
       const ca = Math.cos(o.rot),
         sa = Math.sin(o.rot),
         mx = a * L * (o.round ? 2 * noseAt(o.f.form, o.head, o.tail) : face),
@@ -954,6 +954,8 @@ function effort(k) {
   const hard = { leap: 1.2, run: 1.15, rush: 1.05, twist: 1.1, dig: 0.8, ink: 0.6, puff: 0.1, shell: 0 }[k];
   return hard === undefined ? (G.hold ? 0.55 : 0.3) * (0.3 + 0.7 * G.sta) : hard * fresh;
 }
+// An eel twists by bending its body, and the others by swinging round the hook
+const coils = (o) => o.f.form === "eel";
 // The tail, mouth and eyes. The beat of the tail speeds up and slows down but never skips.
 function liven(o, dt) {
   const on = o.st === "hooked",
@@ -969,6 +971,11 @@ function liven(o, dt) {
     to("gasp", !on || shut ? 0 : 0.2 + 0.6 * tight + tired * 0.35 * Math.sin(G.t * 5), 9);
     to("lids", k === "puff" || (on && G.strain > 0) ? 0.6 : k ? 0 : tired * 0.42, 9);
     o.pose = { power: o.pow, turn: 0, gulp: clamp(o.gasp, 0, 1), blink: o.lids };
+    if (coils(o)) {
+      to("writhe", k === "twist" ? 1 : on && nextMove() === "twist" ? soon * 0.4 : 0, on ? 6 : 12);
+      o.pose.writhe = o.writhe;
+      o.pose.round = !on && turning(o.head ?? 0, o.tail ?? 0);
+    }
     // what only the myths have: a lit lantern, and a mouth with something in it
     if (o.f.myth) Object.assign(o.pose, { lamp: true, gape: o.gape, held: o.held });
     if (o.f.id === "gotaway")
@@ -990,7 +997,7 @@ function bearing(o, k) {
     const u = G.leap ? clamp((LEAP - G.phT - RISE) / AIR, 0, 1) : 0;
     return o.dir * (lerp(-1.4, 1.15, u) - (G.phT < SINK && G.leap ? 0.7 * (1 - G.phT / SINK) : 0));
   }
-  if (k === "twist") return Math.sin(t * 9.5) * 1.25;
+  if (k === "twist") return coils(o) ? -0.6 * o.dir + Math.sin(t * 3.1) * 0.3 : Math.sin(t * 9.5) * 1.25;
   if (k === "shell") return Math.sin(t * 1.6) * 0.12;
   if (k === "dig") return o.dir * (vert ? 0.32 : 0.5) + Math.sin(t * 21) * 0.05;
   if (k === "puff") return Math.sin(t * 2.4) * 0.15;
@@ -1407,7 +1414,9 @@ function reel(dt) {
       : k === "dig"
         ? Math.sin(G.t * 19) * 2.5
         : k === "twist"
-          ? Math.sin(G.t * 7.5) * 26
+          ? coils(o)
+            ? Math.sin(G.t * 3.7) * 24
+            : Math.sin(G.t * 7.5) * 26
           : k === "puff"
             ? Math.sin(G.t * 2.4) * 7
             : k === "shell"
