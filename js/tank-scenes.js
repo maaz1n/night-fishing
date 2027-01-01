@@ -2151,8 +2151,9 @@ const bloom = (c, x, y, r, open, turn) => {
     );
   c.restore();
 };
-// A small moonflower that seeded itself, with its foot at x, y. `light` is how brightly it shines.
-const seedling = (c, u, x, y, tall, r, lean, open, light) => {
+// A small moonflower that seeded itself, with its foot at x, y. `light` is how brightly it shines. `head`
+// draws its flower some other way, at 0, 0 and hanging straight down.
+const seedling = (c, u, x, y, tall, r, lean, open, light, head) => {
   curve(c, "#3f7a72", 1.1 * u, x, y, x, y - tall * 0.6 * u, x + lean, y - tall * u);
   for (const to of [0.5, Math.PI - 0.5]) {
     c.save();
@@ -2161,8 +2162,14 @@ const seedling = (c, u, x, y, tall, r, lean, open, light) => {
     petal(c, 8 * u, 1.8 * u, "#4c8877", "#d8f4e430");
     c.restore();
   }
-  glow(c, x + lean, y - tall * u, 17 * u, "#ffc4e0", light);
-  bloom(c, x + lean, y - tall * u, r * u, open, Math.PI + lean / (14 * u));
+  if (light) glow(c, x + lean, y - tall * u, 17 * u, "#ffc4e0", light);
+  const turn = lean / (14 * u);
+  if (!head) return bloom(c, x + lean, y - tall * u, r * u, open, Math.PI + turn);
+  c.save();
+  c.translate(x + lean, y - tall * u);
+  c.rotate(turn);
+  head(c);
+  c.restore();
 };
 // A garden urn on its side at 0, 0, spilling what it grew
 const urn = (c, stone) => {

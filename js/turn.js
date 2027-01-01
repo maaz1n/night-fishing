@@ -5,6 +5,7 @@ import { flank } from "./fins.js";
 import { POT } from "./finery.js";
 import { LEGENDS, ORB } from "./legends.js";
 import { MYTH_ART } from "./myth-art.js";
+import { bendAll, ready } from "./turn-gl.js";
 
 /* ---------- A fish on its way round ---------- */
 // drawFish only knows a fish from the side. Here that picture is wrapped round a rounded body,
@@ -12,7 +13,7 @@ import { MYTH_ART } from "./myth-art.js";
 // Angles: 0 faces right, half a turn faces left and halfway between it looks out of the glass.
 
 // How much of the picture is used, for a length of one: this far to each side
-const WIDE = 0.68;
+export const WIDE = 0.68;
 // Dots to a length of one. A picture is made at the next size up and then drawn smaller.
 const SIZES = [40, 56, 80, 112, 160, 224, 320];
 // Twice as many across, so edges stay smooth when the picture is squeezed
@@ -24,7 +25,7 @@ const PLATE = 0.6;
 // So little of a turn that the plain side view looks the same
 const STRAIGHT = 0.05;
 // What is further away is a little darker, which tells the head from the tail behind it.
-const DEPTH = 0.42;
+export const DEPTH = 0.42;
 
 // How thick a body is, as rounded lumps: x, y, half the length, half the height, half the
 // thickness, and half the height below the middle where that is different
@@ -88,7 +89,7 @@ const lumpy = (lumps) => (x) => (y) => {
   return most;
 };
 // Half the thickness at a spot on the picture
-function shape(f) {
+export function shape(f) {
   const o = f.o;
   if (f.form === "fish" && !LUMPS[o.fine]) {
     // The same outline drawFish fills: what all share, or the curves of a kind with its own
@@ -359,19 +360,31 @@ function bendOne(f, k, t, pose, head, tail, paint, sheet = desk(k)[1]) {
 }
 
 /* ----- many at once ----- */
+// Whether the graphics chip can do it: a plain body with one outline, and no light or anything else that is
+// painted on afterwards
+export const smooth = (f) =>
+  !f.lit && (f.form === "eel" || (f.form === "fish" && !LUMPS[f.o.fine])) && !MYTH_ART[f.o.fine]?.loose;
 // Bending one takes a slow phone several milliseconds, and in a tank there may be nine on their way
 // round. So each keeps its last picture, and only as many are bent anew as there is time for: those in
 // sight first, and of those the one that has waited longest. They all still move every time.
 const SPARE = 9; // milliseconds
 // `all` is { who, f, L, t, pose, head, tail, seen } for each one on its way round, and `kept` a Map that
-// holds their pictures from one painting to the next. One younger than `fresh` milliseconds will do as it is.
-export function freshen(kept, all, dots, spare = SPARE, fresh = 0) {
+// holds their pictures from one painting to the next. The graphics chip does all it can, every time. For the
+// rest, a picture younger than `fresh` milliseconds will do as it is, and `rough` is how fine they are.
+export function freshen(kept, all, dots, { spare = SPARE, fresh = 0, rough = 1 } = {}) {
+  const chip = ready() ? all.filter(({ f }) => smooth(f)) : [];
+  bendSome(kept, all.filter((o) => !chip.includes(o)), dots * rough, spare, fresh);
+  if (!chip.length) return;
+  bendAll(chip, dots);
+  for (const o of chip) kept.set(o.who, o);
+}
+function bendSome(kept, all, dots, spare, fresh) {
   const start = performance.now(),
     here = new Set(all.map((o) => o.who)),
     free = [];
   for (const [who, own] of kept)
     if (!here.has(who)) {
-      free.push(own);
+      if (own.sheet) free.push(own);
       kept.delete(who);
     }
   const waiting = all.map((o) => {
@@ -419,6 +432,17 @@ export function drawTurning(c, f, L, t, pose, head, tail, dots = 1, shade = null
     paint(c, L, "color");
     c.restore();
     return;
+  }
+  if (kept?.place) {
+    const put = ({ canvas, x, y, w, h }) =>
+      c.drawImage(canvas, x, y, w, h, -w / 2 / kept.dots, -h / 2 / kept.dots, w / kept.dots, h / kept.dots);
+    if (under && kept.dark) {
+      c.globalAlpha = under;
+      put(kept.dark);
+    }
+    if (shade) c.globalAlpha = shade.over;
+    halo(c, f, L);
+    return put(kept.place);
   }
   const { k, W, H, sheet, bent } = kept || bendOne(f, sizeFor(L, dots), t, pose, head, tail, paint),
     dark = desk(k)[2],

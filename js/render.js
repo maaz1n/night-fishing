@@ -78,8 +78,8 @@ function light(d, x) {
     1,
   );
 }
-// The pictures of those on their way round, how many milliseconds a frame may spend on new ones, and how
-// fine they are. They are only seen for a moment, so they need not be as sharp as the rest.
+// The pictures of those on their way round. Without the graphics chip, how many milliseconds a frame may
+// spend on new ones, and how fine they are. They are only seen for a moment, so they need not be as sharp as the rest.
 const bent = new Map(),
   SPARE = 3,
   ROUGH = 0.7;
@@ -279,11 +279,11 @@ function render() {
       .filter(([o, q]) => q.round && o.f.form !== "ray" && Math.max(q.under, q.over) > 0.02)
       .map(([o, q]) => ({
         who: o, f: q.own, L: longOf(o), t: q.T, pose: o.pose, head: q.head, tail: o.tail, seen: true,
+        col: q.under > 0.02 ? q.col : null,
       })),
-    DPR * ROUGH,
-    SPARE,
+    DPR,
     // not in the same frame as the faint ones, if that can be helped
-    painted ? 40 : 20,
+    { spare: SPARE, fresh: painted ? 40 : 20, rough: ROUGH },
   );
   for (const o of inView) {
     const y = sy + o.d * PPM,

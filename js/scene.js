@@ -1,4 +1,4 @@
-import { PPM, WATERS, RW, TROPHY, FISH, litOf, LINE, WX } from "./data.js";
+import { PPM, WATERS, RW, TROPHY, FISH, HIDDEN, litOf, LINE, WX } from "./data.js";
 import { newLook } from "./looks.js";
 import { S, G } from "./state.js";
 import { HABITS, holdsBack } from "./habits.js";
@@ -13,6 +13,7 @@ import { lureWeight, hiddenIn } from "./lures.js";
 import { clearBeds } from "./seabed.js";
 import { schooling } from "./visitors.js";
 import { styleOf } from "./swim.js";
+import { warm } from "./turn-gl.js";
 
 /* ---------- Scene ---------- */
 const cv = $("cv"),
@@ -117,6 +118,7 @@ function buildWater() {
   for (let i = 0; i < 64; i++) stars.push([r() * W, r() * SURF * 0.62, 0.6 + r() * 1.1, r() * TAU]);
   stars = stars.filter(([x, y, size]) => !clouded(x + size / 2, y + size / 2));
   clearBeds();
+  warm([...FISH, ...HIDDEN].filter((f) => f.w === S.loc));
 }
 function enterWater(i, quiet) {
   S.loc = i;

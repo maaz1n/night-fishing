@@ -84,6 +84,7 @@ const FILES = [
   "js/tank-brush.js",
   "js/tank-scenes.js",
   "js/turn.js",
+  "js/turn-gl.js",
   "js/ui.js",
   "js/util.js",
   "js/small-talk.js",

@@ -1,6 +1,7 @@
 import { clamp, lerp, mix, TAU, rng, R, calm } from "./util.js";
 import { drawPearl } from "./moonlight.js";
 import { drawRelic } from "./relics.js";
+import { painting } from "./tank-brush.js";
 import { drawEel, drawJelly, drawTurtle } from "./creatures.js";
 import {
   backAt,
@@ -174,6 +175,58 @@ const tall = (f) =>
   f.form === "fish"
     ? Math.max(0.3, f.o.h + 0.27)
     : { eel: 0.36, squid: 0.34, naut: 0.5 }[f.form] || 0.6;
+/* ----- ready-made pictures ----- */
+// A fish of a plain kind that has no pose is always the same picture, but for its tail, its side fin and
+// a little flutter in the rest of its fins. So its body is painted once for each step of the flutter and its
+// tail once, when they are first wanted, and from then on they are only put together.
+const LIVELY = ["aurora", "lantern"]; // these markings move
+export const keepsStill = (f) =>
+  f.form === "fish" && !f.lit && !f.o.fine && !f.o.sheer && !f.o.chime && !LIVELY.includes(f.o.pat);
+const FLUTTER = 2; // steps to each side of the middle
+const pictures = new WeakMap();
+// One part of a fish, painted w by h dots. Flat ones are white until they are given a color.
+function pictureOf(own, f, L, dots, flat, part, step, w, h) {
+  return (own[part + step + flat] ??= painting(w, h, (c) => {
+    c.setTransform(dots, 0, 0, dots, w / 2, h / 2);
+    // when its fins are that far over
+    const t = Math.asin(step / FLUTTER) / 5;
+    drawKind(c, f, L, t, flat ? "flat" : "paper", "#fff", undefined, part);
+  }));
+}
+// How many dots it needs across and down, with `size` dots to its length
+const roomFor = (f, size) => [Math.ceil(ACROSS * 2 * size), Math.ceil(tall(f) * 2 * size)];
+// Paint one solid on a sheet with its middle at x, y, from pictures if that can be done. L and dots are its
+// length and how many dots there are to one of those units.
+export function paintSolid(q, f, L, dots, t, mode, col, pose, x, y) {
+  q.setTransform(dots, 0, 0, dots, x, y);
+  if (pose || !keepsStill(f)) return drawFish(q, f, L, t, mode, col, pose);
+  const own = pictures.get(f);
+  if (own?.L !== L || own.dots !== dots) {
+    // The first time at some size it is painted as it is, as one still growing has a new size every time.
+    pictures.set(f, { L, dots });
+    return drawFish(q, f, L, t, mode, col);
+  }
+  const flat = mode === "flat",
+    [w, h] = roomFor(f, L * dots),
+    stamp = (part, step) => q.drawImage(pictureOf(own, f, L, dots, flat, part, step, w, h), -w / 2, -h / 2),
+    wag = wagOf(t);
+  // The tail swings about the place where it joins the body.
+  q.setTransform(1, wag, 0, 1, x, y + wag * 0.3 * L * dots);
+  stamp("tail", 0);
+  q.setTransform(1, 0, 0, 1, x, y);
+  stamp("body", Math.round(Math.sin(t * 5) * FLUTTER));
+  q.setTransform(dots, 0, 0, dots, x, y);
+  drawKind(q, f, L, t, mode, "#fff", undefined, "side");
+  if (!flat) return;
+  q.setTransform(1, 0, 0, 1, x, y);
+  q.globalCompositeOperation = "source-atop";
+  q.fillStyle = col;
+  q.fillRect(-w / 2, -h / 2, w, h);
+  q.globalCompositeOperation = "source-over";
+}
+// How far its tail is to one side
+const wagOf = (t, pose) =>
+  Math.sin(t * 6) * 0.09 * (pose ? 0.35 + 0.7 * pose.power + 0.8 * pose.turn : 1);
 /* ----- faint ones ----- */
 // Painted faintly, a fish would show its fins through its body. So a faint one is painted solid on a sheet
 // of its own and then faded as one picture. All of a frame's go on the sheet before any is taken off it,
@@ -216,8 +269,7 @@ function layOut(all, dots, again = false) {
     row = 0,
     wide = Math.max(1024, tray?.width || 0);
   for (const o of some) {
-    o.w = Math.ceil(ACROSS * 2 * o.L * dots);
-    o.h = Math.ceil(tall(o.f) * 2 * o.L * dots);
+    [o.w, o.h] = roomFor(o.f, o.L * dots);
     if (x && x + o.w > wide) {
       x = 0;
       y += row;
@@ -239,8 +291,7 @@ function layOut(all, dots, again = false) {
   q.setTransform(1, 0, 0, 1, 0, 0);
   q.clearRect(0, 0, wide, high);
   for (const o of some) {
-    q.setTransform(dots, 0, 0, dots, o.x + o.w / 2, o.y + o.h / 2);
-    drawFish(q, o.f, o.L, o.t, o.mode === "color" ? "paper" : o.mode, o.col, o.pose);
+    paintSolid(q, o.f, o.L, dots, o.t, o.mode === "color" ? "paper" : o.mode, o.col, o.pose, o.x + o.w / 2, o.y + o.h / 2);
     o.dots = dots;
   }
   return true;
@@ -259,7 +310,8 @@ function drawFaded(c, dots, ...fish) {
   layOut([o], dots);
   drawFaint(c, o);
 }
-function drawKind(c, f, L, t, mode, col, pose) {
+// `part` is for the pictures above: the tail held straight, the side fin, or the body with all the rest.
+function drawKind(c, f, L, t, mode, col, pose, part) {
   const o = f.o,
     flat = mode === "flat",
     C = (k) => (flat ? col : o[k] || o.c),
@@ -427,12 +479,45 @@ function drawKind(c, f, L, t, mode, col, pose) {
       lit = f.lit,
       fine = DRESSED[o.fine] || {},
       beat = Math.sin(t * 6),
-      wag = beat * 0.09 * (pose ? 0.35 + 0.7 * power + 0.8 * pose.turn : 1);
+      wag = wagOf(t, pose);
     // The body gives a little against each beat of the tail.
     if (pose) c.rotate(-Math.sin(t * 6 - 0.9) * 0.02 * power);
     if (pose?.part?.spot) {
       // only what does not go round with its side, as in turn.js
       fine.loose(c, k, pose.part.spot);
+      return c.restore();
+    }
+    // side fin: folded back at speed, paddling to keep still
+    const sideFin = () => {
+      c.save();
+      // A dial is easier to read with nothing in front of it.
+      if (o.pat === "clock") c.translate(0.075, h * 0.21);
+      if (pose) {
+        const still = 1 - Math.min(1, power);
+        c.translate(0.13, h * 0.12);
+        c.rotate(0.35 * (1 - still) + (Math.sin(t * 12) * 0.32 - 0.1) * still - 0.4 * pose.turn);
+        c.translate(-0.13, -h * 0.12);
+      }
+      if (fine.side) {
+        c.fillStyle = C("f");
+        fine.side(c, k);
+      } else
+        fin(
+          c,
+          k,
+          () => {
+            c.moveTo(0.13, h * 0.12);
+            c.quadraticCurveTo(0.02, h * 0.2 + w * 0.03, -0.03, h * 0.5 + w * 0.05);
+            c.quadraticCurveTo(0.1, h * 0.55, 0.13, h * 0.12);
+          },
+          [0.13, h * 0.12, 0.13, h * 0.12],
+          [-0.05, h * 0.36, 0.07, h * 0.6],
+          5,
+        );
+      c.restore();
+    };
+    if (part === "side") {
+      sideFin();
       return c.restore();
     }
     const shared = !fine.body,
@@ -446,35 +531,38 @@ function drawKind(c, f, L, t, mode, col, pose) {
       c.clip("evenodd");
     }
     // tail
-    c.save();
-    c.translate(-0.3, 0);
-    // It sweeps towards us and away, so it looks shorter at both ends of a beat.
-    const reach = pose ? 1 - 0.26 * power * beat * beat : 1;
-    c.transform(reach, wag, 0, 1, 0, 0);
-    const th = Math.max(0.13, h * 0.72);
-    const fan = o.tail === "round" ? 0.17 : th * 1.35;
-    c.fillStyle = C("f");
-    if (fine.tail) fine.tail(c, k);
-    else
-      fin(
-        c,
-        k,
-        () => drawTail(c, o, th),
-        [0.02, -0.025, 0.02, 0.025],
-        [-0.26, -fan, -0.26, fan],
-        o.tail === "veil" ? 0 : 9,
-      );
-    if (o.tail === "veil" && !flat) {
-      c.strokeStyle = o.a;
-      c.lineWidth = 0.012;
-      c.beginPath();
-      for (let i = 0; i < 7; i++) {
-        c.moveTo(-0.02, 0);
-        c.quadraticCurveTo(-0.22, (i - 3) * th * 0.35, -0.44, (i - 3) * th * 0.58);
+    if (part !== "body") {
+      c.save();
+      c.translate(-0.3, 0);
+      // It sweeps towards us and away, so it looks shorter at both ends of a beat.
+      const reach = pose ? 1 - 0.26 * power * beat * beat : 1;
+      if (part !== "tail") c.transform(reach, wag, 0, 1, 0, 0);
+      const th = Math.max(0.13, h * 0.72);
+      const fan = o.tail === "round" ? 0.17 : th * 1.35;
+      c.fillStyle = C("f");
+      if (fine.tail) fine.tail(c, k);
+      else
+        fin(
+          c,
+          k,
+          () => drawTail(c, o, th),
+          [0.02, -0.025, 0.02, 0.025],
+          [-0.26, -fan, -0.26, fan],
+          o.tail === "veil" ? 0 : 9,
+        );
+      if (o.tail === "veil" && !flat) {
+        c.strokeStyle = o.a;
+        c.lineWidth = 0.012;
+        c.beginPath();
+        for (let i = 0; i < 7; i++) {
+          c.moveTo(-0.02, 0);
+          c.quadraticCurveTo(-0.22, (i - 3) * th * 0.35, -0.44, (i - 3) * th * 0.58);
+        }
+        c.stroke();
       }
-      c.stroke();
+      c.restore();
     }
-    c.restore();
+    if (part === "tail") return c.restore();
     // fins behind body
     c.fillStyle = C("f");
     if (fine.fins) fine.fins(c, k);
@@ -973,33 +1061,7 @@ function drawKind(c, f, L, t, mode, col, pose) {
       }
     }
     if (o.kype) drawKype(c, k);
-    // side fin: folded back at speed, paddling to keep still
-    c.save();
-    // A dial is easier to read with nothing in front of it.
-    if (o.pat === "clock") c.translate(0.075, h * 0.21);
-    if (pose) {
-      const still = 1 - Math.min(1, power);
-      c.translate(0.13, h * 0.12);
-      c.rotate(0.35 * (1 - still) + (Math.sin(t * 12) * 0.32 - 0.1) * still - 0.4 * pose.turn);
-      c.translate(-0.13, -h * 0.12);
-    }
-    if (fine.side) {
-      c.fillStyle = C("f");
-      fine.side(c, k);
-    } else
-      fin(
-        c,
-        k,
-        () => {
-          c.moveTo(0.13, h * 0.12);
-          c.quadraticCurveTo(0.02, h * 0.2 + w * 0.03, -0.03, h * 0.5 + w * 0.05);
-          c.quadraticCurveTo(0.1, h * 0.55, 0.13, h * 0.12);
-        },
-        [0.13, h * 0.12, 0.13, h * 0.12],
-        [-0.05, h * 0.36, 0.07, h * 0.6],
-        5,
-      );
-    c.restore();
+    if (part !== "body") sideFin();
     if (fine.top) fine.top(c, k);
     if (o.chime) drawChime(c, k);
     if (o.barb) {

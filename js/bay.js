@@ -4,7 +4,7 @@ import { DPR, H, SURF, US, W, span } from "./scene.js";
 import { G } from "./state.js";
 import { bedAt, reachOf, seabed, slopeOf, sway, tuft, waterAt as waterOf } from "./seabed.js";
 import { blend, curve, fade, form, leaf, line, oval, painting, ring, rock, shape, veil } from "./tank-brush.js";
-import { petal, scallop, seedling, starfish, urn } from "./tank-scenes.js";
+import { bloom, petal, scallop, seedling, starfish, urn } from "./tank-scenes.js";
 
 /* ---------- Moonflower Bay, under the water ---------- */
 // A garden that the sea came into. Its gate still stands at the shore, with a path going down from
@@ -260,6 +260,16 @@ function plan() {
 }
 
 /* ----- drawing ----- */
+// A flower only ever sways, so each is painted once.
+const HEAD = 7.5,
+  ROOM = HEAD * 1.3;
+const headOf = (o) => {
+  o.picture ??= painting(ROOM * 2 * DPR, ROOM * 2 * DPR, (c) => {
+    c.scale(DPR, DPR);
+    bloom(c, ROOM, ROOM, HEAD, o.open, Math.PI);
+  });
+  return (c) => c.drawImage(o.picture, -ROOM, -ROOM, ROOM * 2, ROOM * 2);
+};
 // The far side of the garden: arches along a terrace, and clipped trees. It is painted small, so
 // that stretching it puts it out of focus.
 let terrace, garlands;
@@ -409,7 +419,7 @@ function bayBed(c, sy, t, off) {
     const x = o.x + x0,
       y = o.y + y0;
     if (x < -60 || x > W + 60 || y < -20 || y > H + 80) continue;
-    if (o.kind === "flower") seedling(c, 1, x, y, o.tall, 7.5, Math.sin(t * 0.5 + o.k * 1.4) * 2 + (o.k % 2 ? 4 : -4), o.open, 0);
+    if (o.kind === "flower") seedling(c, 1, x, y, o.tall, HEAD, Math.sin(t * 0.5 + o.k * 1.4) * 2 + (o.k % 2 ? 4 : -4), o.open, 0, headOf(o));
     else
       o.own.forEach((q, k) =>
         leaf(c, q.color, q.x + x0, q.y + y0, q.long, 6.4, q.lean + Math.sin(t * 0.7 + k * 0.7 + o.x) * q.long * 0.07),

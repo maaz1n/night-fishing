@@ -44,8 +44,17 @@ const onCurve = ([a, b, d, e], t) => {
     (k) => u ** 3 * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * d[k] + t ** 3 * e[k],
   );
 };
-// Where its edge is at x: its back at -1, its belly at 1
+// Where its edge is at x: its back at -1, its belly at 1. The outline never changes, so each place is
+// looked for once.
+const edges = new WeakMap();
 const edgeAt = (o, x, side) => {
+  let known = edges.get(o);
+  if (!known) edges.set(o, (known = [new Map(), new Map()]));
+  known = known[side < 0 ? 0 : 1];
+  if (!known.has(x)) known.set(x, findEdge(o, x, side));
+  return known.get(x);
+};
+const findEdge = (o, x, side) => {
   const curve = flank(o, side);
   let a = 0,
     b = 1;
