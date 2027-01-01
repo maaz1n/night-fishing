@@ -101,7 +101,7 @@ function looksOf(o, w) {
     hid = o.cover || 0,
     // the dark of the Long Deep hides a legend as it does any other fish
     dk = S.loc === 4 && !hooked && (o.legend || !guest(o)) ? clamp(li * 2.4, 0, 1) : 1,
-    under = o.a * dm * dk * lerp(1, 0.3, hid),
+    dark = o.a * dm * dk * lerp(1, 0.3, hid),
     col = mix(w.sil, w.silD, clamp(o.d / 14, 0, 1)),
     lit = hooked
       ? kn
@@ -113,6 +113,8 @@ function looksOf(o, w) {
           ? clamp(0.25 + li * 0.7, 0, 0.95)
           : clamp((li - 0.45) * 0.7, 0, 0.4),
     ca = o.a * dm * lit,
+    // The light goes through a jellyfish, so its dark shape fades as its colors come.
+    under = own.form === "jelly" && !own.o.cup ? dark * (1 - 0.8 * lit) : dark,
     over = hid
       ? ca * lerp(1, 0.12, hid)
       : dk < 1

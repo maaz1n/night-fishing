@@ -282,6 +282,20 @@ export function drawEel(c, k, { wave, thick }) {
 }
 
 /* ----- jellyfish ----- */
+const SQUEEZE = 0.36, // how much of a beat the bell takes to draw in. It opens again in the rest.
+  LAG = 0.7; // how long the beat takes to reach the tips of what hangs from it
+const smooth = (u) => u * u * (3 - 2 * u),
+  sheer = (color, alpha) =>
+    color +
+    Math.round(clamp(alpha, 0, 1) * 255)
+      .toString(16)
+      .padStart(2, "0");
+// How far open a bell is, from 0 to 1. It draws in while `pulse` in roam.js and swim.js pushes it up.
+const openAt = (t) => {
+  const u = (((t * 2.2 - 1.75) / TAU) % 1) + 1,
+    at = u % 1;
+  return at < SQUEEZE ? 1 - smooth(at / SQUEEZE) : smooth((at - SQUEEZE) / (1 - SQUEEZE));
+};
 // A soft line through points, on from wherever the pen is unless it starts a new one
 const flow = (c, points, start) => {
   start ? c.moveTo(...points[0]) : c.lineTo(...points[0]);
@@ -292,48 +306,56 @@ const flow = (c, points, start) => {
   }
   c.lineTo(...points.at(-1));
 };
-// A ribbon that hangs from x, y and ripples, frilled down both sides
-function ribbon(c, k, x, y, long, wide, seed) {
-  const n = 16,
-    down = (i, side) => {
-      const u = i / n,
-        half = wide * (1 - u) ** 0.7 * (0.78 + 0.34 * Math.sin(i * 1.5 + seed + side));
-      return [
-        x * (1 + u * 0.25) + Math.sin(k.t * 1.7 - u * 5 + seed) * 0.035 * u + half * side,
-        y + long * u,
-      ];
-    },
-    edge = (side) => Array.from({ length: n + 1 }, (_, i) => down(i, side));
-  c.beginPath();
-  flow(c, edge(-1), true);
-  flow(c, edge(1).reverse());
+// Something that hangs from x, y, added to the path: a tentacle that comes to a point, or a frilled
+// ribbon. It trails behind the beat, so it is drawn out straight by a push and spreads after it.
+function trail(c, k, x, y, long, wide, seed, frill = 0) {
+  const n = frill ? 15 : 9,
+    left = [],
+    right = [];
+  for (let i = 0; i <= n; i++) {
+    const u = i / n,
+      open = k.open(u * LAG),
+      mid =
+        x * (1 + u * (open * 0.62 - 0.38)) +
+        Math.sin(k.t * 1.5 - u * 4.6 + seed) * (0.012 + 0.03 * open) * u,
+      down = y + long * u * (1.06 - 0.16 * open),
+      half = frill ? wide * Math.sin(Math.PI * (0.14 + 0.86 * u)) ** 0.75 : wide * (1 - u) ** 0.7,
+      edge = (side) => half * (1 + frill * Math.sin(i * 2.1 + seed + side * 1.3));
+    left.push([mid - edge(-1), down]);
+    right.unshift([mid + edge(1), down]);
+  }
+  flow(c, left, true);
+  flow(c, right);
   c.closePath();
 }
-// Fine tentacles, each with its own length, under a rim that is `half` wide
-function strands(c, k, count, half, y, long, curl = 1) {
-  c.beginPath();
-  for (let i = 0; i < count; i++) {
-    const x = (i / (count - 1) - 0.5) * 2 * half,
-      far = long * (0.72 + 0.28 * Math.sin(i * 2.4 + 1));
-    flow(
-      c,
-      Array.from({ length: 8 }, (_, n) => {
-        const u = n / 7;
-        return [
-          x * (1 - u * 0.12) + Math.sin(k.t * 2 - u * 5.4 + i) * 0.045 * u * curl,
-          y + far * u,
-        ];
-      }),
-      true,
-    );
+// Fills what hangs, fainter and fainter from y down to its tips
+function fade(c, k, color, y, long, from, to) {
+  if (k.flat) c.fillStyle = k.C(color);
+  else {
+    const g = c.createLinearGradient(0, y, 0, y + long);
+    g.addColorStop(0, sheer(k.o[color], from));
+    g.addColorStop(1, sheer(k.o[color], to));
+    c.fillStyle = g;
   }
+  c.fill();
 }
-// A hem of small lobes from right to left
-function lobes(c, half, y, count, deep) {
+// Light from inside: [how far out, color, how solid] from a point to `far` away
+function lamp(c, y, far, ...stops) {
+  const g = c.createRadialGradient(0, y, 0, 0, y, far);
+  for (const [at, color, alpha] of stops) g.addColorStop(at, sheer(color, alpha));
+  c.fillStyle = g;
+}
+// A hem of lobes from right to left. `deep` gives how far each one hangs, and its middle is `arch` higher.
+function lobes(c, half, y, count, deep, arch = 0) {
+  const at = (i) => {
+    const u = 1 - (2 * i) / count;
+    return [half * u, y - arch * (1 - u * u)];
+  };
   for (let i = 0; i < count; i++) {
-    const x = half - ((i + 1) * 2 * half) / count,
-      last = x + (2 * half) / count;
-    c.bezierCurveTo(last - half * 0.03, y + deep, x + half * 0.03, y + deep, x, y);
+    const [x0, y0] = at(i),
+      [x1, y1] = at(i + 1),
+      d = deep(i);
+    c.bezierCurveTo(x0 - half * 0.02, y0 + d, x1 + half * 0.02, y1 + d, x1, y1);
   }
 }
 const face = (c, k, y, gap, round) => {
@@ -346,119 +368,212 @@ const face = (c, k, y, gap, round) => {
   thread(c, INK, 0.009, 0.55);
 };
 export function drawJelly(c, k) {
-  const { o, C, flat, t, pose } = k,
-    p = Math.sin(t * 2.2) * 0.03 * (pose ? 0.6 + k.power : 1),
-    whole = c.globalAlpha,
-    half = 0.3 + p,
-    top = -0.42 + p,
-    clear = (color, alpha) => wash(c, k, color, alpha);
-  if (o.cup) return drawTeacup(c, k, p);
-  if (o.ghost) {
-    // broad ribbons, like the ends of a sheet
-    for (const [x, long, seed] of [
-      [-0.19, 0.4, 1],
-      [0.19, 0.42, 3.4],
-      [-0.07, 0.5, 5],
-      [0.075, 0.47, 0],
-    ]) {
-      ribbon(c, k, x, -0.07, long, 0.062, seed);
-      clear(x * x > 0.02 ? "f" : "c", 0.5);
-      if (!flat) thread(c, o.b, 0.006, 0.4);
-    }
-  } else {
-    strands(c, k, 9, half * 0.86, -0.05, 0.42);
-    c.strokeStyle = C("f");
-    c.lineWidth = 0.012;
-    c.stroke();
-    for (const [x, long, seed] of [
-      [-0.1, 0.33, 0],
-      [0.1, 0.35, 2],
-      [0, 0.4, 4],
-    ]) {
-      ribbon(c, k, x, -0.07, long, 0.044, seed);
-      clear("b", 0.72);
-      if (!flat) thread(c, o.f, 0.006, 0.6);
-    }
+  // A beat is small while it sinks and wide while it climbs.
+  const wide = k.pose ? Math.min(1.25, 0.45 + 0.7 * k.power) : 1,
+    own = { ...k, open: (ago) => 0.5 + (openAt(k.t - ago) - 0.5) * wide };
+  (k.o.cup ? drawTeacup : k.o.ghost ? drawGhost : drawGlow)(c, own);
+}
+// The top of a bell, from its left side to its right. It is `side` wide to each side at `low`.
+const crown = (c, side, low, top) => {
+  const up = low - (low - top) * 0.56;
+  c.bezierCurveTo(-side, up, -side * 0.53, top, 0, top);
+  c.bezierCurveTo(side * 0.53, top, side, up, side, low);
+};
+// Where the light catches it, always just inside it
+const gleam = (c, k, side, low, top) => {
+  const high = low - top;
+  c.beginPath();
+  c.moveTo(-side * 0.82, low - high * 0.12);
+  c.quadraticCurveTo(-side * 0.77, top + high * 0.34, -side * 0.38, top + high * 0.2);
+  thread(c, k.o.b, 0.018, 0.9);
+};
+// Glow Jelly: a lit bell with a clover in its crown and drops of light along its hem
+function drawGlow(c, k) {
+  const { o, flat } = k,
+    open = k.open(0),
+    side = 0.262 + 0.055 * open,
+    // the rim tucks in when it is shut and flares when it is open
+    rim = side * (0.84 + 0.22 * open),
+    top = -0.36 + 0.035 * open,
+    hem = -0.03 - 0.03 * open,
+    // where it is widest
+    low = hem - 0.075 + 0.02 * open,
+    arch = 0.014 + 0.012 * open,
+    LOBES = 9,
+    deep = (i) => 0.044 + 0.008 * Math.sin(i * 2.6 + 1);
+  // fine tentacles, a few of them long
+  c.beginPath();
+  for (let i = 0; i < 12; i++) {
+    const long = [0.44, 0.2, 0.29, 0.17, 0.38, 0.23][(i * 5) % 6];
+    trail(c, k, ((i + 0.5) / 6 - 1) * rim * 0.95, hem, long, 0.0085, i * 1.7);
   }
+  fade(c, k, "f", hem, 0.46, 1, 0.3);
+  c.beginPath();
+  trail(c, k, -rim * 0.36, hem, 0.32, 0.036, 0, 0.3);
+  trail(c, k, rim * 0.36, hem, 0.34, 0.036, 2, 0.3);
+  trail(c, k, 0, hem, 0.42, 0.042, 4, 0.3);
+  fade(c, k, "b", hem, 0.44, 0.9, 0.18);
   // the inside of the bell, seen under its edge
   c.beginPath();
-  oval(c, 0, -0.045, half * 0.9, 0.04);
-  clear("f", 0.8);
+  oval(c, 0, hem, rim * 0.94, 0.022 + 0.026 * open);
+  wash(c, k, "f", 0.9);
   const bell = () => {
     c.beginPath();
-    c.moveTo(-half, -0.05);
-    c.bezierCurveTo(-half - 0.03, top + 0.02, half + 0.03, top + 0.02, half, -0.05);
-    if (o.ghost) {
-      c.quadraticCurveTo(half * 0.84, 0.03, half * 0.6, -0.035);
-      c.quadraticCurveTo(half * 0.32, 0.045, 0, -0.025);
-      c.quadraticCurveTo(-half * 0.34, 0.05, -half * 0.62, -0.035);
-      c.quadraticCurveTo(-half * 0.86, 0.025, -half, -0.05);
-    } else lobes(c, half, -0.05, 9, 0.055);
+    c.moveTo(-rim, hem);
+    c.bezierCurveTo(-rim - 0.012, hem - 0.025, -side, low + 0.03, -side, low);
+    crown(c, side, low, top);
+    c.bezierCurveTo(side, low + 0.03, rim + 0.012, hem - 0.025, rim, hem);
+    lobes(c, rim, hem, LOBES, deep, arch);
     c.closePath();
   };
   bell();
-  clear("c", 0.86);
-  if (flat) return;
-  c.save();
-  bell();
-  c.clip();
-  // ribs from its crown to the hem
-  c.beginPath();
-  for (let i = 1; i < 9; i++) {
-    const u = i / 4.5 - 1;
-    c.moveTo(u * 0.05, top + 0.115);
-    c.quadraticCurveTo(u * half * 1.05, top + 0.15, u * half, -0.04);
+  if (flat) {
+    c.fillStyle = k.C("c");
+    return c.fill();
   }
-  thread(c, o.f, 0.007, o.ghost ? 0.22 : 0.4);
-  // a brighter middle, and a band of color round the hem
+  lamp(c, -0.13, 0.33, [0, o.b, 1], [0.34, o.b, 0.92], [0.7, o.c, 0.9], [1, o.f, 0.82]);
+  c.fill();
+  c.save();
+  c.clip();
+  // from its crown to the hem
   c.beginPath();
-  oval(c, 0, -0.1, half * 0.62, 0.17);
-  clear("b", 0.34);
-  if (!o.ghost) {
+  for (let i = 1; i < 10; i++) {
+    const u = i / 5 - 1;
+    c.moveTo(u * 0.11, top + 0.1);
+    c.quadraticCurveTo(u * side * 1.1, top + 0.13, u * rim * 0.98, hem);
+  }
+  thread(c, o.f, 0.006, 0.3);
+  c.beginPath();
+  c.moveTo(-rim * 1.1, hem - 0.032);
+  c.quadraticCurveTo(0, hem - 0.032 - arch * 2, rim * 1.1, hem - 0.032);
+  thread(c, o.f, 0.012, 0.5);
+  // what a moon jelly carries in its crown, seen from a little to the side
+  const petals = k.count(4, 3, 6),
+    size = Math.min(1.15, 4.4 / petals) * k.vary(1, 0.85, 1.15),
+    turn = -Math.PI / 2 + k.off(0.3);
+  c.beginPath();
+  for (let i = 0; i < petals; i++) {
+    const a = turn + (i * TAU) / petals,
+      // as flat as a ring looks from there
+      x = Math.cos(a) * 0.044,
+      y = Math.sin(a) * 0.034,
+      lean = Math.atan2(y, x),
+      long = 0.024 * size;
+    c.moveTo(x + Math.cos(lean) * long, top + 0.088 + y + Math.sin(lean) * long);
+    oval(c, x, top + 0.088 + y, long, 0.02 * size, lean);
+  }
+  wash(c, k, "f", 0.5);
+  thread(c, o.b, k.vary(0.007, 0.005, 0.01), 0.9);
+  c.fillStyle = o.b;
+  dot(c, 0, top + 0.088, 0.012, 0.01);
+  bell();
+  thread(c, o.b, 0.014, 0.5);
+  c.restore();
+  gleam(c, k, side, low, top);
+  // the light that runs down it, gathered in drops
+  const shine = 0.75 + 0.25 * (1 - k.open(0.35));
+  for (let i = 0; i < LOBES; i++) {
+    const u = 1 - (2 * i + 1) / LOBES,
+      x = rim * u,
+      y = hem - arch * (1 - u * u) + deep(i) * 0.7;
+    c.fillStyle = sheer(o.b, 0.4 * shine);
+    dot(c, x, y, 0.024);
+    c.fillStyle = sheer("#ffffff", shine);
+    dot(c, x, y, 0.011, 0.013);
+  }
+  face(c, k, -0.128, 0.056);
+}
+// Ghost Jelly: a sheet with nobody under it. Only its face is solid.
+function drawGhost(c, k) {
+  const { o, flat } = k,
+    open = k.open(0),
+    side = 0.19 + 0.03 * open,
+    rim = 0.2 + 0.09 * open,
+    top = -0.37 + 0.03 * open,
+    hem = 0.015 - 0.03 * open,
+    // torn, so no two parts of it are as long
+    torn = [0.05, 0.1, 0.035, 0.085, 0.05, 0.11, 0.04],
+    veils = [
+      [-0.8, 0.34, 0.036, 1],
+      [0.82, 0.3, 0.036, 3.4],
+      [-0.34, 0.45, 0.05, 5],
+      [0.3, 0.41, 0.048, 0],
+    ];
+  for (const [x, long, wide, seed] of veils) {
     c.beginPath();
-    c.moveTo(-half - 0.02, -0.085);
-    c.quadraticCurveTo(0, -0.045, half + 0.02, -0.085);
-    thread(c, o.f, 0.016, 0.55);
-    // the four rings a moon jelly carries, as petals
-    const rings = k.count(4, 3, 6),
-      size = Math.min(1.3, 4.2 / rings) * k.vary(1, 0.75, 1.15);
+    trail(c, k, x * rim, hem - 0.01, long, wide, seed, 0.16);
+    fade(c, k, "c", hem, long, 0.62, 0.06);
+    if (!flat) thread(c, o.b, 0.005, 0.28);
+  }
+  c.beginPath();
+  oval(c, 0, hem, rim * 0.93, 0.018 + 0.022 * open);
+  wash(c, k, "f", 0.5);
+  c.beginPath();
+  c.moveTo(-rim, hem);
+  c.bezierCurveTo(-rim * 0.96, hem - 0.1, -side, hem - 0.12, -side, hem - 0.2);
+  crown(c, side, hem - 0.2, top);
+  c.bezierCurveTo(side, hem - 0.12, rim * 0.96, hem - 0.1, rim, hem);
+  lobes(c, rim, hem, torn.length, (i) => torn[i], 0.01);
+  c.closePath();
+  if (flat) {
+    c.fillStyle = k.C("c");
+    return c.fill();
+  }
+  // thin in the middle and thicker round the edge, where there is more of it to look through
+  lamp(c, -0.15, 0.32, [0, o.b, 0.72], [0.5, o.c, 0.6], [0.8, o.c, 0.7], [1, o.b, 0.66]);
+  c.fill();
+  thread(c, o.b, 0.008, 0.75);
+  c.save();
+  c.clip();
+  // the folds it hangs in
+  for (const [u, up, width] of [
+    [-0.72, 0.15, 0.022],
+    [-0.4, 0.1, 0.016],
+    [0.14, 0.07, 0.014],
+    [0.46, 0.11, 0.018],
+    [0.76, 0.17, 0.022],
+  ]) {
     c.beginPath();
-    for (let i = 0; i < rings; i++) {
-      const x = rings === 4 ? [-0.105, -0.036, 0.036, 0.105][i] : (i / (rings - 1) - 0.5) * 0.23;
-      const y = -0.215 + x * x * 2.4 + k.off(0.008),
-        wide = 0.026 * size,
-        turn = x * 3.4 + k.off(0.3);
-      c.moveTo(x + Math.cos(turn) * wide, y + Math.sin(turn) * wide);
-      oval(c, x, y, wide, 0.034 * size, turn);
-    }
-    thread(c, o.f, k.vary(0.013, 0.01, 0.02), 0.75);
+    c.moveTo(u * rim - width, hem + 0.1);
+    c.quadraticCurveTo(u * rim - width * 0.4, hem - 0.02, u * side * 0.95, hem - up);
+    c.quadraticCurveTo(u * rim + width * 0.6, hem - 0.02, u * rim + width, hem + 0.1);
+    wash(c, k, u < 0 ? "b" : "f", 0.42);
   }
   c.restore();
-  // where the light catches it
-  c.beginPath();
-  c.moveTo(-half * 0.74, -0.15);
-  c.quadraticCurveTo(-half * 0.64, -0.255, -half * 0.26, -0.292);
-  thread(c, o.b, 0.02, 0.85);
-  c.globalAlpha = whole;
-  face(c, k, -0.12, 0.056, o.ghost);
+  gleam(c, k, side, hem - 0.2, top);
+  face(c, k, -0.165, 0.056, true);
 }
-// A cup upside down, with its foot in the air and its handle at the side
-function drawTeacup(c, k, p) {
+// Teacup Jelly: a cup upside down, with its foot in the air and its handle at the side. China does
+// not give, so a frill under its rim does the swimming. It turns inside out when it opens.
+function drawTeacup(c, k) {
   const { o, C, flat } = k,
-    half = 0.29 + p * 1.5,
-    y = -0.045,
-    top = -0.315 + p * 0.5;
-  strands(c, k, 9, half * 0.8, y, 0.4, 1.15);
-  c.strokeStyle = C("f");
-  c.lineWidth = 0.012;
-  c.stroke();
-  for (const [x, seed] of [
-    [-0.07, 1],
-    [0.075, 3],
-  ]) {
-    ribbon(c, k, x, y, 0.3, 0.04, seed);
-    wash(c, k, "a", 0.75);
+    open = k.open(0),
+    half = 0.27,
+    y = -0.055,
+    top = -0.315,
+    // how far the frill hangs below the rim, or stands up over it
+    drop = 0.075 - 0.125 * open,
+    reach = half * (0.84 + 0.3 * open);
+  c.save();
+  c.translate(0, 0.012 * open - 0.006);
+  c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const long = [0.4, 0.2, 0.3, 0.16, 0.35][(i * 3) % 5];
+    trail(c, k, ((i + 0.5) / 5 - 1) * half * 0.82, y, long, 0.0085, i * 1.7);
   }
+  fade(c, k, "f", y, 0.42, 1, 0.35);
+  c.beginPath();
+  trail(c, k, -0.075, y, 0.33, 0.036, 1, 0.3);
+  trail(c, k, 0.08, y, 0.3, 0.036, 3, 0.3);
+  fade(c, k, "a", y, 0.34, 0.9, 0.2);
+  // it rocks a little, as one does on a saucer
+  c.translate(0, y);
+  c.rotate(Math.sin(k.t * 1.1) * 0.045);
+  c.translate(0, -y);
+  // the dark inside the cup
+  c.beginPath();
+  oval(c, 0, y, half * 0.95, 0.034);
+  wash(c, k, "f", 0.85);
   // the handle
   c.beginPath();
   c.moveTo(half * 0.76, top + 0.075);
@@ -467,9 +582,6 @@ function drawTeacup(c, k, p) {
   c.lineWidth = 0.042;
   c.stroke();
   if (!flat) thread(c, o.a, 0.012, 0.9);
-  c.beginPath();
-  oval(c, 0, y, half * 0.95, 0.034);
-  wash(c, k, "f", 0.85);
   // the foot
   c.fillStyle = C("c");
   c.beginPath();
@@ -485,8 +597,21 @@ function drawTeacup(c, k, p) {
     c.closePath();
   };
   cup();
-  wash(c, k, "c", 0.94);
-  if (flat) return;
+  wash(c, k, "c", 0.97);
+  // from under the rim on one side to the other, and back along its own scalloped edge
+  const frill = () => {
+    c.beginPath();
+    c.moveTo(-half * 0.99, y);
+    c.quadraticCurveTo(0, y + 0.066, half * 0.99, y);
+    c.quadraticCurveTo(reach * 1.06, y + drop * 0.2, reach, y + drop * 0.7);
+    lobes(c, reach, y + drop * 0.7, 10, () => drop * 0.45, -0.03);
+    c.quadraticCurveTo(-reach * 1.06, y + drop * 0.2, -half * 0.99, y);
+  };
+  if (flat) {
+    frill();
+    c.fill();
+    return c.restore();
+  }
   c.save();
   cup();
   c.clip();
@@ -496,6 +621,9 @@ function drawTeacup(c, k, p) {
   c.lineTo(half * 1.2, y + 0.05);
   c.lineTo(half * 1.2, top);
   wash(c, k, "f", 0.28);
+  // lit from below
+  lamp(c, y + 0.02, 0.24, [0, o.a, 0.5], [1, o.a, 0]);
+  c.fillRect(-half, top, half * 2, 0.4);
   // a painted rim and a few flowers
   for (const [up, width] of [
     [0.012, 0.024],
@@ -536,7 +664,13 @@ function drawTeacup(c, k, p) {
   c.moveTo(-half * 0.82, y - 0.085);
   c.quadraticCurveTo(-half * 0.74, top + 0.07, -half * 0.5, top + 0.028);
   thread(c, o.b, 0.016);
-  face(c, k, -0.135, 0.05);
+  // pink outside, and paler on the side it shows when it has turned
+  frill();
+  wash(c, k, "a", 0.94);
+  if (drop < 0) wash(c, k, "b", clamp(-drop * 14, 0, 0.55));
+  thread(c, o.b, 0.007, 0.8);
+  face(c, k, -0.145, 0.05);
+  c.restore();
 }
 
 /* ----- turtles ----- */

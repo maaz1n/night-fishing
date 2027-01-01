@@ -30,9 +30,12 @@ function halo(c, f, L) {
   c.save();
   c.scale(L, L);
   c.globalCompositeOperation = "lighter";
-  c.globalAlpha *= 0.32;
-  const g = c.createRadialGradient(0, 0, 0.05, 0, 0, 0.75);
-  g.addColorStop(0, f.o.a || f.o.c);
+  // The light of a jellyfish is its own color and comes from its bell.
+  const jelly = f.form === "jelly",
+    y = jelly ? -0.12 : 0;
+  c.globalAlpha *= jelly ? 0.5 : 0.32;
+  const g = c.createRadialGradient(0, y, 0.05, 0, y, jelly ? 0.62 : 0.75);
+  g.addColorStop(0, jelly && !f.o.cup ? f.o.f : f.o.a || f.o.c);
   g.addColorStop(1, "rgba(0,0,0,0)");
   c.fillStyle = g;
   c.fillRect(-0.8, -0.8, 1.6, 1.6);
