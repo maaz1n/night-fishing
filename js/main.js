@@ -270,22 +270,24 @@ function fadeStep(dt) {
 }
 let last = performance.now(),
   auto = true,
-  odd = false;
+  shown = 0; // when the lake was last painted
 function loop(n) {
   requestAnimationFrame(loop);
   if (document.hidden || !auto) return;
-  // 120 times a second is twice the work for a lake this calm
-  if (n - last < 10) return;
+  // 120 times a second is plenty. A little less than that apart will do, as screens are not that even.
+  if (n - last < 6) return;
   const dt = Math.min(0.05, (n - last) / 1000);
   last = n;
   if (dt <= 0) return;
   step(dt);
   fadeStep(dt);
   // A tank in fullscreen hides the lake.
-  // Any other sheet covers most of it, so every other frame will do.
-  odd = !odd;
+  // Any other sheet covers most of it, so 30 times a second will do.
   const sheet = UI.open && UI.open !== "card" && UI.open !== "intro";
-  if (!sheet || (odd && !document.querySelector(".watching"))) render();
+  if (!sheet || (n - shown > 30 && !document.querySelector(".watching"))) {
+    render();
+    shown = n;
+  }
   holdUp();
   if (!drawn) {
     drawn = true;
