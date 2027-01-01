@@ -46,7 +46,232 @@ const paddle = (c, k, color, trim) => {
   thread(c, INK, 0.006, 0.25);
 };
 
-/* ----- round bodies, for the sun and the moon ----- */
+/* ----- outlines of their own ----- */
+// Each is two lists of curves from the nose to the tail: over the back, and under the belly. `dy` is how
+// far down to draw it.
+const trace = (c, [over, under], dy = 0) => {
+  const to = (...points) => c.bezierCurveTo(...points.flatMap(([x, y]) => [x, y + dy])),
+    [nose] = over[0],
+    end = under.at(-1)[3];
+  c.moveTo(nose[0], nose[1] + dy);
+  for (const [, a, b, next] of over) to(a, b, next);
+  c.lineTo(end[0], end[1] + dy);
+  for (const [start, a, b] of [...under].reverse()) to(b, a, start);
+  c.closePath();
+};
+// Light along its back or shade under its belly: all of it but what the same shape covers, moved
+const rimLight = (c, edges, color, alpha, dy) => {
+  c.beginPath();
+  c.rect(-1, -1, 2, 2);
+  trace(c, edges, dy);
+  const whole = c.globalAlpha;
+  c.globalAlpha = whole * alpha;
+  c.fillStyle = color;
+  c.fill("evenodd");
+  c.globalAlpha = whole;
+};
+
+/* ----- The Sunken Sun ----- */
+// An ocean sunfish: round, with a tall fin above and below, and a frill where its tail would be. Those
+// stand for the rays, and light falls across its side from one place.
+const SUNFISH = [
+    [
+      [[0.5, 0.005], [0.5, -0.06], [0.45, -0.125], [0.37, -0.19]],
+      [[0.37, -0.19], [0.27, -0.27], [0.13, -0.31], [0.01, -0.3]],
+      [[0.01, -0.3], [-0.11, -0.29], [-0.22, -0.2], [-0.255, -0.13]],
+    ],
+    [
+      [[0.5, 0.005], [0.505, 0.05], [0.46, 0.115], [0.38, 0.18]],
+      [[0.38, 0.18], [0.28, 0.265], [0.13, 0.305], [0.01, 0.295]],
+      [[0.01, 0.295], [-0.11, 0.285], [-0.22, 0.2], [-0.255, 0.13]],
+    ],
+  ],
+  WINE = "#8c2f4a",
+  SHINE = [0, 0.02]; // where the light on it comes from
+// The one above at -1, or the one below at 1
+function tallFin(c, k, m) {
+  const tip = k.w * 0.022 * m;
+  c.beginPath();
+  c.moveTo(0.05, m * 0.26);
+  c.bezierCurveTo(0.01, m * 0.39, -0.03, m * 0.5, -0.115 + tip, m * 0.565);
+  c.bezierCurveTo(-0.165 + tip, m * 0.55, -0.135, m * 0.4, -0.165, m * 0.2);
+  c.closePath();
+  wash(c, k, "f", 1);
+  if (k.flat) return;
+  c.save();
+  c.clip();
+  c.beginPath();
+  c.moveTo(0.01, m * 0.24);
+  c.bezierCurveTo(-0.02, m * 0.37, -0.055, m * 0.45, -0.115 + tip, m * 0.53);
+  c.bezierCurveTo(-0.13, m * 0.42, -0.105, m * 0.34, -0.12, m * 0.2);
+  c.closePath();
+  wash(c, k, "c", 1);
+  c.beginPath();
+  for (let i = 0; i < 6; i++) {
+    c.moveTo(0.03 - i * 0.036, m * (0.25 - i * 0.01));
+    c.lineTo(-0.09 + tip - i * 0.012, m * (0.58 - i * 0.004));
+  }
+  thread(c, WINE, 0.006, 0.35);
+  c.restore();
+}
+const sun = {
+  eye: [0.355, -0.06, 0.042],
+  edges: SUNFISH,
+  body(c) {
+    c.beginPath();
+    trace(c, SUNFISH);
+  },
+  tail(c, k) {
+    // A spot on the frill: -1 at the bottom to 1 at the top, and how far out
+    const at = (u, far) => {
+        const a = Math.PI + u * 0.86;
+        return [0.23 + Math.cos(a) * far * 1.05, Math.sin(a) * far * 0.86];
+      },
+      n = 9;
+    c.beginPath();
+    c.moveTo(0.25, 0.19);
+    c.lineTo(...at(-1, 0.3));
+    for (let i = 0; i < n; i++) {
+      const u = (2 * i) / n - 1,
+        v = u + 2 / n,
+        middle = u + 1 / n,
+        far = 0.392 - Math.abs(middle) * 0.02 + Math.sin(k.t * 2 + i) * 0.004;
+      c.bezierCurveTo(
+        ...at(u * 0.8 + middle * 0.2, far),
+        ...at(v * 0.8 + middle * 0.2, far),
+        ...at(v, 0.352),
+      );
+    }
+    c.lineTo(0.25, -0.19);
+    c.closePath();
+    wash(c, k, "f", 1);
+    if (k.flat) return;
+    c.save();
+    c.clip();
+    c.beginPath();
+    for (let i = 0; i <= 24; i++) c.lineTo(...at(-1.1 + (2.2 * i) / 24, 0.345));
+    c.lineTo(0.33, -0.3);
+    c.lineTo(0.33, 0.3);
+    c.closePath();
+    wash(c, k, "c", 0.5);
+    c.beginPath();
+    for (let i = 0; i < n; i++) {
+      const u = (2 * i + 1) / n - 1;
+      c.moveTo(...at(u, 0.28));
+      c.lineTo(...at(u, 0.385));
+    }
+    thread(c, WINE, 0.007, 0.4);
+    c.restore();
+  },
+  fins(c, k) {
+    tallFin(c, k, -1);
+    tallFin(c, k, 1);
+  },
+  coat(c, k) {
+    const [x, y] = SHINE,
+      spot = (far, a) => [x + Math.cos(a) * far * 1.1, y + Math.sin(a) * far];
+    for (const [r, alpha] of [
+      [0.33, 0.09],
+      [0.25, 0.17],
+      [0.17, 0.25],
+      [0.095, 0.3],
+    ]) {
+      c.beginPath();
+      oval(c, x, y, r * 1.12, r);
+      wash(c, k, "b", alpha);
+    }
+    // beams, as they fall through moving water
+    c.beginPath();
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * TAU + 0.1 + Math.sin(k.t * 0.5 + i) * 0.012,
+        wide = i % 2 ? 0.035 : 0.05;
+      c.moveTo(...spot(0.03, a));
+      c.lineTo(...spot(0.62, a - wide));
+      c.lineTo(...spot(0.62, a + wide));
+      c.closePath();
+    }
+    wash(c, k, "a", 0.27);
+    // pale marks on its back, as real ones have
+    c.beginPath();
+    for (const mark of [
+      [0.13, -0.235, 0.03, 0.012, 0.3],
+      [0.22, -0.2, 0.018, 0.009, 0.5],
+      [0.03, -0.25, 0.02, 0.01, 0],
+      [-0.07, -0.225, 0.026, 0.011, -0.5],
+      [-0.145, -0.165, 0.016, 0.008, -0.8],
+      [-0.02, -0.185, 0.013, 0.007, -0.2],
+      [0.08, -0.19, 0.012, 0.007, 0.2],
+      [-0.185, -0.1, 0.014, 0.008, -1],
+    ])
+      oval(c, ...mark);
+    wash(c, k, "a", 0.75);
+    // a pale belly, with an edge like water
+    c.beginPath();
+    c.moveTo(0.63, 0.085);
+    for (let i = 0; i < 11; i++) {
+      const to = 0.53 - i * 0.09,
+        low = to < 0.23 ? 0.15 : 0.13;
+      c.quadraticCurveTo(to + 0.045, low + (i % 2 ? 0.019 : -0.009), to, low);
+    }
+    c.lineTo(-0.4, 0.6);
+    c.lineTo(0.63, 0.6);
+    c.closePath();
+    wash(c, k, "a", 0.5);
+    rimLight(c, SUNFISH, "#fff", 0.16, 0.014);
+    rimLight(c, SUNFISH, WINE, 0.16, -0.016);
+  },
+  face(c, k) {
+    // a gill no bigger than a slit
+    c.beginPath();
+    oval(c, 0.245, 0, 0.011, 0.024 + 0.006 * k.gulp, 0.1);
+    wash(c, { C: () => WINE }, "", 0.6);
+    // and a small round mouth that never quite shuts
+    c.beginPath();
+    oval(c, 0.482, 0.007, 0.016, 0.014 + 0.014 * k.gulp);
+    wash(c, { C: () => WINE }, "", 0.85);
+    // a warm cheek
+    c.beginPath();
+    oval(c, 0.38, 0.035, 0.032, 0.018);
+    wash(c, k, "f", 0.35);
+  },
+  side(c, k) {
+    c.beginPath();
+    c.moveTo(0.22, 0.03);
+    c.bezierCurveTo(0.2, -0.03, 0.12, -0.045, 0.085, 0);
+    c.bezierCurveTo(0.07, 0.05, 0.14, 0.1, 0.22, 0.03);
+    c.closePath();
+    wash(c, k, "f", 1);
+    if (k.flat) return;
+    c.beginPath();
+    for (const end of [
+      [0.118, -0.013],
+      [0.1, 0.005],
+      [0.1, 0.027],
+      [0.115, 0.046],
+      [0.138, 0.055],
+    ]) {
+      c.moveTo(0.212, 0.027);
+      c.lineTo(...end);
+    }
+    thread(c, k.o.a, 0.006, 0.55);
+  },
+  over(c, k) {
+    if (k.flat) return;
+    // Its eye is half shut. It has been a long day.
+    const [x, y, r] = sun.eye;
+    c.beginPath();
+    c.arc(x, y, r * 1.08, Math.PI * 1.02, Math.PI * 1.98);
+    c.quadraticCurveTo(x, y - r * 0.65, x - r * 1.08, y - r * 0.06);
+    wash(c, k, "c", 1);
+    c.beginPath();
+    c.moveTo(x - r * 1.1, y - r * 0.02);
+    c.quadraticCurveTo(x, y - r * 0.65, x + r * 1.1, y - r * 0.02);
+    thread(c, WINE, 0.009, 0.8);
+  },
+};
+
+/* ----- The Moon's Twin ----- */
+// Its body is a circle.
 const ORB = { x: 0.11, y: 0, r: 0.385 };
 const orb = (c, dx = 0, dy = 0) => {
   c.moveTo(ORB.x + dx + ORB.r, ORB.y + dy);
@@ -67,124 +292,6 @@ const orbBody = (c) => {
   c.beginPath();
   orb(c);
 };
-
-/* ----- The Sunken Sun ----- */
-// One tongue of flame, from where it grows. Its tip leans to one side.
-function flame(c, x, y, angle, long, wide, lean) {
-  const at = (far, off) => [
-    x + Math.cos(angle) * far - Math.sin(angle) * off,
-    y + Math.sin(angle) * far + Math.cos(angle) * off,
-  ];
-  c.moveTo(...at(0, -wide));
-  c.quadraticCurveTo(...at(long * 0.45, -wide * 0.75), ...at(long, lean));
-  c.quadraticCurveTo(...at(long * 0.55, wide * 0.55), ...at(0, wide));
-  c.closePath();
-}
-const rim = (c, angle, long, wide, lean) =>
-  flame(
-    c,
-    ORB.x + Math.cos(angle) * (ORB.r - 0.025),
-    ORB.y + Math.sin(angle) * (ORB.r - 0.025),
-    angle,
-    long + 0.025,
-    wide,
-    lean,
-  );
-const sun = {
-  eye: [0.31, -0.095, 0.048],
-  body: orbBody,
-  tail(c, k) {
-    for (const [color, size] of [
-      ["f", 1],
-      ["b", 0.56],
-    ]) {
-      if (k.flat && size < 1) continue;
-      c.fillStyle = k.C(color);
-      c.beginPath();
-      for (const i of [-2, 2, -1, 1, 0])
-        flame(
-          c,
-          0.08,
-          i * 0.012,
-          Math.PI - i * 0.4 + k.w * 0.05,
-          (0.33 - Math.abs(i) * 0.02) * size,
-          0.07 * size,
-          i * 0.03 * size,
-        );
-      c.fill();
-    }
-  },
-  fins(c, k) {
-    // Its rays, long and short by turns. They leave its face and its tail alone.
-    const stir = (i) => Math.sin(k.t * 1.8 + i * 1.7) * 0.012;
-    c.fillStyle = k.C("f");
-    c.beginPath();
-    for (let i = 0; i < 6; i++)
-      for (const m of [-1, 1])
-        rim(c, m * (0.86 + i * 0.36), 0.125 + stir(i) - Math.abs(i - 2) * 0.006, 0.062, m * 0.03);
-    c.fill();
-    c.fillStyle = k.C("b");
-    c.beginPath();
-    for (let i = 0; i < 7; i++)
-      for (const m of [-1, 1]) rim(c, m * (0.68 + i * 0.36), 0.07 + stir(i + 3), 0.042, m * 0.014);
-    c.fill();
-  },
-  coat(c, k) {
-    crescent(c, k, "#fff", 0.2, -0.012, 0.055);
-    // It is half under already: the water starts below its mouth, and breaks it into bands.
-    const wave = (y, size) => {
-      for (let x = -0.3; x < 0.55; x += 0.085) {
-        c.quadraticCurveTo(x + 0.021, y - size, x + 0.0425, y);
-        c.quadraticCurveTo(x + 0.064, y + size, x + 0.085, y);
-      }
-    };
-    c.fillStyle = k.o.b;
-    c.beginPath();
-    c.moveTo(-0.3, 0.6);
-    c.lineTo(-0.3, 0.105);
-    wave(0.105, 0.016);
-    c.lineTo(0.55, 0.6);
-    c.fill();
-    c.fillStyle = k.o.c;
-    for (const [y, deep] of [
-      [0.15, 0.014],
-      [0.2, 0.023],
-      [0.258, 0.034],
-      [0.325, 0.06],
-    ]) {
-      c.beginPath();
-      c.moveTo(-0.3, y + deep);
-      c.lineTo(-0.3, y);
-      wave(y, 0.01);
-      c.lineTo(0.55, y + deep);
-      c.fill();
-    }
-  },
-  face(c, k) {
-    gillAt(c, 0.235, 0.16, k.gulp);
-    smile(c, [0.475, 0.028], [0.43, 0.068], [0.39, 0.036], k.gulp);
-    // a warm cheek
-    c.beginPath();
-    oval(c, 0.335, 0.012, 0.036, 0.022);
-    wash(c, k, "f", 0.4);
-  },
-  side: (c, k) => paddle(c, k, "f", k.o.b),
-  over(c, k) {
-    if (k.flat) return;
-    // Its eye is half shut. It has been a long day.
-    const [x, y, r] = sun.eye;
-    c.beginPath();
-    c.arc(x, y, r * 1.08, Math.PI * 0.98, Math.PI * 2.02);
-    c.quadraticCurveTo(x, y - r * 0.62, x - r * 1.08, y + r * 0.06);
-    wash(c, k, "c", 1);
-    c.beginPath();
-    c.moveTo(x - r * 1.12, y + r * 0.04);
-    c.quadraticCurveTo(x, y - r * 0.62, x + r * 1.12, y + r * 0.04);
-    thread(c, k.o.f, 0.012);
-  },
-};
-
-/* ----- The Moon's Twin ----- */
 // Long thin clouds, from the middle of each: across, down, half as long, half as deep
 const clouds = (c, k, list, alpha) => {
   c.beginPath();
@@ -435,27 +542,6 @@ const PIKE = [
     [[0.03, 0.1275], [-0.12, 0.1275], [-0.22, 0.062], [-0.33, 0.04]],
   ],
 ];
-// `dy` is how far down to draw it
-const pike = (c, dy = 0) => {
-  const [over, under] = PIKE,
-    to = (...points) => c.bezierCurveTo(...points.flatMap(([x, y]) => [x, y + dy]));
-  c.moveTo(0.53, 0.017 + dy);
-  for (const [, a, b, end] of over) to(a, b, end);
-  c.lineTo(-0.33, 0.04 + dy);
-  for (const [start, a, b] of [...under].reverse()) to(b, a, start);
-  c.closePath();
-};
-// Light along her back or shade under her belly: all of her but what the same shape covers, moved
-const pikeEdge = (c, color, alpha, dy) => {
-  c.beginPath();
-  c.rect(-1, -1, 2, 2);
-  pike(c, dy);
-  const whole = c.globalAlpha;
-  c.globalAlpha = whole * alpha;
-  c.fillStyle = color;
-  c.fill("evenodd");
-  c.globalAlpha = whole;
-};
 // The fin on her back at -1, or the one below at 1. Its far edge is `n` loops, from its tip to its
 // heel, with a pale line inside them and a dot in each.
 function loopedFin(c, k, side, { root, tip, bow, heel, end, n }) {
@@ -508,7 +594,7 @@ const grandmother = {
   edges: PIKE,
   body(c) {
     c.beginPath();
-    pike(c);
+    trace(c, PIKE);
   },
   tail(c, k) {
     // where the loops meet, from the top to the middle
@@ -595,8 +681,8 @@ const grandmother = {
     for (let i = 0; i < 11; i++)
       oval(c, 0.172 - i * 0.045, -0.035 + ((i * 5) % 3) * 0.014, 0.011, 0.005, 0.3);
     wash(c, k, "a", 0.9);
-    pikeEdge(c, "#fff", 0.15, 0.013);
-    pikeEdge(c, INK, 0.11, -0.014);
+    rimLight(c, PIKE, "#fff", 0.15, 0.013);
+    rimLight(c, PIKE, INK, 0.11, -0.014);
   },
   face(c, k) {
     const { gulp } = k,

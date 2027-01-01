@@ -30,7 +30,6 @@ export const DEPTH = 0.42;
 // How thick a body is, as rounded lumps: x, y, half the length, half the height, half the
 // thickness, and half the height below the middle where that is different
 const LUMPS = {
-  sun: [[ORB.x, ORB.y, ORB.r, ORB.r, 0.27]],
   moon: [[ORB.x, ORB.y, ORB.r, ORB.r, 0.33]],
   pot: [
     [POT.x, POT.y, POT.rx, POT.ry, 0.27],

@@ -1298,7 +1298,7 @@ const ABOVE = {
   petals: 0.23,
   blossom: 0.14,
   ice: 0.17,
-  sun: 0.07,
+  sun: 0.14,
   moon: 0,
   master: 0.1,
   grandmother: 0.1,

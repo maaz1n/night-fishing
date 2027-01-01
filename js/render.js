@@ -1,3 +1,4 @@
+import { LEGENDS } from "./legends.js";
 import { PPM, WATERS, FERRY_STOPS, styleOf } from "./data.js";
 import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix, calm, rng } from "./util.js";
@@ -358,7 +359,7 @@ function render() {
               ? [0.1, -0.02]
               : o.f.form === "eel"
                 ? [0.45, -0.02]
-                : [0.31, -(o.f.o.h || 0.2) * 0.24];
+                : LEGENDS[o.f.o.fine]?.eye || [0.31, -(o.f.o.h || 0.2) * 0.24];
       c.beginPath();
       c.arc(ey[0] * L, ey[1] * L, 1.9, 0, TAU);
       c.fill();

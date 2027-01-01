@@ -968,7 +968,7 @@ const FISH = [
     180,
     118,
     {
-      c: "#f28a4e",
+      c: "#ee7a4e",
       b: "#fbd277",
       f: "#d94f52",
       a: "#fff0b8",
