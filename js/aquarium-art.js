@@ -3,6 +3,7 @@ import { copy, drawHiding, newCoat, nooks, putOn } from "./hiding.js";
 import { drawFish } from "./fish.js";
 import { residentLook } from "./looks.js";
 import { calm, clamp, rng, TAU } from "./util.js";
+import { oval } from "./tank-brush.js";
 import { paintOrnament } from "./ornaments.js";
 import { freshness, newLife, standing, swim } from "./swim.js";
 import { ground, paintScene, sceneOf } from "./tank-scenes.js";
@@ -96,19 +97,57 @@ function paintHiding(c, life, by, all, { left, scale, zoom, dt }) {
   return true;
 }
 
+const glow = (c, x, y, r, color) => {
+  const light = c.createRadialGradient(x, y, 0, x, y, r);
+  light.addColorStop(0, color);
+  light.addColorStop(1, "transparent");
+  c.fillStyle = light;
+  c.fillRect(x - r, y - r, r * 2, r * 2);
+};
+
+/* ----- scenery ----- */
+// Everything behind the fish sways slowly, so in a tank that is painted over and over it is kept on a
+// canvas of its own. It is painted anew this often, and only copied in between.
+const SLOWLY = 30; // milliseconds
+const behind = new WeakMap();
+// `draw` paints it on the canvas it is given. `at` is where the painting starts along the tank and `from`
+// to `to` what is on the screen, all in dots. `key` changes whenever the kept one will not do at all.
+function paintBehind(c, key, at, from, to, draw) {
+  const { width, height } = c.canvas,
+    now = performance.now();
+  let own = behind.get(c.canvas);
+  if (!own) behind.set(c.canvas, (own = { c: document.createElement("canvas").getContext("2d") }));
+  if (own.key !== key || now - own.painted >= SLOWLY || from < own.at || to > own.at + width) {
+    const { canvas } = own.c;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    draw(own.c);
+    Object.assign(own, { key, at, painted: now });
+  }
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  // Nothing is left of the last painting where a panned one does not reach.
+  if (own.at !== at) c.clearRect(0, 0, width, height);
+  c.drawImage(own.c.canvas, own.at - at, 0);
+  c.restore();
+}
+
 // Paint the exhibit independently of the fishing camera and random stream.
 // Returns where each fish was drawn, so a tap can find one.
 // A tank can be several screens wide. Then the canvas is a window onto it, `left` from its left end.
 // Given the width of a whole `screen`, the canvas shows the same tank from end to end, zoomed out.
 // With `near` as well it is not zoomed out, so the canvas can take in more than the screen does.
 // The canvas can also reach past the screen, which then starts at `eye`.
-// `frame` is whether to paint a premium frame around the canvas.
+// `frame` is whether to paint a premium frame around the canvas. One that is `live` is painted many times a
+// second, and with `rest` nobody is panning it, so the fish well off the screen can be left out.
 export function paintTank(
   canvas,
   tank,
   fish,
   time,
-  { life = newLife(), people = 0, wide = 1, left = 0, eye = left, screen = 0, near = false, frame = true } = {},
+  { life = newLife(), people = 0, wide = 1, left = 0, eye = left, screen = 0, near = false, frame = true, live = false, rest = false } = {},
 ) {
   const box = canvas.getBoundingClientRect();
   if (!box.width || !box.height) return [];
@@ -131,43 +170,42 @@ export function paintTank(
     t = calm ? 0 : time,
     water = WATERS[tank.habitat];
   c.setTransform(scale, 0, 0, scale, 0, 0);
-  const oval = (x, y, a, b, color) => {
-    c.fillStyle = color;
-    c.beginPath();
-    c.ellipse(x, y, a, b, 0, 0, TAU);
-    c.fill();
+  const scenery = (c) => {
+    c.save();
+    c.setTransform(scale, 0, 0, scale, 0, 0);
+    c.translate(-left, 0);
+    paintScene(c, sceneOf(tank), w, h, t, scale, seen, left, view);
+    tank.decor.forEach((n, slot) => {
+      const own = rng(900 + n);
+      if (n === FIREFLIES) {
+        for (let j = 0; j < 12 * wide; j++) {
+          const x = w * own() + Math.sin(j + t * 0.7) * 12,
+            y = h * (0.45 + 0.46 * own()) + Math.cos(j + t) * 10;
+          glow(c, x, y, 12, "#f1ff7190");
+          oval(c, x, y, 1.7, 1.7, "#fff599");
+        }
+      } else {
+        const x = w * [0.74, 0.27, 0.5][slot],
+          grown = Math.sqrt(wide),
+          // on a whole dot, so the picture stays sharp
+          whole = (v) => Math.round(v * scale) / scale;
+        c.save();
+        c.translate(whole(x), whole(ground(w, h, x) + h * 0.012));
+        c.scale(grown, grown);
+        paintOrnament(c, n, t, water, scale * grown);
+        c.restore();
+      }
+    });
+    c.restore();
   };
-  const glow = (x, y, r, color) => {
-    const light = c.createRadialGradient(x, y, 0, x, y, r);
-    light.addColorStop(0, color);
-    light.addColorStop(1, "transparent");
-    c.fillStyle = light;
-    c.fillRect(x - r, y - r, r * 2, r * 2);
-  };
+  if (live) {
+    const key = [tank.habitat, ...tank.decor, w, h, scale].join(),
+      dots = (x) => Math.round(x * scale),
+      shown = screen && near ? [eye, Math.min(eye + seen, w)] : [left, left + view];
+    paintBehind(c, key, dots(left), Math.max(0, dots(shown[0])), dots(shown[1]), scenery);
+  } else scenery(c);
   c.save();
   c.translate(-left, 0);
-  paintScene(c, sceneOf(tank), w, h, t, scale, seen, left, view);
-  tank.decor.forEach((n, slot) => {
-    const own = rng(900 + n);
-    if (n === FIREFLIES) {
-      for (let j = 0; j < 12 * wide; j++) {
-        const x = w * own() + Math.sin(j + t * 0.7) * 12,
-          y = h * (0.45 + 0.46 * own()) + Math.cos(j + t) * 10;
-        glow(x, y, 12, "#f1ff7190");
-        oval(x, y, 1.7, 1.7, "#fff599");
-      }
-    } else {
-      const x = w * [0.74, 0.27, 0.5][slot],
-        grown = Math.sqrt(wide),
-        // on a whole dot, so the picture stays sharp
-        whole = (v) => Math.round(v * scale) / scale;
-      c.save();
-      c.translate(whole(x), whole(ground(w, h, x) + h * 0.012));
-      c.scale(grown, grown);
-      paintOrnament(c, n, t, water, scale * grown);
-      c.restore();
-    }
-  });
   const dt = clamp(time - (life.painted ?? time), 0, 0.25),
     shy = fish.some((p) => p.id === "nothing");
   life.painted = time;
@@ -190,10 +228,14 @@ export function paintTank(
     c.globalAlpha = freshness(life, crumb);
     // Never too small to see
     const size = Math.max(1, 0.5 / zoom);
-    oval(crumb.x * w, crumb.y * h, 2.4 * size, 1.9 * size, "#ffd287");
+    oval(c, crumb.x * w, crumb.y * h, 2.4 * size, 1.9 * size, "#ffd287");
   }
   c.globalAlpha = 1;
-  const inside = (x, length) => Math.abs(x - left - view / 2) <= view / 2 + length * 1.5;
+  // How far to either side of the screen there are fish. While it rests, that is only as far as it can be
+  // panned before the next painting.
+  const middle = rest ? eye + seen / 2 : left + view / 2,
+    reach = rest ? seen * 0.7 : view / 2,
+    inside = (x, length) => Math.abs(x - middle) <= reach + length * (rest ? 0.7 : 1.5);
   life.bent ??= new Map();
   freshen(
     life.bent,
@@ -204,11 +246,14 @@ export function paintTank(
         seen: !screen || Math.abs(x - eye - seen / 2) < seen / 2 + L * 0.6 ? 1 : 0,
       })),
     scale,
+    // A frame of a fast screen is only 8 milliseconds long. Those bent dot by dot keep their picture for a
+    // few of them.
+    live ? { spare: 3, fresh: SLOWLY } : undefined,
   );
   for (const by of swimmers) {
     const { p, f, x, y, length, face, head, tail, beat, tilt, pose } = by;
     if (!inside(x, length)) continue;
-    if (p.uid === life.pick) glow(x, y, Math.max(30, length * 0.8), "#f6e3a87a");
+    if (p.uid === life.pick) glow(c, x, y, Math.max(30, length * 0.8), "#f6e3a87a");
     if (f.hides && paintHiding(c, life, by, swimmers, { left, scale, zoom, dt })) continue;
     c.save();
     c.translate(x, y);
@@ -227,7 +272,7 @@ export function paintTank(
     c.roundRect(5, 5, box.width - 10, box.height - 10, 15);
     c.stroke();
     for (const x of [18, box.width - 18])
-      for (const y of [18, box.height - 18]) oval(x, y, 3, 3, "#ffe791");
+      for (const y of [18, box.height - 18]) oval(c, x, y, 3, 3, "#ffe791");
     c.restore();
   }
   life.visitors = atTheGlass(people, w, h, seen, left, t);

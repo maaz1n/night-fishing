@@ -402,16 +402,18 @@ export function swim(life, bodies, w, h, time, still = calm, seen = w) {
     .map((s) => {
       // One that comes up to the glass looks a little bigger.
       const grown = 1 + 0.14 * s.near,
-        side = Math.min(w / 2, s.x0 + (s.length * (grown - 1)) / 2);
+        side = Math.min(w / 2, s.x0 + (s.length * (grown - 1)) / 2),
+        // Between two steps it keeps going the way it was.
+        angle = s.angle + (s.spun || 0) * life.left;
       return {
         p: s.p,
         f: s.f,
         length: s.length * grown,
         bottom: s.bottom,
-        face: Math.cos(s.angle),
-        head: s.angle,
+        face: Math.cos(angle),
+        head: angle,
         tail: s.rear,
-        beat: s.beat,
+        beat: s.beat + (s.pulse || 0) * life.left,
         tilt: s.tilt,
         // Fish that hold still are drawn as they are in the sketchbook.
         pose: still
@@ -422,7 +424,6 @@ export function swim(life, bodies, w, h, time, still = calm, seen = w) {
               blink: moment(life.clock - s.blink, BLINK),
               gulp: moment(life.clock - s.gulp, GULP),
             },
-        // Between two steps it keeps going the way it was.
         x: clamp(s.x + s.vx * life.left, side, w - side),
         y: clamp(s.y + s.vy * life.left, s.bottom ? 0 : s.y0, s.y1),
       };
@@ -501,13 +502,9 @@ function step(life, all, size, w, h) {
     carry(s, now, size);
     // Tails and legs keep time with the speed. A jellyfish swims to its own beat.
     const pace = Math.min(2, Math.hypot(s.vx, s.vy) / (size * s.style.speed));
-    s.beat +=
-      STEP *
-      (s.style.move === "pulse"
-        ? 0.9
-        : s.style.front && s.bottom
-          ? 0.04 + pace
-          : 0.45 + 0.75 * pace);
+    s.pulse =
+      s.style.move === "pulse" ? 0.9 : s.style.front && s.bottom ? 0.04 + pace : 0.45 + 0.75 * pace;
+    s.beat += STEP * s.pulse;
   }
 }
 

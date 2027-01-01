@@ -260,7 +260,7 @@ const UI = {
     );
   },
   tick(dt) {
-    if (this.open === "museum") this.visit(performance.now());
+    if (this.open === "museum") this.visit();
     else if (this.open === "shop") this.gear();
     // Inside the museum the page itself says so.
     else if (!this.open && !G.landing?.show && !["title", "watch", "cross"].includes(G.mode)) {

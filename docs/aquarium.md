@@ -52,7 +52,7 @@ For lists of five or more fish, search by species or nickname and sort by catch 
 - A handful of food is fourteen pieces. Each fish swims to a piece of its own and bites it, up to four times a handful and less in a full exhibit. The crab, flounder and goby wait for what sinks. Leftovers fade from the sand. This is only for show: feeding gives the same bonus whether or not anything is eaten.
 - A tapped fish turns to the finger and stays close by while its placard is open. It still comes for food.
 - Personalities, in `NATURES`: curious fish visit the glass and notice food first. Dreamy ones drift and rest for longer. Playful ones dart, chase others and twirl when tapped. Shy ones keep to the plants, back away from a tap and come late to meals. Fish in a school swim as one, whatever their personality.
-- Movement runs in steps of a sixtieth of a second, so it is the same at any frame rate. After a long gap the fish carry on from where they were.
+- Movement runs in steps of a sixtieth of a second, so it is the same at any frame rate. Between two steps everyone keeps going the way they were. After a long gap the fish carry on from where they were.
 - With reduced motion everyone holds a well spaced place.
 - The Nothing looks like whatever is behind it. See [myths.md](myths.md).
 
@@ -78,7 +78,8 @@ Each resident keeps the shade and markings it had in the water, from `look` in t
 - Moonlight ripples over the sand in every water but the Long Deep.
 - The fish stay the brightest things in the tank, and nothing is drawn in front of them. Scenery further off is hazier.
 - Things are placed by a share of the width and sized by the smaller side, so nothing stretches in fullscreen. In an exhibit several screens wide they grow a little to fill it.
-- Parts that stand still are painted once for each canvas and size. Only light, plants and specks are drawn every frame. Plants outside the part on the screen are skipped.
+- Parts that stand still are painted once for each canvas and size. Light, plants and specks are drawn about 30 times a second, and only copied in between. Plants outside the part on the screen are skipped.
+- The fish are drawn up to 120 times a second, or less often where that takes too long. In fullscreen those well off the screen are left out until the tank is panned.
 - Ornaments are in `js/ornaments.js`, drawn with the same brushes and light. The parts that stand still are painted once for each size, like the scenery.
 - Ornaments stand on the sand at 27%, 50% and 74% of the width. Keep tall scenery on the floor away from those places.
 

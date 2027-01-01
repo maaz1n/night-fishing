@@ -658,3 +658,25 @@ test("a handful of food covers as much of the screen in a wide tank", () => {
   };
   assert.ok(Math.abs(spread(1) - spread(3)) < 1e-9);
 });
+
+test("on a fast screen everyone moves on in every frame, not in every other one", () => {
+  const life = newLife(),
+    fish = bodies(["sprat", "perch", "carp"].filter((id) => BY[id]), W, H);
+  swim(life, fish, W, H, 0, false);
+  let before = null,
+    still = 0,
+    frames = 0;
+  for (let i = 1; i <= 1200; i++) {
+    const now = swim(life, fish, W, H, i / 120, false);
+    for (const s of now) {
+      const old = before?.get(s.p.uid);
+      if (!old) continue;
+      frames++;
+      if (s.beat <= old.beat) still++;
+      assert.ok(Math.abs(s.head - old.head) < 0.2, "a turn has no jumps");
+    }
+    before = new Map(now.map((s) => [s.p.uid, s]));
+  }
+  assert.ok(frames > 1000);
+  assert.ok(still < frames * 0.01, `${still} of ${frames} stood still`);
+});

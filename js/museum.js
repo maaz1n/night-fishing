@@ -668,15 +668,15 @@ export function museum(el, saveChanges, openSketch, start) {
     };
     const paint = (time) => {
       const screen = fullWidth(),
-        view = { life, people, wide, screen };
+        view = { life, people, wide, screen, live: true };
       if (pan) {
         // Half a screen to spare on both sides, and more on the side it is moving toward
         const left = pan.scrollLeft,
           ahead = clamp((left - last) * 2, -screen / 4, screen / 4);
         from = clamp(Math.round(left + ahead - screen / 2), 0, screen * (wide - 2));
+        Object.assign(view, { left: from, eye: left, near: true, frame: false, rest: left === last });
         last = left;
         cv.style.transform = `translateX(${from}px)`;
-        Object.assign(view, { left: from, eye: left, near: true, frame: false });
       }
       swimmers = paintTank(cv, a.tanks[i], residents(i), time, view);
       talk?.(time, swimmers, pan.scrollLeft, from);
@@ -881,14 +881,15 @@ export function museum(el, saveChanges, openSketch, start) {
     };
     // Only a sliver of each neighbour is visible between swipes.
     let previousLeft,
-      frame = 0;
+      besides = 0; // when they were last painted, as they need it less often
     scene = (time) => {
       const left = gallery.scrollLeft,
         moving = left !== previousLeft;
       previousLeft = left;
-      frame++;
+      const all = moving || time - besides > 0.16;
+      if (all) besides = time;
       cards.forEach((card, n) => {
-        if (!moving && frame % 5 && list[n] !== at) return;
+        if (!all && list[n] !== at) return;
         if (
           card.offsetLeft < left + gallery.clientWidth &&
           card.offsetLeft + card.offsetWidth > left
@@ -1575,7 +1576,7 @@ export function museum(el, saveChanges, openSketch, start) {
       fish = residents(i),
       life = lifeOf(i);
     life.pick = 0;
-    scene = (time) => paintTank(cv, t, fish, time, { life, wide: screens(i), screen: fullWidth() });
+    scene = (time) => paintTank(cv, t, fish, time, { life, wide: screens(i), screen: fullWidth(), live: true });
     scene(performance.now() / 1000);
     el.querySelectorAll("[data-water]").forEach((b) =>
       paintTank(b.querySelector("canvas"), { habitat: +b.dataset.water, decor: [] }, [], 0),
@@ -1601,10 +1602,17 @@ export function museum(el, saveChanges, openSketch, start) {
   if (start === "requests") visitors();
   else if (start === HOLD && owned(HOLD)) fishList(HOLD);
   else home();
-  let lastPaint = 0;
-  return (now) => {
-    if (scene && now - lastPaint > (calm ? 1000 : 33)) {
+  let lastPaint = 0,
+    cost = 0; // how long a painting takes, in milliseconds
+  return () => {
+    // The time of this frame, which is as even as the screen. The clock is not, as there is work before this.
+    const now = document.timeline.currentTime;
+    // Up to 120 times a second, like the lake. Where painting is slow, a third of the time is left for the
+    // rest, so that it settles on fewer frames that are evenly apart.
+    if (scene && now - lastPaint > (calm ? 1000 : Math.max(6, cost * 1.5))) {
+      const start = performance.now();
       scene(now / 1000);
+      cost += (Math.min(performance.now() - start, 20) - cost) * 0.05;
       lastPaint = now;
     }
     if (Math.floor(now / 1000) !== lastSecond) {
