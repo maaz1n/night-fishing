@@ -38,8 +38,9 @@ Clues are a sentence long and say where to go more than what to do.
 - The Harbour Master, the Winter Queen and the Sunken Sun want a hook within 2.5 m of their depth that hangs still for 5 seconds. They stop while they look, and nothing else takes the hook.
 - Grandmother Pike and the Moon's Twin come to one lift within 4 m of their depth.
 - The Lamplighter, the Bell Keeper and the Ferryman come when a flower, a window or the ribbon is used within 8 m of their depth. Windows light up beside the Bell Keeper, and the Ferryman brings the ribbon with it.
-- Until it is caught, the message about it does not give a depth. Its weather comes at least every second time the weather changes.
-- It does not shine to show where it is. It only shines while it takes an interest in the hook, growing brighter as it looks, so the light says the player is doing the right thing. Before that it is a shape in the dark like any other fish, and the gap other fish leave around it gives it away.
+- Its weather comes at least every second time the weather changes.
+- Nothing announces it, before or after it has been caught. The only message is the one the first time it is seen, which comes once. There is none when it arrives, when it takes an interest in the hook or when it turns away, and a lift, flower, window or ribbon that it answers looks and sounds as it always does.
+- It does not shine until it is on the line, even if its kind glows, and the dark of the Long Deep hides it. It has the same mark as any other fish on the brass sounder. What gives it away is its weather, its size, the gap other fish leave around it, and that it slows down beside a hook it likes.
 - Even won over, it takes the hook 35% of the time. Otherwise it turns away at the last moment and keeps its distance for 18 seconds, and a lift it turns away from brings nothing else. It never turns away more than twice, so the third time is sure. `hunt` in the save counts the times, as it does for rare kinds, so this carries over to its next weather.
 
 ## Opening the next water

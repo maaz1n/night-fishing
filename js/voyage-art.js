@@ -570,7 +570,8 @@ function sounder(c, t) {
     if (o.x < 0 || o.x > W) continue;
     // Of the myths, only the Traveller has nothing to hide.
     if (o.f.myth && o.f.id !== "traveller" && o.st !== "hooked") continue;
-    const big = guest(o),
+    // a legend has the same mark as any other fish
+    const big = guest(o) && !o.legend,
       nw = !S.sp[o.f.id],
       hid = o.f.hid && !o.peek;
     c.globalAlpha = (big ? 1 : 0.85) * o.a;

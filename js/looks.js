@@ -67,6 +67,13 @@ export function dressed(x, f, look) {
   if (!seen.has(x)) seen.set(x, dress(f, look));
   return seen.get(x);
 }
+// A legend in the water has no light around it until it is on the line, as that would show where it is.
+const plain = new WeakMap();
+export function unlit(f) {
+  if (!f.o.glow) return f;
+  if (!plain.has(f)) plain.set(f, { ...f, o: { ...f.o, glow: 0 } });
+  return plain.get(f);
+}
 // Fish kept before they had looks of their own go by their number in the museum.
 export const lookOf = (p) => (p.look ?? p.uid * 7919) | 0;
 export const residentLook = (p) => dressed(p, p.lit ? litOf(BY[p.id]) : BY[p.id], lookOf(p));

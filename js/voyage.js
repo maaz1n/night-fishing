@@ -213,10 +213,9 @@ function draw(n, extra, say) {
   learnt();
   // a legend may be at the hook already, and would be off if it went on rising
   if (big) G.up = false;
-  else {
-    UI.say = say;
-    UI.sayT = 1.8;
-  }
+  // and the message is the same as for any other fish
+  UI.say = say;
+  UI.sayT = 1.8;
   if (S.sights[S.loc] !== 1) {
     G.mode = "watch";
     G.watch = 0;

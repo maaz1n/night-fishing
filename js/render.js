@@ -3,7 +3,7 @@ import { S, G } from "./state.js";
 import { clamp, lerp, TAU, mix, calm, rng } from "./util.js";
 import { blend } from "./tank-brush.js";
 import { DRESSED, drawFaded, drawFaint, drawFish, faint, layOut, mouth, hangs, longOf } from "./fish.js";
-import { dressed } from "./looks.js";
+import { dressed, unlit } from "./looks.js";
 import { drawTurning, freshen, turning } from "./turn.js";
 import { drawRelic } from "./relics.js";
 import { drawLure } from "./lures.js";
@@ -91,7 +91,7 @@ function looksOf(o, w) {
   const hooked = o.st === "hooked",
     li = hooked ? 1 : light(o.d, o.x),
     kn = o.f.relic || !!S.sp[o.f.id],
-    dress = dressed(o, o.f, o.look),
+    dress = o.legend && !hooked ? unlit(o.f) : dressed(o, o.f, o.look),
     own = hooked && G.shut > 0.5 ? shutIn(dress) : dress,
     // Those that face us never turn, and one on the line goes where that takes it.
     head = hooked ? null : o.head,
@@ -99,7 +99,8 @@ function looksOf(o, w) {
     T = o.beat ?? o.p,
     dm = G.mode === "reel" && !hooked ? 0.4 : 1,
     hid = o.cover || 0,
-    dk = S.loc === 4 && !hooked && !guest(o) ? clamp(li * 2.4, 0, 1) : 1,
+    // the dark of the Long Deep hides a legend as it does any other fish
+    dk = S.loc === 4 && !hooked && (o.legend || !guest(o)) ? clamp(li * 2.4, 0, 1) : 1,
     under = o.a * dm * dk * lerp(1, 0.3, hid),
     col = mix(w.sil, w.silD, clamp(o.d / 14, 0, 1)),
     lit = hooked
@@ -115,7 +116,7 @@ function looksOf(o, w) {
     over = hid
       ? ca * lerp(1, 0.12, hid)
       : dk < 1
-        ? Math.max(ca * dk, o.f.o.glow ? 0.2 * o.a * dm : 0)
+        ? Math.max(ca * dk, own.o.glow ? 0.2 * o.a * dm : 0)
         : ca,
     L = longOf(o);
   return {
@@ -321,15 +322,6 @@ function render() {
           ? z * (1 - 0.16 * Math.sin(clamp(G.phT / styleOf(o.f).len, 0, 1) * Math.PI))
           : z,
       );
-    }
-    if (o.legend && o.keen > 0) {
-      // it only shines while it is taking an interest, so the light says it is working, not where it is
-      c.globalAlpha = (0.75 + 0.15 * Math.sin(t * 2)) * o.keen;
-      const q = c.createRadialGradient(0, 0, 4, 0, 0, L * 0.8);
-      q.addColorStop(0, "#fff3c8");
-      q.addColorStop(1, "rgba(255,243,200,0)");
-      c.fillStyle = q;
-      c.fillRect(-L, -L, L * 2, L * 2);
     }
     const { under, over, col, dm, dk } = look;
     if (round) {

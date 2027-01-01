@@ -26,6 +26,8 @@ const { UI } = await import("../js/ui.js");
 const game = await import("../js/game.js");
 const scene = await import("../js/scene.js");
 const { HABITS, REFUSALS, AWAY, holdsBack, clueTo } = await import("../js/habits.js");
+const { render } = await import("../js/render.js");
+const { unlit } = await import("../js/looks.js");
 const { rng } = await import("../js/util.js");
 const { FISH, BY, WATERS } = await import("../js/data.js");
 const initial = structuredClone(G);
@@ -251,7 +253,7 @@ test("a legend won over may turn away, but not more than twice, and comes round 
       if (n > was) {
         was = n;
         away = G.t;
-        assert.ok(o.shy > 0 && !o.keen && !o.nerve);
+        assert.ok(o.shy > 0 && !o.nerve);
       }
       // it keeps its distance while it is shy
       if (away && G.t - away < AWAY - 0.5) assert.ok(G.cur !== o);
@@ -261,6 +263,51 @@ test("a legend won over may turn away, but not more than twice, and comes round 
     turned += was;
   }
   assert.ok(turned > 0);
+});
+
+test("nothing says that a legend is about, likes the hook or has turned away", () => {
+  // what it says for any fish: a missed bite, the first few lifts, or this water's own way of fishing
+  const usual = (say, w) => ["", "It let go. Another will come.", "That caught its eye"].includes(say) || [, , , , , "They have come to the light.", "Something followed you out.", "A whole procession."][w] === say;
+  for (const f of FISH.filter((f) => f.r === 3))
+    for (const caught of [false, true])
+      for (const sure of [0, 0.99]) {
+        const s = start(f.w, 1, 0.95),
+          notes = element("toasts"),
+          said = [];
+        const { append } = notes;
+        notes.append = (q) => said.push(q.innerHTML);
+        if (caught) s.sp[f.id] = { n: 1, best: 1, w: 1 };
+        UI.say = "";
+        const o = legend(f.id, 1);
+        o.spied = true;
+        hang(o.d);
+        Math.random = () => sure;
+        const look = () => {
+          if (o.st === "swim" && !(o.shy > 0)) Object.assign(o, { x: G.hk + 60, vx: 0 });
+          assert.ok(usual(UI.say, f.w), `${f.id}: ${UI.say}`);
+        };
+        tick(4, look);
+        if (!caught) {
+          G.hook = o.d;
+          if (HABITS[f.id].way === "still") tick(3, look);
+          else TRICKS[f.w](o.d);
+          look();
+          // it was won over, or turned away
+          assert.ok(sure ? s.hunt[f.id] === 1 && o.shy > 0 : o.st === "come", `${f.id} ${sure}`);
+        }
+        render();
+        notes.append = append;
+        assert.ok(said.every((q) => !/large|enormous|\d m\b/.test(q)), `${f.id}: ${said}`);
+      }
+});
+
+test("a legend that glows has no light around it until it is on the line", () => {
+  for (const f of FISH.filter((f) => f.r === 3)) {
+    const q = unlit(f);
+    assert.ok(!q.o.glow && q.id === f.id && q.o.c === f.o.c);
+    assert.equal(unlit(f), q); // its pictures are kept by kind
+  }
+  assert.ok(BY.sun.o.glow);
 });
 
 test("the lift that a legend turns away from brings nothing else", () => {

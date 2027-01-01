@@ -1,10 +1,10 @@
 import { FISH, PPM } from "./data.js";
 import { S, G } from "./state.js";
 import { R, clamp } from "./util.js";
-import { A, buzz } from "./audio.js";
+import { A } from "./audio.js";
 import { addFish, beside, floorAt, homeward, H, SURF, W } from "./scene.js";
 import { lureWeight } from "./lures.js";
-import { current, lureIn } from "./game.js";
+import { current, liftRing, lureIn } from "./game.js";
 import { guest } from "./myths.js";
 import { save } from "./save.js";
 import { UI } from "./ui.js";
@@ -135,12 +135,10 @@ export function habitStep(dt) {
   if (wayOf(o) === "still") {
     if (G.mode === "wait" && near(o) && G.hung > 0.3 && !G.cur?.at) {
       o.nerve = was + dt;
-      if (was < 0.6 && o.nerve >= 0.6) say("It has stopped to look.");
     } else o.nerve = G.hung ? Math.max(0, was - dt) : 0;
   }
-  // it stays about while it looks, and shines a little more
-  o.keen = clamp((o.nerve || 0) / PATIENCE, 0, 1);
-  o.v = o.keen > 0.1 ? 5 : 16;
+  // it slows down while it looks, and nothing else shows that it is looking
+  o.v = o.nerve > PATIENCE * 0.1 ? 5 : 16;
 }
 // At the hook already, or too rare a visitor to be pushed aside
 const taken = () => G.cur && (G.cur.at || guest(G.cur) || G.cur.f.hid);
@@ -155,9 +153,7 @@ function decide(o) {
   if (n >= REFUSALS || Math.random() < NERVE) return true;
   S.hunt[o.f.id] = n + 1;
   save();
-  Object.assign(o, { nerve: 0, keen: 0, v: 16, shy: AWAY, dir: o.x < G.hk ? -1 : 1 });
-  A.note(98, { to: 74, a: 0.2, d: 1.2, g: 0.1 });
-  say("It turned away at the last moment.");
+  Object.assign(o, { nerve: 0, v: 16, shy: AWAY, dir: o.x < G.hk ? -1 : 1 });
   return false;
 }
 // Returns the legend when it has made up its mind
@@ -182,12 +178,7 @@ function keen(way) {
   const o = shadow();
   if (!o?.spied || wayOf(o) !== way || !near(o)) return null;
   if (!decide(o)) return false;
-  o.keen = 1;
   o.dir = o.x < G.hk ? 1 : -1;
-  G.ring = 1;
-  buzz(40);
-  A.note(110, { to: 160, d: 0.4, g: 0.14, type: "triangle" });
-  say("Here it comes.");
   return o;
 }
 // A flower's light, a window or the ribbon has been used
@@ -195,17 +186,18 @@ export const leader = () => keen("light") || null;
 // The hook has been lifted. true: it has been answered, even if only by a legend turning away.
 export function stirred() {
   if (taken()) return false;
-  const big = keen("lift");
-  if (big === false) return true;
-  const deep = S.loc === 4,
+  const big = keen("lift"),
+    deep = S.loc === 4,
     ready = !(G.jigCd > 0),
-    o = big || (deep && ready && arrive(won()));
-  if (!o) return false;
-  if (G.cur) G.cur.st = "swim";
+    o = big || (big === null && deep && ready && arrive(won()));
+  if (!o && big === null) return false;
+  // it looks and sounds like any other lift, whatever came of it
   if (deep) {
     G.flare = 1;
     G.jigCd = 4.5;
-  }
+  } else liftRing();
+  if (!o) return true;
+  if (G.cur) G.cur.st = "swim";
   lureIn(o);
   G.wait = 0;
   return true;

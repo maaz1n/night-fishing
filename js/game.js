@@ -372,9 +372,12 @@ function raiseOff() {
   if (G.mode === "wait" && G.lift > 0.35 && (G.visit || !(stirred() || lifted())) && !(G.jigCd > 0)) {
     G.jig = 2.8;
     G.jigCd = 4.5;
-    G.ring = 1;
-    A.note(1500, { to: 1900, d: 0.12, g: 0.04 });
+    liftRing();
   }
+}
+function liftRing() {
+  G.ring = 1;
+  A.note(1500, { to: 1900, d: 0.12, g: 0.04 });
 }
 function release() {
   raiseOff();
@@ -1689,6 +1692,7 @@ export {
   current,
   stands,
   lampR,
+  liftRing,
   raiseOn,
   raiseOff,
   release,

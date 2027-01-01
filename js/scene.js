@@ -326,14 +326,7 @@ function setWx(k) {
       const o = addFish(false, d, L);
       o.legend = true;
       o.v = 16;
-      setTimeout(
-        () =>
-          G.fish.includes(o) &&
-          toast(
-            `Something large is moving${holdsBack(L) ? "" : ` at ${Math.round(d)} m`}${homeward(L, G.hk) > 0 ? ", out in deeper water" : ""}.`,
-          ),
-        3200,
-      );
+      // nothing says that it is here
     }
   } else
     G.fish.forEach((o) => {

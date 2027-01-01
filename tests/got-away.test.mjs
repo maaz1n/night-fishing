@@ -159,7 +159,7 @@ test("a legend does not come to look while it is about, nor does a lift bring an
     game.raiseOff();
     assert.ok(until(() => G.mode === "bite", 25, () => {
       assert.ok(!G.cur || G.cur === o, `${loc}`);
-      assert.doesNotMatch(UI.say, /stopped to look|Here it comes\./);
+      assert.ok(!other.nerve, `${loc}`);
     }) != null, `${loc}`);
     assert.equal(G.cur, o);
   }
