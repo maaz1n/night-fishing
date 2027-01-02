@@ -47,7 +47,7 @@ Ordinary repeat catches show how close the next study is. First catches, complet
 
 [Try the isometric prototype](lantern-cove.html) or see [four stages of the village](village.md#four-isometric-drafts-of-the-same-shore).
 
-Keep the side view while fishing. A few trips mend the steps and light the cottage window. Come ashore to see the village from a fixed isometric angle, with the whole neighbourhood on one phone screen. Put a bench by the garden, go fishing and come home to find the baker sitting there.
+Keep the side view while fishing. A few trips mend the steps and light the cottage window. Come ashore to an isometric village. Pan from the lily pond to the lighthouse, zoom in on the garden or tap **Fit** to see the whole island. Put a bench by the garden, go fishing and come home to find the baker sitting there.
 
 Let any landed fish help with the current project, including a repeat the player releases. Keep the work automatic so a short visit can end with the last catch. Nothing wilts, no bills come due, and there is no need to check in every day. The first shared milestone is supper on the pier. Later, each pair of neighbours has an idea for something to build together.
 

@@ -8,17 +8,26 @@
 
 **Keep fishing side-on.** The moon, the distant hills and the water below the boat stay in view. From Lantern Cove, a lit window, a new roof or a fish kite tells you something has changed at home.
 
-**Come ashore in a fixed isometric view.** Fit the whole village on a portrait phone screen. The cottage sits at the back, the two workshops face the paths, and the pier and boat are closest to the player. Keep the garden, doors and seats clear of the roofs. The player can reach every spot directly without panning, zooming, rotating or steering a character there.
+**Come ashore in an isometric view.** The cottage sits at the back, the workshops face the paths, and the pier and boat are closest to the player. A longer path leads west to a lily pond. Follow the fence east to a lighthouse. Both ends are quiet places to explore. The workshops, garden and pier stay together in the middle so a quick visit takes no camera work.
+
+### Looking around
+
+Open at **1.2×** with both plots in reach. Keep the angle steady and let the player choose how close to get.
+
+- Drag with one finger or the mouse to look around. Pinch to zoom around the spot between your fingers. The view stops at the map edges.
+- Use **−** and **+** for one-handed zoom from **1× to 1.8×**. **Fit** shows the whole island in one tap. Keep the controls below the map so they never cover a plot.
+- With the map focused, use the arrow keys to pan, **+** and **−** to zoom, and **0** to fit. A mouse wheel zooms around the pointer.
+- Keep the framing when someone places the bench, takes a trip or invites a guest. **Start over** restores the opening view. Moving the camera never changes the village.
 
 Start with one movable bench. Try the west path, the water’s edge or the garden. A neighbour can pause there between errands, then join everyone at the table for supper. The seat stays where the player put it. If players remember who sat there, try more small choices along the paths, such as a lantern or a flower box.
 
 ## Four isometric drafts of the same shore
 
-These pictures come from one playthrough with the bench at the water’s edge. The catch counts below are proposed milestones for the full game.
+These pictures show the whole island at **Fit** from one playthrough with the bench at the water’s edge. The catch counts below are proposed milestones for the full game.
 
 | 12 catches · Choose a plot | 15 catches · Come home to sprouts |
 | --- | --- |
-| [![The fisherman sits by the water below a lit cottage and two vacant workshop plots](village/home.png)](village/home.png) | [![The baker takes the waterside seat while moonflowers sprout and a timber frame rises on the east plot](village/workshop.png)](village/workshop.png) |
+| [![Two empty workshop plots between the lily pond and lighthouse, with the fisherman on the waterside bench](village/home.png)](village/home.png) | [![The baker takes the waterside seat while moonflowers sprout and a timber frame rises on the east plot](village/workshop.png)](village/workshop.png) |
 | The fisherman has spent years drawing everyone else's boats. Now there's a light in the window for him. Who would he like next door? | Pick the baker for the west plot and plant moonflowers. Three catches later the second frame is up, and someone has found a favourite bench. |
 
 ### 18 catches · The first supper
@@ -96,6 +105,7 @@ Keep the first build on one shore. Shops need no inventory or new currency. Choo
 - Derive construction from the saved catch total incremented in [land()](../js/game.js). Store placements, unlocked and active looks, supper discoveries, planted crop and its baseline catch total in the [save](../js/state.js). Validate them on [import](../js/backup.js). Reopening a catch card or importing a backup must never award a second catch.
 - Save one layout for both views, including the bench location and which workshop occupies each plot. Redraw the [side-on shore](../js/scene.js) when the skyline changes. Show the smaller details in the isometric view. Keep every interaction out of the casting area while a line is in the water.
 - On a narrow phone, try both plots and all three bench spots with one thumb. Check that the lanterns leave faces visible at supper, that the garden stays clear of the glasshouse, and that the same neighbour never appears in two places.
+- Drag from a plot without selecting it, then tap it after zooming. Check the touch targets stay aligned and easy to hit. Pan from the pond to the lighthouse at maximum zoom, then tap **Fit** and check that every landmark is visible.
 - Try a release-only player, someone who never opens Home, an old save, a mid-project restart and a week away. Each should keep all earned progress. Verify the game remains fully playable with Home ignored.
 - Start a playtest just before the first workshop. Give someone two minutes, then let them leave. On their next visit, ask what they remember changing and what they'd like to do next. Watch whether they notice the building from the boat, choose a neighbour for a reason, and return voluntarily after supper.
 - If the most common answer is “I need six more fish,” improve the preview of the thing or person waiting at home before tuning catch counts. If the garden feels like homework, try a permanently flowering bed that offers a free cutting whenever someone drops by.

@@ -11,17 +11,27 @@
 *{box-sizing:border-box}
 body{margin:0;color:var(--foreground,#1d2a4f);font:17px/1.4 Averia,sans-serif}
 main{max-width:720px;margin:auto}
-#view{position:relative}
-canvas{display:block;width:100%;border-radius:var(--radius,15px)}
+#view{overflow:clip;position:relative;touch-action:none;user-select:none;border-radius:var(--radius,15px) var(--radius,15px) 0 0}
+#view.movable{cursor:grab}
+#view.movable:active{cursor:grabbing}
+#view:focus-visible{outline:3px solid #e89e54}
+canvas{display:block;width:100%;transform-origin:0 0}
+#camera{display:flex;align-items:center;padding:0 8px 2px 14px;
+background:#111d43;border-radius:0 0 var(--radius,15px) var(--radius,15px)}
+#hint{margin-right:auto;font-size:14px;color:#d5deed}
+#camera button{font-size:22px;padding:0;min-width:44px;min-height:44px;
+border:0;border-radius:22px;background:transparent;color:#ffe9ae}
+#camera #fit{font-size:15px}
+#camera button:hover:not(:disabled){background:#ffffff16}
+#camera button:disabled{opacity:.45;cursor:default}
 button{font:700 16px/1.15 Averia,sans-serif;cursor:pointer;padding:12px;color:#1b284d;
 background:#e0e9ef;border:1px solid #bfcfdf;border-radius:14px;min-height:46px}
 button:hover{filter:brightness(1.045);box-shadow:0 2px 7px #29325829}
 button:focus-visible{outline:3px solid #e89e54;outline-offset:2px}
 button:active{transform:translateY(1px)}
 .gold,[aria-pressed=true]{background:#ffe5a0;border-color:#dfba69}
-#plots button{position:absolute;left:24.5%;top:44%;margin:-22px;width:44px;height:44px;
+#plots button{position:absolute;margin:-22px;width:44px;height:44px;
 min-height:44px;padding:0;border-radius:50%;background:#1c2856de;border:1.5px dashed #ffe4a3;color:#ffe4a3;font:28px/1 Georgia}
-#plots button:last-child{left:75.5%}
 #plots button[aria-pressed=true]{background:#ffe4a3;color:#20294e;box-shadow:0 0 24px #ffd581ba;border:2px solid #fff6d7}
 #story{text-align:center;padding:16px 0 0}
 h2{font:700 clamp(22px,4.6vw,28px)/1.15 Book,Georgia,serif;margin:0}
@@ -44,9 +54,17 @@ footer button{background:transparent;color:inherit;font-size:14px;border:0;paddi
 </head>
 <body>
 <main>
- <div id="view">
-  <canvas width="1440" height="1100" role="img" aria-label="Your cottage on the hill above Lantern Cove"></canvas>
-  <div id="plots"></div>
+ <div id="map">
+  <div id="view" role="group" tabindex="0" aria-label="Village map. Drag or use arrow keys to pan. Pinch or use plus and minus to zoom. Press zero to fit.">
+   <canvas width="1800" height="1440" role="img" aria-label="Your cottage on the hill above Lantern Cove"></canvas>
+   <div id="plots"></div>
+  </div>
+  <div id="camera" role="group" aria-label="Map view">
+   <span id="hint">Drag to explore</span>
+   <button id="minus" aria-label="Zoom out">−</button>
+   <button id="fit" aria-label="Fit whole village">Fit</button>
+   <button id="plus" aria-label="Zoom in">+</button>
+  </div>
  </div>
  <div id="story" aria-live="polite"><h2></h2><p></p></div>
  <div id="choices"></div>
@@ -92,6 +110,7 @@ const gifts = {
 const crops = { berries:'Strawberries', flowers:'Moonflowers' };
 let state;
 function start(){
+  centre(1.2);
   state = { stage:'first', homes:[null,null], plot:0, bench:1, plant:null, catches:0, keepsakes:{}, built:[] };
   render();
 }
@@ -201,6 +220,7 @@ function render(){
     choice('Invite a guest',()=>next('move'));
     choice('Grow a gift',()=>next('again'));
   }
+  frame(camera.zoom,camera.x,camera.y);
   drawVillage();
 }
 const benchButtons = document.querySelectorAll('#bench button');
@@ -212,7 +232,7 @@ function drawVillage() {
   benchButtons.forEach((button, index) => button.setAttribute('aria-pressed', index === s.bench));
   canvas.setAttribute(
     'aria-label',
-    'Isometric view of Lantern Cove. Bench location ' +
+    'Lantern Cove, with a lily pond to the west and a lighthouse to the east. Bench location ' +
       benchButtons[s.bench].textContent +
       '. ' +
       s.homes
@@ -238,6 +258,128 @@ function drawVillage() {
   paint();
 }
 $('#restart').onclick = start;
+
+// Coordinates are in village units. Keep the same framing through a resize,
+// and transform the artwork without changing the size of a plot's tap target.
+const view = $('#view');
+const width = canvas.width / 2,
+  height = canvas.height / 2;
+const leftMargin = 90,
+  topMargin = 90;
+const camera = { x: 0, y: 0, zoom: 1 };
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const maxZoom = 1.8;
+const pointers = new Map();
+let gesture = false;
+
+function frame(zoom, x, y) {
+  view.classList.toggle('movable', zoom > 1);
+  camera.zoom = zoom;
+  camera.x = clamp(x, width * (1 - zoom), 0);
+  camera.y = clamp(y, height * (1 - zoom), 0);
+  canvas.style.transform =
+    'translate(' + (camera.x / width) * 100 + '%, ' + (camera.y / height) * 100 + '%) scale(' + zoom + ')';
+  [...$('#plots').children].forEach((button, i) => {
+    const px = (leftMargin + (i ? 544 : 176)) * zoom + camera.x;
+    const py = (topMargin + 242) * zoom + camera.y;
+    button.style.left = (px / width) * 100 + '%';
+    button.style.top = (py / height) * 100 + '%';
+    button.hidden = px < 0 || px > width || py < 0 || py > height;
+  });
+  $('#minus').disabled = zoom <= 1;
+  $('#plus').disabled = zoom >= maxZoom;
+  $('#hint').textContent = zoom > 1 ? 'Drag to explore' : 'Whole village';
+}
+function centre(zoom) {
+  frame(zoom, (width * (1 - zoom)) / 2, (height * (1 - zoom)) / 2);
+}
+function zoomAt(zoom, x = width / 2, y = height / 2, oldX = x, oldY = y) {
+  zoom = clamp(Math.round(zoom * 10000) / 10000, 1, maxZoom);
+  const scale = zoom / camera.zoom;
+  frame(zoom, x - (oldX - camera.x) * scale, y - (oldY - camera.y) * scale);
+}
+function localPoint(event) {
+  const box = view.getBoundingClientRect();
+  return { x: ((event.clientX - box.left) * width) / box.width, y: ((event.clientY - box.top) * height) / box.height };
+}
+function grip() {
+  const [a, b = a] = pointers.values();
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, span: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+}
+view.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0 || pointers.size >= 2) return;
+  gesture = pointers.size > 0;
+  event.target.setPointerCapture(event.pointerId);
+  const point = localPoint(event);
+  pointers.set(event.pointerId, { ...point, origin: point });
+});
+// Starting a drag or pinch on a plot must not also choose it.
+view.addEventListener(
+  'click',
+  (event) => {
+    if (gesture && event.detail) event.stopPropagation();
+  },
+  true,
+);
+view.addEventListener('pointermove', (event) => {
+  if (!pointers.has(event.pointerId)) return;
+  const point = localPoint(event);
+  const { origin } = pointers.get(event.pointerId);
+  if (!gesture && Math.hypot(point.x - origin.x, point.y - origin.y) < 8) return;
+  gesture = true;
+  const old = grip();
+  pointers.set(event.pointerId, { ...point, origin });
+  const next = grip();
+  zoomAt((camera.zoom * next.span) / old.span, next.x, next.y, old.x, old.y);
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  view.addEventListener(type, (event) => pointers.delete(event.pointerId));
+}
+view.addEventListener(
+  'wheel',
+  (event) => {
+    if (event.ctrlKey || event.metaKey || document.activeElement !== view || !event.deltaY) return;
+    if ((camera.zoom === 1 && event.deltaY > 0) || (camera.zoom === maxZoom && event.deltaY < 0)) return;
+    const { x, y } = localPoint(event);
+    event.preventDefault();
+    zoomAt(camera.zoom + (event.deltaY < 0 ? 0.1 : -0.1), x, y);
+  },
+  { passive: false },
+);
+$('#map').addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const { zoom, x, y } = camera;
+  switch (event.key) {
+    case 'ArrowLeft':
+      frame(zoom, x + 50, y);
+      break;
+    case 'ArrowRight':
+      frame(zoom, x - 50, y);
+      break;
+    case 'ArrowDown':
+      frame(zoom, x, y - 50);
+      break;
+    case 'ArrowUp':
+      frame(zoom, x, y + 50);
+      break;
+    case '+':
+    case '=':
+      zoomAt(zoom + 0.2);
+      break;
+    case '-':
+      zoomAt(zoom - 0.2);
+      break;
+    case '0':
+      centre(1);
+      break;
+    default:
+      return;
+  }
+  event.preventDefault();
+});
+$('#plus').onclick = () => zoomAt(camera.zoom + 0.2);
+$('#minus').onclick = () => zoomAt(camera.zoom - 0.2);
+$('#fit').onclick = () => centre(1);
 
 // Draw in a fixed postcard coordinate system. The same seed keeps the scenery
 // still while the player changes the buildings and plants.
@@ -272,7 +414,7 @@ function path(p, fill, width = 0) {
 function wash(y, h, ...cols) {
   const g = c.createLinearGradient(0, y, 0, y + h);
   cols.forEach((col, i) => g.addColorStop(i / (cols.length - 1), col));
-  rect(0, y, 720, h, g);
+  rect(-leftMargin, y, width, h, g);
 }
 function glow(x, y, r, color) {
   const g = c.createRadialGradient(x, y, 0, x, y, r);
@@ -327,16 +469,18 @@ function bushes(x, y, n) {
 }
 function landscape() {
   seed = 3421;
-  c.setTransform(2, 0, 0, 2, 0, 0);
+  c.setTransform(2, 0, 0, 2, 2 * leftMargin, 2 * topMargin);
   c.lineJoin = 'round';
   c.lineCap = 'round';
-  wash(0, 550, '#262758', '#425689', '#364b7d', '#19335e', '#111d43');
+  wash(-topMargin, height, '#262758', '#425689', '#364b7d', '#19335e', '#111d43');
   glow(575, 16, 178, '#ffc3b24a');
-  for (let i = 0; i < 540; i++) rect(rnd() * 720, rnd() * 550, 2 + rnd() * 20, 1 + rnd(), '#88c8ef32');
-  for (let i = 0; i < 120; i++) rect(569 + (rnd() - 0.5) * 90, rnd() * 165, 1 + rnd() * 18, 1.5, '#ffdf9c72');
+  for (let i = 0; i < 880; i++)
+    rect(rnd() * width - leftMargin, rnd() * height - topMargin, 2 + rnd() * 20, 1 + rnd(), '#88c8ef32');
+  for (let i = 0; i < 120; i++)
+    rect(569 + (rnd() - 0.5) * 90, rnd() * 255 - topMargin, 1 + rnd() * 18, 1.5, '#ffdf9c72');
   for (let i = 0; i < 60; i++) {
-    const x = rnd() * 720,
-      y = rnd() * 550;
+    const x = rnd() * width - leftMargin,
+      y = rnd() * height - topMargin;
     dot(x, y, 1, '#fff0cb');
     if (i % 4 === 1) {
       rect(x - 0.5, y - 4, 1, 8, '#fff0cb');
@@ -344,8 +488,9 @@ function landscape() {
     }
   }
   const shore = [
-    35, 257, 60, 225, 298, 107, 356, 94, 399, 102, 521, 164, 567, 176, 665, 228, 687, 258, 670, 281, 613, 305, 596, 324,
-    440, 398, 370, 418, 302, 410, 175, 348, 140, 342, 50, 291,
+    -56, 245, -38, 215, 15, 185, 86, 160, 119, 158, 265, 85, 317, 78, 360, 58, 434, 82, 524, 128, 599, 139, 708, 185,
+    753, 208, 778, 249, 768, 283, 704, 309, 635, 346, 578, 356, 460, 407, 398, 412, 371, 419, 300, 412, 209, 384, 128,
+    356, 53, 321, -27, 306, -61, 274,
   ];
   for (let [z, col] of [
     [36, '#a1d5e16b'],
@@ -421,6 +566,71 @@ function landscape() {
   road(320, 165, 265, 197, 401, 265, 327, 303, 209, 247);
   road(515, 263, 461, 290, 402, 265);
   road(327, 303, 421, 350, 339, 391);
+  // A quiet pond at the end of the west path.
+  road(249, 267, 198, 294, 166, 310, 92, 273, 64, 287);
+  dot(30, 264, 65, '#345460', 34);
+  dot(30, 260, 63, '#b29379', 33);
+  dot(30, 259, 59, '#244064', 29);
+  dot(34, 264, 54, '#376a85', 23);
+  for (let j = 0; j < 28; j++) rect(5 + rnd() * 55, 246 + rnd() * 29, 3 + rnd() * 10, 1.5, '#a2d4d944');
+  for (const [x, y] of [
+    [-10, 253],
+    [8, 258],
+    [17, 248],
+    [43, 272],
+    [60, 264],
+    [31, 279],
+  ]) {
+    dot(x, y, 9, '#72a477', 4);
+    if (x === 8 || x === 43) {
+      dot(x, y - 4, 6, '#ffccce', 3);
+      dot(x, y - 7, 2, '#ffe789');
+    }
+  }
+  for (const x of [-16, -12, -4, 0, 72, 78]) path([x, 275, x - 4, 254 + rnd() * 12], '#86b86f', 3);
+  for (const [x, y] of [
+    [8, 210],
+    [45, 215],
+    [54, 300],
+    [103, 329],
+    [630, 337],
+    [716, 291],
+    [751, 233],
+  ])
+    bushes(x, y, 9);
+  for (const [x, y, h] of [
+    [35, 196, 74],
+    [-4, 225, 94],
+    [66, 213, 110],
+    [674, 206, 80],
+    [712, 216, 106],
+    [744, 244, 78],
+  ])
+    tree(x, y, h);
+  // A short lookout walk on the east point.
+  road(464, 291, 557, 337, 681, 275);
+  for (let j = 0; j < 5; j++) {
+    const x = 592 + j * 22,
+      y = 337 - j * 11;
+    rect(x, y - 15, 4, 19, '#663f48');
+    if (j < 4) path([x, y - 11, x + 24, y - 23], '#e4ac76', 4);
+  }
+  dot(682, 274, 44, '#25395088', 15);
+  dot(684, 273, 31, '#784155', 12);
+  path([658, 272, 668, 188, 700, 188, 710, 272, 684, 281], '#ffdcab');
+  path([684, 281, 684, 188, 700, 188, 710, 272], '#bd907d');
+  for (const y of [203, 235]) {
+    const w = 16 + (y - 188) * 0.12;
+    path([684 - w, y, 684, y + 6, 684 + w, y, 686 + w, y + 15, 684, y + 22, 682 - w, y + 15], '#b54959');
+  }
+  rect(674, 257, 12, 19, '#533047');
+  dot(684, 188, 25, '#563550', 8);
+  rect(666, 160, 36, 26, '#333359');
+  for (const x of [670, 681, 692]) rect(x, 162, 8, 20, '#fff3ac');
+  path([659, 160, 684, 138, 709, 160], '#a45162');
+  path([684, 138, 709, 160, 684, 160], '#643852');
+  dot(684, 137, 4, '#ffde93');
+  glow(684, 171, 62, '#ffcd618c');
 }
 function house(x, y, key, flip = 1) {
   const bake = key === 'baker',
