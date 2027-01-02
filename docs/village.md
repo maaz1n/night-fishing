@@ -2,16 +2,24 @@
 
 **Stage two proposal for Night Fishing.** Every catch helps build a little village, even a familiar fish you release. The first thing to look forward to is a midnight supper. After that, the people you bring together leave their mark on the shore.
 
-[Play the standalone prototype](lantern-cove.html) by opening the HTML file locally in a browser. It starts with the cottage repaired, simulates three catches per trip and lets you try every pairing immediately. Reloading resets it. It never reads or changes a game save.
+[Play the standalone prototype](lantern-cove.html) by opening the HTML file locally in a browser. Move the bench, pick a plot, invite a neighbour and plant the garden. Go fishing once and see who found your seat. The prototype starts with the cottage repaired, simulates three catches per trip and lets you try every pairing immediately. Reloading resets it. It never reads or changes a game save.
 
-## Four draft views of the same shore
+## From the boat to the village
 
-These pictures come from one playthrough. The catch counts below are proposed milestones for the full game.
+**Keep fishing side-on.** The moon, the distant hills and the water below the boat stay in view. From Lantern Cove, a lit window, a new roof or a fish kite tells you something has changed at home.
+
+**Come ashore in a fixed isometric view.** Fit the whole village on a portrait phone screen. The cottage sits at the back, the two workshops face the paths, and the pier and boat are closest to the player. Keep the garden, doors and seats clear of the roofs. The player can reach every spot directly without panning, zooming, rotating or steering a character there.
+
+Start with one movable bench. Try the west path, the water’s edge or the garden. A neighbour can pause there between errands, then join everyone at the table for supper. The seat stays where the player put it. If players remember who sat there, try more small choices along the paths, such as a lantern or a flower box.
+
+## Four isometric drafts of the same shore
+
+These pictures come from one playthrough with the bench at the water’s edge. The catch counts below are proposed milestones for the full game.
 
 | 12 catches · Choose a plot | 15 catches · Come home to sprouts |
 | --- | --- |
-| [![A cottage with a lit round window between two empty plots above the pier](village/home.png)](village/home.png) | [![The bakery opens on the left, moonflowers sprout and the second building has a timber frame](village/workshop.png)](village/workshop.png) |
-| The fisherman has spent years drawing everyone else's boats. Now there's a light in the window for him. Who would he like next door? | Pick the baker for the west plot and plant moonflowers. Three catches later the second frame is up, and a note is waiting. |
+| [![The fisherman sits by the water below a lit cottage and two vacant workshop plots](village/home.png)](village/home.png) | [![The baker takes the waterside seat while moonflowers sprout and a timber frame rises on the east plot](village/workshop.png)](village/workshop.png) |
+| The fisherman has spent years drawing everyone else's boats. Now there's a light in the window for him. Who would he like next door? | Pick the baker for the west plot and plant moonflowers. Three catches later the second frame is up, and someone has found a favourite bench. |
 
 ### 18 catches · The first supper
 
@@ -25,7 +33,7 @@ Open the post office on the east plot and give the first moonflowers to the post
 
 ### 48 catches and beyond · A place that remembers
 
-Invite the artist over on other nights. By the time all three pairs have built something, you can spot their work from the boat. The postman and baker have put breakfast under cover. The artist has made a glasshouse with the baker and a fish kite with the postman. Even the pink sail recalls a basket of strawberries.
+Invite the artist over on other nights. The postman and baker put breakfast under cover by the bakery. The artist makes a glasshouse with the baker and a fish kite with the postman. Even the pink sail recalls a basket of strawberries. The baker still comes down to the same bench.
 
 ![The same shore with a bread shelter, glasshouse, fish kite, ripe moonflowers and a berry-dyed sail](village/village.png)
 
@@ -33,7 +41,7 @@ Invite the artist over on other nights. By the time all three pairs have built s
 
 - **Thirty seconds.** Cast once anywhere, release the catch and go. Save the catch and its contribution together. A plank, roof tile or shoot appears at home. No claim step.
 - **Two minutes.** Fish, come ashore, tap a ripe bed and pick someone to surprise. Their response changes the scene. One tap returns to the same water, spot and rig.
-- **A longer visit.** Move a building, try another sail, seat two friends together or take a postcard of the village. Decorating is free and reversible. No build timers.
+- **A longer visit.** Swap the workshops, move the bench, try another sail or take a postcard of the village. Decorating is free and reversible. No build timers.
 
 Leave the title, Waters and catch cards as they are. In Lantern Cove, tap the lit cottage on the shore. Give it a matching **Home** entry in the existing in-game menu so it is also reachable from distant waters and with a keyboard. Visiting home never moves the boat or costs a fare. On the shore screen, tap a place to see its one current choice or a simple count like *Roof · 4/6*. The scene itself shows what's ready. A folded note waits under the lamp. No red badges.
 
@@ -71,7 +79,7 @@ The first time two people eat together, offer their plan. Later suppers can be o
 
 ## Build order
 
-1. **Make the cottage visible from the boat.** Light the window, repair the steps and let the player visit Home and return to their exact fishing spot. Check that the changes read on a phone.
+1. **Connect the two views.** Light the cottage window on the fishing shore. Open Home to the isometric village and return to the exact fishing spot. Let players place the bench and see a neighbour use it after a trip.
 2. **Reach the first supper.** Add the two workshop sites, three neighbours, one garden bed and six gifts. Make it possible to sit down together even if the player skips gardening. Save the scene as a [postcard](postcards.md).
 3. **Give the next visit a purpose.** Add guest invitations, the three pair scenes and their shared projects. Let players preview placements at fixed spots, undo moves and bring back a favourite look for free.
 
@@ -86,7 +94,8 @@ Keep the first build on one shore. Shops need no inventory or new currency. Choo
 ## Integration and playtest checks
 
 - Derive construction from the saved catch total incremented in [land()](../js/game.js). Store placements, unlocked and active looks, supper discoveries, planted crop and its baseline catch total in the [save](../js/state.js). Validate them on [import](../js/backup.js). Reopening a catch card or importing a backup must never award a second catch.
-- Redraw the [shore](../js/scene.js) when a visible detail changes. Reuse the same placements in a close view and simplify them to silhouettes, window colours, the kite and reflections at fishing scale. Keep every interaction out of the casting area while a line is in the water.
+- Save one layout for both views, including the bench location and which workshop occupies each plot. Redraw the [side-on shore](../js/scene.js) when the skyline changes. Show the smaller details in the isometric view. Keep every interaction out of the casting area while a line is in the water.
+- On a narrow phone, try both plots and all three bench spots with one thumb. Check that the lanterns leave faces visible at supper, that the garden stays clear of the glasshouse, and that the same neighbour never appears in two places.
 - Try a release-only player, someone who never opens Home, an old save, a mid-project restart and a week away. Each should keep all earned progress. Verify the game remains fully playable with Home ignored.
 - Start a playtest just before the first workshop. Give someone two minutes, then let them leave. On their next visit, ask what they remember changing and what they'd like to do next. Watch whether they notice the building from the boat, choose a neighbour for a reason, and return voluntarily after supper.
 - If the most common answer is “I need six more fish,” improve the preview of the thing or person waiting at home before tuning catch counts. If the garden feels like homework, try a permanently flowering bed that offers a free cutting whenever someone drops by.

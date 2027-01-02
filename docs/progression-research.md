@@ -45,11 +45,11 @@ Ordinary repeat catches show how close the next study is. First catches, complet
 
 ## Possible second stage — a home on the shore
 
-[Try a midnight supper](lantern-cove.html) or read the [village design](village.md).
+[Try the isometric prototype](lantern-cove.html) or see [four stages of the village](village.md#four-isometric-drafts-of-the-same-shore).
 
-Start small. The fisherman has a leaky boat and a place on the pier. What if the empty cottage above the pier slowly became home? A few trips could mend the steps and light the window. Then the player could choose a little garden or a desk for their sketches. The cat might sleep on the sill. The changes would be visible from the boat.
+Keep the side view while fishing. A few trips mend the steps and light the cottage window. Come ashore to see the village from a fixed isometric angle, with the whole neighbourhood on one phone screen. Put a bench by the garden, go fishing and come home to find the baker sitting there.
 
-Let any landed fish help with the current project, including a repeat the player releases. Keep the work automatic so a short visit can end with the last catch. Nothing wilts, no bills come due, and there is no need to check in every day. If players enjoy working on the cottage, a few neighbours and their own projects could turn it into a village.
+Let any landed fish help with the current project, including a repeat the player releases. Keep the work automatic so a short visit can end with the last catch. Nothing wilts, no bills come due, and there is no need to check in every day. The first shared milestone is supper on the pier. Later, each pair of neighbours has an idea for something to build together.
 
 ## Earlier alternative — The Museum Window
 

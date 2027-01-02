@@ -19,9 +19,9 @@ button:hover{filter:brightness(1.045);box-shadow:0 2px 7px #29325829}
 button:focus-visible{outline:3px solid #e89e54;outline-offset:2px}
 button:active{transform:translateY(1px)}
 .gold,[aria-pressed=true]{background:#ffe5a0;border-color:#dfba69}
-#plots button{position:absolute;left:21%;top:52%;margin:-22px;width:44px;height:44px;
+#plots button{position:absolute;left:24.5%;top:44%;margin:-22px;width:44px;height:44px;
 min-height:44px;padding:0;border-radius:50%;background:#1c2856de;border:1.5px dashed #ffe4a3;color:#ffe4a3;font:28px/1 Georgia}
-#plots button:last-child{left:79%}
+#plots button:last-child{left:75.5%}
 #plots button[aria-pressed=true]{background:#ffe4a3;color:#20294e;box-shadow:0 0 24px #ffd581ba;border:2px solid #fff6d7}
 #story{text-align:center;padding:16px 0 0}
 h2{font:700 clamp(22px,4.6vw,28px)/1.15 Book,Georgia,serif;margin:0}
@@ -29,13 +29,15 @@ p{max-width:510px;margin:7px auto 15px;text-wrap:pretty}
 #choices{display:flex;gap:8px;justify-content:center}
 #choices button{flex:1;max-width:240px}
 #choices small{display:block;font-weight:400;font-size:14px;margin-top:4px}
+#bench{display:flex;align-items:center;gap:5px;margin:12px auto 0;max-width:500px;font-size:14px}
+#bench button{flex:1;min-height:44px;font-size:14px;padding:8px}
 footer{display:flex;justify-content:space-between;align-items:center;gap:10px;
 font-size:14px;color:var(--muted-foreground,#536384);margin-top:6px}
 footer button{background:transparent;color:inherit;font-size:14px;border:0;padding:6px 3px}
 @media(max-width:490px){
  #choices{gap:5px}
  #choices button{padding:10px 3px;font-size:15px}
- #plots button{scale:.88}
+ #bench button{font-size:14px;padding:8px 4px}
  p{font-size:16px}
 }
 </style>
@@ -43,22 +45,26 @@ footer button{background:transparent;color:inherit;font-size:14px;border:0;paddi
 <body>
 <main>
  <div id="view">
-  <canvas width="1440" height="820" role="img" aria-label="Your cottage on the hill above Lantern Cove"></canvas>
+  <canvas width="1440" height="1100" role="img" aria-label="Your cottage on the hill above Lantern Cove"></canvas>
   <div id="plots"></div>
  </div>
  <div id="story" aria-live="polite"><h2></h2><p></p></div>
  <div id="choices"></div>
+ <div id="bench" role="group" aria-label="Place your bench">
+  <span>Bench</span>
+  <button>West path</button><button>Water’s edge</button><button>Garden</button>
+ </div>
  <footer><span>Playtest · Each trip skips ahead 3 catches.</span><button id="restart">Start over</button></footer>
 </main>
 <script>
 const $ = selector => document.querySelector(selector);
 const canvas = $('canvas'), c = canvas.getContext('2d');
 const villagers = {
-  baker: { name:'Baker', shop:'Bakery', roof:'#9c4553', wall:'#cc8563', coat:'#eb9975',
+  baker: { name:'Baker', shop:'Bakery', coat:'#eb9975',
     hello:'“My oven’s still warm after the last loaf. How many of us are up at this hour?”' },
-  artist: { name:'Artist', shop:'Studio', roof:'#2e777c', wall:'#6995a3', coat:'#46aaa5',
+  artist: { name:'Artist', shop:'Studio', coat:'#46aaa5',
     hello:'“I can see your lamp from the attic. Hold it there. I’m trying to get the yellow right.”' },
-  postman: { name:'Postman', shop:'Post office', roof:'#525396', wall:'#9584ae', coat:'#7684d4',
+  postman: { name:'Postman', shop:'Post office', coat:'#7684d4',
     hello:'“You’ve got a letter. It’s from me. I didn’t know how else to say hello.”' }
 };
 const pairs = {
@@ -86,7 +92,7 @@ const gifts = {
 const crops = { berries:'Strawberries', flowers:'Moonflowers' };
 let state;
 function start(){
-  state = { stage:'first', homes:[null,null], plot:0, plant:null, catches:0, keepsakes:{}, built:[] };
+  state = { stage:'first', homes:[null,null], plot:0, bench:1, plant:null, catches:0, keepsakes:{}, built:[] };
   render();
 }
 function next(stage){ state.stage=stage; render() }
@@ -156,7 +162,7 @@ function render(){
     },key==='berries'?'For a little colour':'For a little light');
   } else if(s.stage==='grow'){
     const building=!a||!b;
-    story((building?'Second cottage':crops[s.plant])+' · '+s.catches+'/6',
+    story((building?'Second workshop':crops[s.plant])+' · '+s.catches+'/6',
       building?(s.catches?'Three sketches later, the frame is up. Your garden has sprouted too.':'Each catch helps the neighbours build and the garden grow. Even a fish you let go counts.'):
       (s.catches?'Nearly there. Someone has already set out three plates.':'Six catches until the next supper. Every fish counts.'));
     choice('Go fishing',()=>{
@@ -195,305 +201,613 @@ function render(){
     choice('Invite a guest',()=>next('move'));
     choice('Grow a gift',()=>next('again'));
   }
-  canvas.setAttribute('aria-label','Lantern Cove. Your cottage overlooks the pier. '+s.homes.map((k,i)=>(i?'East':'West')+' plot '+(k?villagers[k].shop:'vacant')+'.').join(' ')+
-    (s.plant?' Growing '+crops[s.plant]+'.':'')+(atTable()?' Three friends at supper.':'')+' '+s.built.map(k=>projects[k][0]).join(', '));
+  drawVillage();
+}
+const benchButtons = document.querySelectorAll('#bench button');
+benchButtons.forEach((button,index)=>{
+  button.onclick=()=>{state.bench=index;drawVillage()};
+});
+function drawVillage() {
+  const s = state;
+  benchButtons.forEach((button, index) => button.setAttribute('aria-pressed', index === s.bench));
+  canvas.setAttribute(
+    'aria-label',
+    'Isometric view of Lantern Cove. Bench location ' +
+      benchButtons[s.bench].textContent +
+      '. ' +
+      s.homes
+        .map(
+          (k, i) =>
+            (i ? 'East' : 'West') +
+            ' plot ' +
+            (k
+              ? villagers[k].shop
+              : s.catches === 6
+                ? 'ready for a neighbour'
+                : s.catches
+                  ? 'under construction'
+                  : 'vacant') +
+            '.',
+        )
+        .join(' ') +
+      (s.plant ? ' Growing ' + crops[s.plant] + '.' : '') +
+      (atTable() ? ' Three friends at supper.' : ' The ' + (benchGuest() || 'fisherman') + ' is on the bench.') +
+      ' ' +
+      s.built.map((k) => projects[k][0]).join(', '),
+  );
   paint();
 }
-$('#restart').onclick=start;
+$('#restart').onclick = start;
 
 // Draw in a fixed postcard coordinate system. The same seed keeps the scenery
 // still while the player changes the buildings and plants.
 let seed;
-function rnd(){seed=seed*16807%2147483647;return seed/2147483647}
-function rect(x,y,w,h,fill){c.fillStyle=fill;c.fillRect(x,y,w,h)}
-function dot(x,y,r,fill,ry=r){
-  c.fillStyle=fill;c.beginPath();c.ellipse(x,y,r,ry,0,0,Math.PI*2);c.fill();
+function rnd() {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
 }
-function path(p,fill,width=0){
-  c.beginPath();c.moveTo(p[0],p[1]);
-  for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);
-  if(width){c.lineWidth=width;c.strokeStyle=fill;c.stroke()}
-  else{c.fillStyle=fill;c.fill()}
+function rect(x, y, w, h, fill) {
+  c.fillStyle = fill;
+  c.fillRect(x, y, w, h);
 }
-function wash(y,h,...cols){
-  const g=c.createLinearGradient(0,y,0,y+h);
-  cols.forEach((col,i)=>g.addColorStop(i/(cols.length-1),col));
-  rect(0,y,720,h,g);
+function dot(x, y, r, fill, ry = r) {
+  c.fillStyle = fill;
+  c.beginPath();
+  c.ellipse(x, y, r, ry, 0, 0, Math.PI * 2);
+  c.fill();
 }
-function glow(x,y,r,color){
-  const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');
-  rect(x-r,y-r,2*r,2*r,g);
-}
-function pine(x,y,h,col){
-  rect(x-2,y-h*.7,4,h*.7,col);
-  for(let i=0;i<4;i++){
-    const w=h*(.095+i*.04), yy=y-h*(1-i*.18);
-    path([x,yy,x-w,yy+h*.38,x,yy+h*.33,x+w,yy+h*.38],col);
-  }
-}
-function landscape(){
-  seed=789;
-  wash(0,225,'#192755','#504a82','#ab7593','#feb684');
-  for(let i=0;i<115;i++){
-    const x=rnd()*720,y=rnd()*125;
-    dot(x,y,.3+rnd(),i%3?'#fff3c989':'#fff2ce');
-    if(i%13===0){rect(x-.5,y-3,1,6,'#fff2cc');rect(x-2,y,4,1,'#fff2cc')}
-  }
-  glow(528,62,100,'#ffdc928c');
-  dot(528,62,27,'#fff1bd');
-  for(const [x,y,r] of [[-8,-7,6],[8,-11,3],[6,6,8],[-10,11,3]])dot(528+x,62+y,r,'#edd69d');
-  for(let i=0;i<24;i++)dot(rnd()*720,74+70*rnd(),22+rnd()*86,'#f7c4c021',2+rnd()*4);
-  for(let j=0;j<3;j++){
-    const points=[-10,237];
-    for(let x=-10;x<746;x+=15)points.push(x,135+j*21+Math.sin(x*.025+j*2)*16+Math.cos(x*.042+j)*6-rnd()*4);
-    path([...points,745,240],['#66537d','#464477','#303663'][j]);
-  }
-  for(let i=0;i<145;i++)pine(rnd()*720,206,20+rnd()*43,'#2a345c');
-  wash(206,204,'#9281a3','#43618b','#254773','#172d57','#142245');
-  for(let i=0;i<420;i++)rect(rnd()*720,207+rnd()*202,2+rnd()*19,1+rnd(),'#aec6e531');
-  for(let i=0;i<100;i++)rect(523+(rnd()-.5)*92,210+rnd()*200,3+rnd()*16,1.4,'#ffda9a52');
-  dot(355,260,339,'#151f41',41);
-  dot(355,251,332,'#253553',40);
-  dot(355,240,329,'#25565c',41);
-  dot(356,221,273,'#326264',43);
-  dot(355,197,140,'#386466',28);
-  for(let i=0;i<175;i++){
-    const x=45+rnd()*620;
-    dot(x,245+Math.sin(x/70)*7+rnd()*12,3+rnd()*12,'#6b97873d',1+rnd()*2);
-  }
-  for(const x of [55,78,95,193,220,246,261,281,438,454,481,510,606,645,668]){
-    pine(x,x>200&&x<510?199:235,53+rnd()*77,'#1a374c');
-    pine(x-10,x>200&&x<510?203:240,43+rnd()*50,'#214856');
-  }
-  for(const x of [150,570,360]){
-    path([x,x===360?175:230,x,246,360,259,360,279],'#967e77',13);
-    path([x,x===360?175:230,x,244,360,257,360,275],'#b79a80',8);
-  }
-  for(let i=0;i<100;i++){
-    const x=rnd()*605+60,y=254+Math.sin(x*.016)*4+rnd()*10;
-    if(Math.abs(x-360)>90) dot(x,y,1+rnd(),['#fac780','#ea9090','#92b4c4'][i%3]);
+function path(p, fill, width = 0) {
+  c.beginPath();
+  c.moveTo(p[0], p[1]);
+  for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]);
+  if (width) {
+    c.lineWidth = width;
+    c.strokeStyle = fill;
+    c.stroke();
+  } else {
+    c.fillStyle = fill;
+    c.fill();
   }
 }
-function house(x,y,kind){
-  const home=kind==='home', art=kind==='artist', bake=kind==='baker', mail=kind==='postman';
-  const {wall,roof}=villagers[kind]||{wall:'#e5ae78',roof:'#935164'};
-  c.save();c.translate(x,y);if(home)c.scale(.87,.87);
-  dot(0,0,70,'#15263788',9);
-  rect(-46,-54,91,54,wall);
-  rect(20,-54,25,54,'#39235052');
-  path([-46,-54,-9,-92,26,-54],wall);
-  for(let i=-49;i<0;i+=6)rect(-45,i,89,1,'#452e4d38');
-  rect(23,-93,12,36,'#432e50');rect(20,-94,18,5,'#bd7b6a');
-  for(let i=0;i<4;i++)dot(29+i*3,-100-i*7,3+i,'#ffefde39');
-  path([-14,-96,24,-96,58,-51,19,-51],roof);
-  for(let i=0;i<5;i++)path([-10+i*6,-89+i*8,28+i*6,-89+i*8],'#fcb88e4b',2);
-  path([-54,-51,-13,-94,25,-51,55,-51],'#2b2346',8);
-  path([-55,-54,-13,-97,25,-54,56,-54],'#e5ac82',3);
-  rect(-48,-5,96,6,'#3a2944');
-  function pane(u,z,w,h){
-    rect(u-3,z-3,w+6,h+6,'#48324c');
-    rect(u,z,w,h,'#ffdb85');glow(u+w/2,z+h/2,30,'#ffb6489c');
-    rect(u+w/2-1,z,2,h,'#69404a');rect(u,z+h*.45,w,2,'#69404a');
-    rect(u-4,z+h+2,w+8,3,'#f0b278');
+function wash(y, h, ...cols) {
+  const g = c.createLinearGradient(0, y, 0, y + h);
+  cols.forEach((col, i) => g.addColorStop(i / (cols.length - 1), col));
+  rect(0, y, 720, h, g);
+}
+function glow(x, y, r, color) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color);
+  g.addColorStop(1, 'transparent');
+  rect(x - r, y - r, 2 * r, 2 * r, g);
+}
+function person(x, y, key, seated = false) {
+  const coat = villagers[key]?.coat || '#324277';
+  if (seated) {
+    for (const leg of [-5, 5]) path([x + leg, y - 9, x + leg - 5, y - 6, x + leg - 5, y], '#16254a', 5);
+  } else {
+    rect(x - 7, y - 10, 5, 10, '#16254a');
+    rect(x + 2, y - 10, 5, 10, '#16254a');
   }
-  pane(-37,-36,17,18);pane(26,-36,11,16);
-  rect(-11,-35,27,35,'#402c47');rect(-8,-32,21,32,'#66405a');
-  rect(-5,-28,15,12,'#ffcc74');dot(9,-10,1.6,'#ffdb89');
-  if(art){
-    pane(-24,-69,22,16);
-    path([43,0,53,-37,63,0],'#cf916a',3);
-    rect(40,-36,25,24,'#fce3b6');rect(42,-34,21,19,'#577998');
-    dot(56,-28,4,'#ffe7a0');path([42,-15,49,-26,63,-15],'#283c6b');
-  }else{
-    dot(-13,-65,12,'#49314e');dot(-13,-65,9,'#ffdf90');
-    rect(-14,-74,2,18,'#824850');rect(-22,-66,18,2,'#824850');
+  dot(x, y - 16, 10, coat, 11);
+  rect(x - 10, y - 17, 20, 10, coat);
+  dot(x, y - 30, 9, '#322542');
+  dot(x, y - 28, 8, key === 'artist' ? '#bc7357' : '#f4b17d');
+  dot(x - 3, y - 28, 1, '#35243d');
+  dot(x + 3, y - 28, 1, '#35243d');
+  if (key === 'baker') {
+    rect(x - 9, y - 39, 18, 7, '#fbe7c6');
+    for (let i = -1; i <= 1; i++) dot(x + i * 6, y - 40, 6, '#ffefd8');
+    rect(x - 6, y - 19, 12, 11, '#fff3d3');
+  } else if (key === 'artist') {
+    dot(x - 2, y - 36, 11, '#d75c55', 5);
+    rect(x - 4, y - 43, 3, 5, '#f59060');
+    rect(x - 8, y - 21, 16, 4, '#eeb35d');
+  } else if (key === 'postman') {
+    dot(x, y - 36, 10, '#344c92', 6);
+    rect(x - 11, y - 34, 22, 3, '#1a2758');
+    dot(x, y - 36, 2, '#ffc76f');
+    path([x - 7, y - 22, x + 9, y - 8], '#965349', 4);
+  } else {
+    dot(x, y - 34, 15, '#f7c66b', 3);
+    dot(x, y - 37, 9, '#e5a452', 6);
+    rect(x - 8, y - 22, 16, 4, '#ec7952');
   }
-  if(bake){
-    for(let i=0;i<8;i++){
-      const color=i%2?'#fce2ac':'#c8504f';
-      rect(-49+i*9,-49,9,9,color);dot(-44.5+i*9,-40,4.5,color);
+}
+function atTable() {
+  return ['supper', 'move', 'plans', 'finished'].includes(state.stage);
+}
+function bushes(x, y, n) {
+  for (let i = 0; i < n; i++) {
+    let a = x + (rnd() - 0.5) * 37,
+      b = y + (rnd() - 0.5) * 15;
+    dot(a, b, 5 + rnd() * 6, i % 2 ? '#245660' : '#2c625d', 6);
+    dot(a - 2, b - 3, 4, '#529579', 2.5);
+    if (i % 3 === 0) dot(a, b - 4, 2.4, i % 2 ? '#ffd480' : '#f59199');
+  }
+}
+function landscape() {
+  seed = 3421;
+  c.setTransform(2, 0, 0, 2, 0, 0);
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  wash(0, 550, '#262758', '#425689', '#364b7d', '#19335e', '#111d43');
+  glow(575, 16, 178, '#ffc3b24a');
+  for (let i = 0; i < 540; i++) rect(rnd() * 720, rnd() * 550, 2 + rnd() * 20, 1 + rnd(), '#88c8ef32');
+  for (let i = 0; i < 120; i++) rect(569 + (rnd() - 0.5) * 90, rnd() * 165, 1 + rnd() * 18, 1.5, '#ffdf9c72');
+  for (let i = 0; i < 60; i++) {
+    const x = rnd() * 720,
+      y = rnd() * 550;
+    dot(x, y, 1, '#fff0cb');
+    if (i % 4 === 1) {
+      rect(x - 0.5, y - 4, 1, 8, '#fff0cb');
+      rect(x - 3, y - 0.5, 6, 1, '#fff0cb');
     }
-    rect(-50,-13,35,13,'#81444b');
-    for(let i=0;i<3;i++)dot(-44+i*11,-15,6,'#f8b759',4);
   }
-  if(mail){
-    rect(-52,-26,4,26,'#573449');rect(-61,-30,22,13,'#d05056');rect(-58,-27,14,3,'#532d46');
-    rect(-41,-50,44,14,'#444274');rect(-29,-49,19,11,'#ffebbe');
-    path([-29,-49,-19,-42,-10,-49],'#9b5756',1.5);
+  const shore = [
+    35, 257, 60, 225, 298, 107, 356, 94, 399, 102, 521, 164, 567, 176, 665, 228, 687, 258, 670, 281, 613, 305, 596, 324,
+    440, 398, 370, 418, 302, 410, 175, 348, 140, 342, 50, 291,
+  ];
+  for (let [z, col] of [
+    [36, '#a1d5e16b'],
+    [32, '#121d41'],
+    [22, '#3a3c5b'],
+    [11, '#2e525f'],
+    [0, '#3d7775'],
+  ])
+    path(
+      shore.map((n, i) => (i % 2 ? n + z : n)),
+      col,
+    );
+  for (let i = 0; i < 300; i++) {
+    const x = rnd() * 598 + 59,
+      y = 256 + (rnd() - 0.5) * (294 - Math.abs(x - 360) * 0.89);
+    dot(x, y, 1 + rnd() * 7, i % 2 ? '#173e5738' : '#9fcb9635', rnd() * 3);
   }
-  if(home){
-    rect(-16,0,36,4,'#c5876b');rect(-20,5,44,4,'#deb288');
-    glow(-13,-65,43,'#ffcb644a');
+  function tree(x, y, h) {
+    dot(x, y, 22, '#10203c52', 8);
+    rect(x - 4, y - h * 0.5, 8, h * 0.5, '#472e46');
+    for (let j = 0; j < 3; j++) {
+      const w = h * (0.29 - 0.055 * j),
+        base = y - h * (0.12 + j * 0.21),
+        peak = base - h * 0.46;
+      path([x - w, base - 7, x, peak, x + w, base - 7, x, base + 3], ['#163b50', '#19465b', '#24516a'][j]);
+      path([x - w, base - 7, x, peak, x - 3, base + 1], ['#205962', '#246870', '#357b7d'][j]);
+      path([x - w, base - 7, x, peak, x - w * 0.67, base - 9], '#77adaa99');
+    }
+  }
+  for (const t of [
+    [311, 140, 95],
+    [279, 153, 123],
+    [231, 174, 83],
+    [431, 138, 101],
+    [470, 162, 117],
+    [492, 165, 70],
+    [94, 211, 96],
+    [120, 197, 113],
+    [187, 172, 66],
+    [590, 192, 112],
+    [624, 221, 87],
+    [648, 227, 63],
+  ])
+    tree(...t);
+  for (let t of [
+    [223, 178],
+    [300, 155],
+    [433, 155],
+    [495, 178],
+    [81, 231],
+    [626, 249],
+    [600, 263],
+    [104, 283],
+    [172, 314],
+    [564, 310],
+    [288, 383],
+  ])
+    bushes(...t, 13);
+  function road(...coords) {
+    path(coords, '#c49479', 23);
+    path(coords, '#e8b889', 18);
+    for (let i = 0; i < coords.length - 2; i += 2) {
+      for (let k = 0.04; k < 1; k += 0.11)
+        dot(
+          coords[i] * (1 - k) + coords[i + 2] * k + rnd() * 10 - 5,
+          coords[i + 1] * (1 - k) + coords[i + 3] * k + rnd() * 7 - 3,
+          2 + rnd() * 3,
+          '#bc79566e',
+          1.5,
+        );
+    }
+  }
+  road(320, 165, 265, 197, 401, 265, 327, 303, 209, 247);
+  road(515, 263, 461, 290, 402, 265);
+  road(327, 303, 421, 350, 339, 391);
+}
+function house(x, y, key, flip = 1) {
+  const bake = key === 'baker',
+    home = key === 'home',
+    mail = key === 'postman';
+  const artist = key === 'artist',
+    empty = key === 'empty';
+  const roof = empty ? '#635069' : artist ? '#216d76' : home ? '#99506c' : bake ? '#af4758' : '#52539b';
+  const lit = empty ? '#aa8985' : artist ? '#4ea59a' : home ? '#e28375' : bake ? '#ef7962' : '#8983cb';
+  const wall = empty ? '#ab9394' : artist ? '#6fa5a3' : home ? '#f3bd83' : bake ? '#e59377' : '#ae9ece';
+  c.save();
+  c.translate(x, y);
+  c.scale(flip, 1);
+  dot(0, -20, 92, '#13274561', 30);
+  path([0, 0, 67, -33, 67, -95, 0, -62], artist ? '#366278' : home ? '#99675e' : bake ? '#a14f51' : '#645b94');
+  path([0, 0, -78, -39, -78, -101, -39, -123, 0, -62], wall);
+  for (let j = 0; j < 6; j++) path([-78, -39 - j * 10, 0, -j * 10, 67, -33 - j * 10], '#42254035', 1.6);
+  path([-79, -40, 0, 0, 67, -33], '#47354f', 6);
+  function win(x, y, side, w, h) {
+    c.save();
+    c.translate(x, y);
+    c.transform(side, 0.5, 0, 1, 0, 0);
+    rect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6, '#643e4d');
+    rect(-w / 2, -h / 2, w, h, '#ffde83');
+    glow(0, 0, 35, '#ffb040aa');
+    rect(-1, -h / 2, 2, h, '#865150');
+    rect(-w / 2, -1, w, 2, '#865150');
+    rect(-w / 2 - 4, h / 2 + 2, w + 8, 3, '#ffe09b');
+    c.restore();
+  }
+  win(-58, -59, 1, 18, 22);
+  c.save();
+  c.translate(-33, -16);
+  c.transform(1, 0.5, 0, 1, 0, 0);
+  rect(0, -42, 23, 41, '#58354d');
+  rect(3, -39, 17, 38, '#895059');
+  rect(6, -34, 11, 13, '#ffcf64');
+  dot(16, -14, 1.8, '#ffdb79');
+  c.restore();
+  for (let k = 0; k < 2; k++)
+    path(
+      [-34 - 6 * k, -17 + 5 * k, -7 - 6 * k, -3 + 5 * k, -15 - 6 * k, 1 + 5 * k, -42 - 6 * k, -13 + 5 * k],
+      k ? '#ae745f' : '#e4aa76',
+    );
+  for (let a of [17, 47]) win(a, -34 - a * 0.5, -1, 15, 19);
+  path([-85, -100, -39, -130, 37, -168, -10, -139], '#733757');
+  path([-39, -130, 37, -168, 76, -101, 0, -63], roof);
+  for (let j = 0; j < 7; j++) path([-38 + j * 5.5, -128 + j * 9.4, 37 + j * 5.5, -166 + j * 9.4], lit, 2.4);
+  for (let j = 1; j < 7; j++)
+    for (let k = 0; k < 4; k++) {
+      const a = -39 + j * 5.5 + k * 19 + (j % 2) * 8,
+        b = -130 + j * 9.4 - k * 9.5 - (j % 2) * 4;
+      path([a, b, a + 5, b + 9], '#48264550', 1.2);
+    }
+  path([-85, -101, -39, -131, 3, -61, 77, -99], '#442d50', 8);
+  path([-85, -104, -39, -134, 3, -64, 77, -102], '#ffbf87', 3.5);
+  path([-39, -134, 37, -172], '#ffb17a', 4);
+  path([23, -126, 23, -161, 35, -155, 35, -121], '#99505a');
+  path([35, -121, 35, -155, 46, -161, 46, -132], '#653a55');
+  path([21, -161, 35, -154, 49, -161, 35, -168], '#ffac81');
+  if (!empty) for (let j = 0; j < 4; j++) dot(36 + j * 5, -174 - j * 8, 4 + j, '#ffebdd46');
+  c.save();
+  c.transform(1, 0.5, 0, 1, 0, 0);
+  dot(-40, -74, 12, '#693a47');
+  dot(-40, -74, 9, '#ffde86');
+  rect(-41, -84, 2, 20, '#98544b');
+  rect(-50, -75, 20, 2, '#98544b');
+  c.restore();
+  glow(-40, -94, 32, '#ffd96664');
+  if (bake) {
+    for (let i = 0; i < 10; i++) {
+      let a = -78 + i * 7.5,
+        b = -53 + a * 0.5,
+        col = i % 2 ? '#ffe6af' : '#d8454b';
+      path([a, b, a + 8, b + 4, a - 6, b + 19, a - 14, b + 15], col);
+      dot(a - 10, b + 16, 4.2, col, 5);
+    }
+    path([-91, -37, -55, -19, -55, -29, -91, -47], '#8a4e4a');
+    for (let j = 0; j < 3; j++) dot(-85 + j * 12, -46 + j * 6, 7, '#ffbd58', 5);
+  }
+  if (artist) {
+    path([-19, 4, -6, -45, 10, 9], '#763f3d', 4);
+    rect(-23, -43, 35, 29, '#ffe1b5');
+    rect(-20, -40, 29, 23, '#5d77aa');
+    dot(-1, -33, 5, '#ffe29e');
+    path([-20, -17, -12, -30, 9, -17], '#24446d');
+    for (const [i, col] of ['#f88069', '#7de1c2', '#ffe687'].entries()) dot(-53 + i * 11, -33 + i * 5, 5, col);
+  }
+  if (mail) {
+    rect(-59, -74, 33, 19, '#643954');
+    rect(-56, -71, 27, 13, '#fff0bb');
+    path([-56, -71, -43, -62, -29, -71], '#b15353', 2);
+    rect(-4, -19, 5, 28, '#4e3145');
+    rect(-12, -25, 21, 14, '#cd4d51');
+    rect(-10, -22, 13, 3, '#49324e');
   }
   c.restore();
 }
-function plot(x,key){
-  if(key)return house(x,232,key);
-  if(state.catches>=6){
-    house(x,232,'vacant');
-    return;
-  }
-  rect(x-52,226,104,6,'#664454');
-  rect(x-52,224,104,3,'#e3ae7c');
-  for(const dx of [-45,45]){
-    rect(x+dx-3,210,6,19,'#be875d');rect(x+dx-4,210,8,3,'#f8ca8d');
-  }
-  if(state.catches){
-    for(const dx of [-43,-12,16,43])rect(x+dx-2,181,5,44,'#edb77a');
-    path([x-48,181,x-12,144,x+21,181,x-48,181,x+48,181,x+14,144,x-12,144],'#c98964',5);
-  }
+function light(x, y) {
+  rect(x - 2, y - 31, 4, 32, '#583c4b');
+  rect(x - 6, y - 43, 12, 16, '#49324c');
+  rect(x - 4, y - 41, 8, 12, '#ffed9c');
+  glow(x, y - 35, 31, '#ffb334bf');
+  dot(x, y, 11, '#ffa73848', 5);
 }
-function garden(){
-  const s=state;
-  rect(383,222,57,10,'#a36054');rect(380,219,63,5,'#e5ad7c');
-  if(!s.plant)return;
-  for(let i=0;i<5;i++){
-    const x=390+11*i,y=217-i%2*5;
-    if(s.catches===0){dot(x,219,3,'#f1c67e');continue}
-    rect(x-1,y-8,2,225-y,'#91b967');
-    dot(x-3,y-1,5,'#83aa66',3);dot(x+4,y-5,5,'#64b077',3);
-    if(s.catches<6)continue;
-    if(s.plant==='berries')dot(x,y-8,4,'#ff615a',5);
-    else{glow(x,y-10,17,'#fff9b683');dot(x,y-10,5,'#fff5c5')}
-  }
-}
-function person(x,y,key){
-  const coat=villagers[key]?.coat||'#324277';
-  rect(x-7,y-10,5,10,'#16254a');rect(x+2,y-10,5,10,'#16254a');
-  dot(x,y-16,10,coat,11);rect(x-10,y-17,20,10,coat);
-  dot(x,y-30,9,'#322542');dot(x,y-28,8,key==='artist'?'#bc7357':'#f4b17d');
-  dot(x-3,y-28,1,'#35243d');dot(x+3,y-28,1,'#35243d');
-  if(key==='baker'){
-    rect(x-9,y-39,18,7,'#fbe7c6');
-    for(let i=-1;i<=1;i++)dot(x+i*6,y-40,6,'#ffefd8');
-    rect(x-6,y-19,12,11,'#fff3d3');
-  }else if(key==='artist'){
-    dot(x-2,y-36,11,'#d75c55',5);rect(x-4,y-43,3,5,'#f59060');
-    rect(x-8,y-21,16,4,'#eeb35d');
-  }else if(key==='postman'){
-    dot(x,y-36,10,'#344c92',6);rect(x-11,y-34,22,3,'#1a2758');
-    dot(x,y-36,2,'#ffc76f');path([x-7,y-22,x+9,y-8],'#965349',4);
-  }else{
-    dot(x,y-34,15,'#f7c66b',3);dot(x,y-37,9,'#e5a452',6);
-    rect(x-8,y-22,16,4,'#ec7952');
-  }
-}
-function atTable(){return ['supper','move','plans','finished'].includes(state.stage)}
-function additions(){
-  if(state.built.includes('baker-postman')){
-    for(const x of [289,325])rect(x,196,4,34,'#6a4050');
-    rect(286,213,46,6,'#fcc284');
-    for(let i=0;i<3;i++){
-      dot(296+i*12,210,6,'#ffb65e',5);
-      rect(294+i*12,206,2,5,'#fff0aa');
-    }
-    path([280,197,293,182,325,182,337,197],'#ac4955');
-    rect(280,196,57,3,'#f9af67');glow(308,204,29,'#ffe27277');
-  }
-  if(state.built.includes('artist-baker')){
-    rect(401,147,44,36,'#56879c');
-    path([398,147,422,125,448,147],'#84bbbe');
-    for(let i=0;i<4;i++)rect(404+i*10,150,8,28,['#ffde87','#84d3bd','#edaa8a','#ffe295'][i]);
-    path([398,147,422,125,448,147,398,147],'#f6c38d',3);
-    rect(399,180,49,5,'#87535a');
-    for(let i=0;i<7;i++)dot(405+i*6,177-i%2*5,5,'#488875',7);
-    glow(422,157,39,'#ffd77c59');
-  }
-  if(state.built.includes('artist-postman')){
-    path([334,111,303,92,282,70,251,57],'#fff1c5',1.5);
-    path([236,51,204,32,207,58],'#fa9872');
-    dot(248,51,28,'#f59367',14);
-    path([238,63,251,72,256,63],'#f5c476');
-    for(let i=0;i<3;i++)path([233+i*8,40,238+i*8,51,233+i*8,62],'#ffe7a0',3);
-    dot(263,48,4,'#fff2c8');dot(264,48,2,'#2e3663');
-  }
-}
-function pier(){
-  const s=state, gifts=s.keepsakes, party=atTable();
-  for(let i=0;i<9;i++){
-    rect(250,275+i*7,220,7,'#432b45');
-    rect(250,275+i*7,220,5,i%2?'#986057':'#b47960');
-  }
-  for(const x of [258,462]){
-    rect(x-5,213,10,135,'#4c3148');rect(x-4,213,3,120,'#ca8265');dot(x,212,6,'#f7bd7f',3);
-    for(let i=0;i<16;i++)rect(x-13+rnd()*18,346+i*3,3+rnd()*14,1.5,'#ffbd6275');
-    glow(x,228,40,'#ffb334a8');rect(x-5,221,10,14,'#ffe6a2');
-  }
-  if(gifts.postman||party){
-    const line=[];
-    for(let i=0;i<=16;i++){
-      const x=258+i*12.75,y=216+Math.sin(Math.PI*i/16)*22;
-      line.push(x,y);
-      if(i%2===0) continue;
-      if(gifts.postman==='berries')path([x-7,y,x+7,y,x,y+15],i%4===1?'#ff9189':'#de74ab');
-      else{
-        const paper=gifts.postman==='flowers';
-        glow(x,y+6,paper?28:17,'#ffcc6099');
-        dot(x,y+6,paper?7:3,paper?'#fff6bb':'#ffda7a',paper?9:4);
+function garden() {
+  light(255, 222);
+  light(467, 257);
+  for (let i = 0; i < 3; i++) {
+    let x = 403 + i * 21,
+      y = 203 + i * 10.5;
+    path([x, y, x + 18, y + 9, x - 28, y + 32, x - 46, y + 23], '#925356');
+    for (let j = 0; j < 3; j++) {
+      let a = x - 14 * j,
+        b = y + 7 * j;
+
+      if (!state.plant) continue;
+      if (!state.catches) {
+        dot(a, b + 6, 3, '#f6be7c', 2);
+        continue;
+      }
+      dot(a - 4, b + 4, 6, '#71a967', 4);
+      dot(a + 4, b + 3, 6, '#92bc68', 4);
+      if (state.catches === 6) {
+        if (state.plant === 'flowers') {
+          dot(a, b - 2, 5, '#fff5bb');
+          glow(a, b - 2, 18, '#ffc66088');
+        } else {
+          dot(a, b, 6, '#ef5457', 7);
+          dot(a - 1, b - 5, 4, '#a0c454', 2);
+        }
       }
     }
-    path(line,'#472947',1.6);
   }
-  if(party){
-    person(312,301,s.homes[0]);person(360,300,'you');person(408,301,s.homes[1]);
-  } else {
-    s.homes.forEach((k,i)=>{if(k)person(i?529:191,249,k)});
-  }
-  if(s.homes.every(Boolean)){
-    rect(300,306,8,16,'#422e48');rect(412,306,8,16,'#422e48');
-    rect(293,293,134,16,'#ffd9a5');
-    for(let i=0;i<11;i++)rect(293+i*12,302,6,7,'#db655d');
-    for(const x of [313,360,407]){
-      dot(x,296,12,'#fff5d6',4);
-      if(party)dot(x,294,8,'#cf7e54',4);
-    }
-    for(const x of [336,383]){
-      rect(x-2,282,4,14,'#ffecba');dot(x,280,2,'#fff6aa',4);glow(x,280,20,'#ffd45b9c');
-    }
-  }
-  if(gifts.baker){
-    for(let i=0;i<4;i++){
-      const x=264+i*6,y=312-i%2*5;
-      if(gifts.baker==='flowers'){rect(x,y-7,2,12,'#83c97e');dot(x,y-8,5,'#ffefb9')}
-      else dot(x,y,5,'#ffb447');
-    }
-    rect(260,313,28,10,'#ce8356');rect(258,313,32,3,'#ffcd87');
+  bushes(309, 222, 10);
+  bushes(446, 311, 9);
+  bushes(201, 305, 10);
+  for (let i = 0; i < 60; i++) {
+    let x = rnd() * 370 + 173,
+      y = 335 - Math.abs(350 - x) * 0.36 + rnd() * 29;
+    if (Math.abs(x - 350) > 95) dot(x, y, 1.5 + rnd(), i % 2 ? '#fff2ae' : '#ff9184');
   }
 }
-function boat(){
-  const sail=state.keepsakes.artist;
-  c.save();c.translate(122,350);
-  for(let i=0;i<19;i++)rect(-46+rnd()*30,14+2*i,8+rnd()*18,1.5,'#ffc37580');
-  if(sail){
-    rect(9,-86,4,90,'#5d3749');
-    path([15,-83,58,-15,15,-15],sail==='berries'?'#d95d85':'#6389b1');
-    if(sail==='flowers'){
-      for(let i=0;i<5;i++)dot(30+Math.sin(i*1.257)*7,-35+Math.cos(i*1.257)*7,5,'#fff7c7');
-      dot(30,-35,4,'#f6bb60');
-    }
-  }
-  if(!atTable())person(-2,10,'you');
-  path([-60,-6,-46,12,37,12,61,-8,0,-3],'#74414e');
-  path([-60,-6,0,-3,61,-8],'#f8c885',3);
-  path([-50,-6,-50,-39,-38,-39,-38,-31],'#241f3b',3);
-  glow(-38,-26,37,'#ffac429e');rect(-43,-31,10,13,'#ffdd86');
-  dot(-38,-24,3,'#fffee4',5);
+function villager(x, y, type) {
+  dot(x, y, 14, '#17234169', 6);
+  c.save();
+  c.translate(x, y);
+  c.scale(1.16, 1.16);
+  person(0, 0, type);
   c.restore();
 }
-function paint(){
-  c.setTransform(2,0,0,2,0,0);
-  c.lineJoin='round';
-  landscape();
-  house(360,185,'home');
-  plot(150,state.homes[0]);plot(570,state.homes[1]);
-  additions();garden();pier();boat();
-  for(const x of [0,710,680,15,694]){
-    for(let i=0;i<10;i++){
-      const dx=rnd()*80-40;
-      path([x+dx,414,x+dx*.5,390-rnd()*62,x+dx+8,414],'#112a45');
+function pier() {
+  // Timber landing
+  path([298, 381, 405, 434, 479, 398, 371, 345], '#764151');
+  path([298, 381, 405, 434, 479, 398, 479, 408, 405, 445, 298, 392], '#512e47');
+  for (let j = 0; j < 12; j++) {
+    let x = 298 + 9 * j,
+      y = 381 + j * 4.5;
+    path([x, y, x + 8, y + 4, x + 82, y - 33, x + 74, y - 37], j % 2 ? '#c17b60' : '#d99569');
+  }
+  for (let [x, y] of [
+    [307, 383],
+    [406, 433],
+    [478, 398],
+  ]) {
+    rect(x - 4, y - 12, 8, 31, '#4c3247');
+    dot(x, y - 13, 5, '#ffc888', 3);
+    for (let i = 0; i < 7; i++) rect(x - 9 + rnd() * 12, y + 20 + i * 3, rnd() * 10, 1.5, '#ffb45066');
+  }
+  light(307, 383);
+  light(478, 398);
+}
+function boat() {
+  // Lantern boat
+  dot(305, 454, 74, '#131e435c', 20);
+  path([235, 471, 260, 441, 358, 416, 377, 423, 366, 442, 272, 482, 241, 484], '#663e55');
+  path([234, 471, 262, 440, 358, 416, 377, 423, 350, 444, 263, 477], '#f2b479');
+  path([245, 468, 266, 445, 353, 421, 367, 424, 343, 441, 267, 472], '#603e4c');
+  for (let i = 0; i < 3; i++) path([270 + 29 * i, 447 - 10 * i, 284 + 29 * i, 465 - 11 * i], '#c1835e', 6);
+  const sail = state.keepsakes.artist;
+  if (sail) {
+    rect(296, 365, 4, 87, '#472e49');
+    path([301, 368, 358, 418, 301, 440], sail === 'berries' ? '#db547e' : '#6299b7');
+    path([301, 368, 358, 418, 301, 440], '#ffcc9d', 2);
+    if (sail === 'flowers') {
+      for (let i = 0; i < 5; i++) dot(320 + Math.sin(i * 1.257) * 8, 411 + Math.cos(i * 1.257) * 8, 5, '#fffccd');
+      dot(320, 411, 4, '#efba64');
     }
   }
+  path([266, 449, 266, 404, 278, 400, 278, 414], '#231f3e', 3);
+  glow(278, 419, 37, '#ffaf38c9');
+  rect(273, 411, 10, 15, '#ffe38d');
+  for (let i = 0; i < 13; i++) rect(256 + rnd() * 30, 484 + 3 * i, rnd() * 21, 1.5, '#ffbb578a');
 }
+function bench(occupant) {
+  // Bench and its occupant
+  const [bx, by, flip] = [
+    [247, 326, 1],
+    [520, 330, -1],
+    [312, 249, 1],
+  ][state.bench];
+  c.save();
+  c.translate(bx, by);
+  c.scale(flip, 1);
+  dot(0, 0, 39, '#10274763', 13);
+  for (let x of [-25, 23]) {
+    rect(x, x * 0.5 - 35, 5, 38, '#553340');
+    rect(x - 9, x * 0.5 - 9, 5, 17, '#553340');
+  }
+  for (let y of [-32, -23]) path([-29, -14 + y, 31, 16 + y], '#efac6b', 7);
+  path([-30, -25, 32, 6, 17, 13, -45, -18], '#9f5247');
+  path([-30, -28, 32, 3, 17, 10, -45, -21], '#ffc57e');
+  path([-37, -24, 24, 7], '#af5946', 2);
+  if (!atTable()) {
+    c.translate(-5, 1);
+    c.scale(1.16, 1.16);
+    person(0, 0, occupant, true);
+  }
+  c.restore();
+}
+// The front corner of each workshop stays fixed through all building stages.
+function workshop(x, key, flip = 1) {
+  if (key || state.catches === 6) return house(x, 281, key || 'empty', flip);
+  c.save();
+  c.translate(x, 281);
+  c.scale(flip, 1);
+  path([-78, -39, -11, -72, 67, -33, 0, 0], '#966557');
+  for (let j = 0; j < 8; j++) {
+    const a = -76 + j * 10,
+      b = a / 2;
+    path([a, b, a + 67, b - 33], '#c99572', 6);
+  }
+  const frame = state.catches === 3;
+  for (let [a, b] of [
+    [-11, -72],
+    [67, -33],
+    [-78, -39],
+    [0, 0],
+  ]) {
+    const h = frame ? 62 : 12;
+    rect(a - 3, b - h, 7, h, '#99523b');
+    rect(a - 3, b - h, 3, h, '#e39868');
+    dot(a, b - h, 5, '#ffd68b', 3);
+  }
+  if (frame) {
+    path([-78, -101, -11, -134, 67, -95, 0, -62, -78, -101], '#eeaa75', 5);
+    path([-78, -101, -39, -130, 0, -62], '#ffcc86', 6);
+    path([-11, -134, 28, -163, 67, -95], '#e8a165', 6);
+    path([-39, -130, 28, -163], '#fbd799', 5);
+  }
+  c.restore();
+}
+
+function projectsOnShore() {
+  if (state.built.includes('artist-baker')) {
+    // Stained glass lean-to beside the cottage.
+    path([397, 159, 434, 177, 462, 163, 462, 118, 433, 102, 397, 119], '#3e6577');
+    path([397, 119, 434, 138, 462, 123, 426, 105], '#a5ccd2');
+    path([397, 119, 426, 105, 462, 123, 434, 138, 397, 119], '#f2c393', 3);
+    for (let j = 0; j < 4; j++) {
+      const x = 400 + j * 8,
+        y = 124 + j * 4;
+      rect(x, y, 6, 30, ['#ffc27a', '#5fbed2', '#ffe69b', '#ed9e88'][j]);
+    }
+    for (let j = 0; j < 3; j++) rect(437 + j * 8, 140 - j * 4, 6, 29, j % 2 ? '#ffc87e' : '#9ed3a5');
+    glow(431, 146, 40, '#ffd87770');
+    for (let i = 0; i < 7; i++) dot(403 + i * 8, 166 - Math.abs(i - 4) * 4, 6, '#58996e', 8);
+  }
+  if (state.built.includes('artist-postman')) {
+    path([327, 75, 285, 55, 242, 42, 190, 42], '#fff4d7', 1.6);
+    c.save();
+    c.translate(179, 41);
+    c.rotate(-0.14);
+    path([-20, 0, -54, -17, -49, 14], '#f09062');
+    dot(0, 0, 34, '#f28658', 17);
+    path([-9, 13, 10, 24, 15, 12], '#ffcd70');
+    for (let i = 0; i < 3; i++) path([-16 + i * 9, -12, -11 + i * 9, 0, -16 + i * 9, 12], '#ffe9ae', 3);
+    dot(19, -3, 5, '#fff5c5');
+    dot(20, -3, 2.5, '#303054');
+    c.restore();
+  }
+  if (state.built.includes('baker-postman')) {
+    dot(136, 299, 41, '#20234560', 13);
+    for (const [x, y] of [
+      [102, 296],
+      [149, 319],
+      [171, 309],
+    ])
+      rect(x, y - 43, 5, 45, '#754148');
+    path([97, 282, 151, 309, 177, 296, 177, 305, 151, 318, 97, 291], '#a85d4f');
+    path([97, 282, 123, 269, 177, 296, 151, 309], '#efab69');
+    for (let j = 0; j < 4; j++) dot(116 + j * 11, 278 + j * 5, 7, '#ffd374', 6);
+    path([91, 255, 108, 246, 164, 274, 147, 283], '#cf5250');
+    path([108, 246, 132, 249, 185, 276, 164, 274], '#924755');
+    path([91, 255, 147, 283, 183, 271], '#ffc08c', 3);
+    glow(132, 283, 33, '#ffca5869');
+  }
+}
+function supper() {
+  const gifts = state.keepsakes;
+  if (gifts.postman || atTable()) {
+    rect(305, 261, 4, 104, '#532e42');
+    rect(476, 277, 4, 105, '#532e42');
+    const wire = [];
+    for (let j = 0; j <= 14; j++) {
+      const f = j / 14,
+        x = 307 + 171 * f,
+        y = 261 + 16 * f + Math.sin(f * Math.PI) * 14;
+      wire.push(x, y);
+      if (j % 2 === 0) continue;
+      if (gifts.postman === 'berries') path([x - 8, y, x + 8, y, x, y + 16], j % 4 === 1 ? '#ff9896' : '#df75ad');
+      else {
+        const paper = gifts.postman === 'flowers';
+        glow(x, y + 6, paper ? 28 : 15, '#ffca54b0');
+        dot(x, y + 6, paper ? 7 : 3, paper ? '#fff8c5' : '#ffdb77', paper ? 9 : 4);
+      }
+    }
+    path(wire, '#482840', 1.8);
+  }
+  if (atTable()) {
+    villager(361, 364, state.homes[0]);
+    villager(400, 372, 'you');
+    villager(439, 384, state.homes[1]);
+  }
+  for (const [x, y] of [
+    [329, 373],
+    [419, 418],
+    [450, 402],
+  ])
+    rect(x - 3, y - 20, 6, 22, '#50314a');
+  path([324, 351, 419, 398, 419, 407, 324, 360], '#d85b59');
+  path([419, 398, 454, 381, 454, 390, 419, 407], '#ac5159');
+  path([324, 351, 359, 334, 454, 381, 419, 398], '#ffdcab');
+  for (let j = 0; j < 3; j++) {
+    let x = 357 + j * 32,
+      y = 350 + j * 16;
+    dot(x, y + 2, 11, '#dc9174', 6);
+    dot(x, y, 11, '#fffbe2', 6);
+    if (atTable()) {
+      dot(x, y - 2, 7, '#ca7654', 5);
+      dot(x, y - 5, 7, '#ffc983', 4);
+    }
+  }
+  for (let x of [373, 405]) {
+    let y = 358 + (x - 373) / 2;
+    rect(x, y - 15, 3, 16, '#fff4b6');
+    dot(x + 1, y - 17, 2, '#ffe274', 4);
+    glow(x + 1, y - 17, 18, '#ffb64197');
+  }
+  if (gifts.baker) {
+    for (let j = 0; j < 3; j++) {
+      let x = 351 + j * 10,
+        y = 393 + j * 5;
+      if (gifts.baker === 'flowers') {
+        rect(x, y - 12, 2, 15, '#76b36e');
+        dot(x, y - 12, 5, '#fffabf');
+      } else dot(x, y - 3, 6, '#ffb856', 5);
+    }
+    path([345, 393, 375, 408, 375, 416, 345, 401], '#914643');
+    path([345, 393, 375, 408], '#ffda92', 3);
+  }
+}
+
+function benchGuest() {
+  return state.catches > 0 ? state.homes.find(Boolean) : null;
+}
+function paint() {
+  const [west, east] = state.homes;
+  landscape();
+  house(365, 192, 'home');
+  workshop(171, west, -1);
+  workshop(550, east);
+  garden();
+  projectsOnShore();
+  // After the first trip a neighbour borrows the player's bench.
+  const resting = benchGuest();
+  if (!atTable()) {
+    if (west && resting !== west) villager(226, 263, west);
+    if (east && resting !== east) villager(491, 284, east);
+    if (resting) villager(343, 202, 'you');
+  }
+  bench(resting || 'you');
+  pier();
+  if (west && east) supper();
+  boat();
+}
+
 start();
 </script>
 </body>
