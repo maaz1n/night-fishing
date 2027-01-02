@@ -129,6 +129,7 @@ function adopt(o) {
         S.sights[w] = "legacy";
     }
   }
+  delete S.goal;
   delete S.reqs;
   delete S.reqDone;
   if (o.letters > 0) grant("feather");

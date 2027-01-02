@@ -23,7 +23,6 @@ import {
   requests,
   requestsMet,
   claimable,
-  askedFor,
   ornaments,
   ornamentsOwned,
   toggleOrnament,
@@ -299,7 +298,7 @@ export const posterNote = (p) =>
   p
     ? `<p class="wish">Your poster has people asking for <b>${name(p)}</b>. A bigger crowd for ${remaining(posterLeft(p.id))}.</p>`
     : "";
-export function catchNote(p, saveChanges) {
+export function catchNote(p, saveChanges, asked) {
   if (!unlocked()) return lead(`Sketch ${3 - discovered()} more species to open the aquarium.`);
   const f = BY[p.id],
     desk = level("desk"),
@@ -315,7 +314,6 @@ export function catchNote(p, saveChanges) {
   if (same.length) lines.push(`Best one you keep: ${same[0].cm} cm, ${appeal(same[0])} appeal`);
   if (desk) lines.push(`Size range: ${f.c0}–${f.c1} cm`);
   if (desk >= 2 && !f.myth) lines.push(`Prefers ${WATERS[f.w].name} scenery`);
-  const asked = askedFor(p);
   return (
     opening +
     (lines.length ? lead(lines.join("<br>")) : "") +

@@ -146,6 +146,13 @@ button:focus-visible {
   font-size: 15px;
   color: #cfdcf4;
   min-height: 21px;
+  text-wrap: balance;
+  text-shadow: 0 1px 4px var(--night);
+}
+#nextWater {
+  display: block;
+  color: var(--moon);
+  font: 700 18px/1.4 var(--serif);
 }
 
 /* The opening: a page of four panels. The last is a hole with the game behind it, and its shadow is
@@ -1940,6 +1947,24 @@ button:focus-visible {
   color: var(--soft);
   font-size: 15px;
   margin: -6px 0 16px;
+}
+#card .study {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: -6px 0 14px;
+  color: var(--soft);
+  font-size: 15px;
+}
+.study .pips {
+  margin: 0;
+}
+.study .pips i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 /* Coins, in a gold dark enough to read on paper */
 #card .earned {

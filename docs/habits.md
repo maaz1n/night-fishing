@@ -10,7 +10,7 @@ Once a kind has been caught, its page gives the depth and it bites like any othe
 
 ## One way for each water
 
-Players should not have to read much, so there is one thing to learn in each water. A line about it shows on the way in, and it is under Waters. The rare kind and the legend both come to it.
+Players should not have to read much, so there is one thing to learn in each water. A line about it shows on the way in, and it is under **Sketches → Water progress**. The rare kind and the legend both come to it.
 
 | Water | Its way | Rare kind | Legend |
 | --- | --- | --- | --- |

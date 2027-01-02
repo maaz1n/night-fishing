@@ -8,6 +8,8 @@ Each new water opens with a short comic about the trip there. Skip it or replay 
 
 The sketchbook gives clues instead of depths for the rarer fish. Each water has its own way of fishing, and its rarest fish only come to that.
 
+When you return, the title screen shows how close you are to the next water.
+
 Any catch or tank can be made into a postcard to save or send.
 
 Now and then something passes the boat that is not a fish. It pays nothing, but it goes in your Night Journal.

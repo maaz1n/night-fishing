@@ -19,7 +19,7 @@ Each new water continues [the fisherman’s story](opening.md). You can skip eve
 | Sunken City | 35 | 13,000 | 62 m | Go down past a lit window, then raise back through its light | Four kinds and the stop under the landing bell |
 | Aurora Sound | 41 | 16,000 | 110 m | Follow the drifting ribbon for a few seconds | Five kinds and the lights scattering at the lantern, which also unlock the crossing |
 
-Sightings are optional. The sketches and sighting can happen in either order. The first successful technique pauses fishing for six seconds. An approaching legend or moonlit fish stays on the line. Waters shows which sketches and sightings remain for the crossing.
+Sightings are optional. The sketches and sighting can happen in either order. The first successful technique pauses fishing for six seconds. An approaching legend or moonlit fish stays on the line. **Sketches → Finds** shows which sketches and sightings remain for the crossing.
 
 No price needs a rare fish or a legend. Those have to be won over first, as [habits.md](habits.md) explains. Each water has six common and uncommon kinds within reach of a 55 m line, so completing the crossing goals with that line never requires a rare fish or a legend. A legend not yet sketched brings its weather by the second change of weather in a visit.
 

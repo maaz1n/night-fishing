@@ -106,7 +106,7 @@ test("each purchase shows its comic once and skipping keeps the unlock and gear"
     for (const f of FISH.slice(0, need - 1)) s.sp[f.id] = { n: 1 };
     assert.equal(voyage.canPass(w), false);
     UI.show("map");
-    assert.ok(element("body").innerHTML.includes(`Needs ${need} fish in your book. You have ${need - 1}.`));
+    assert.ok(element("body").innerHTML.includes(`${need - 1}/${need} to unlock`));
     UI.sail(w);
     assert.equal(s.open, w);
     s.sp[FISH[need - 1].id] = { n: 1 };
@@ -162,6 +162,9 @@ test("fishing opens waters independently of the optional crossing", () => {
     assert.equal(voyage.canPass(w + 1), w < 7);
     assert.equal(voyage.canCross(), false);
     UI.show("map");
+    assert.doesNotMatch(element("body").innerHTML, /The crossing|changeGoal/);
+    UI.close();
+    UI.show("book", 99);
     assert.ok(element("body").innerHTML.includes(WATERS[w].task));
     UI.close();
     trigger(w, 10.5);
@@ -650,5 +653,56 @@ test("the harbour shoal waits at the bell and the Sound shoal breaks ranks", () 
   if (!calm) {
     assert.ok(scatter[0].y < sound[0].y);
     assert.ok(scatter[7].y > sound[7].y);
+  }
+});
+
+test("the title follows the next passage regardless of old goal preferences", () => {
+  start();
+  state.resetSave();
+  const title = element("nextWater"), detail = element("prog"), body = element("body");
+  UI.refresh();
+  assert.equal(title.textContent + detail.textContent, "");
+  sketch(0, 4);
+  for (const goal of ["off", "sprat", "ask0"]) {
+    state.adopt({ ...state.S, caught: 4, coins: 150, goal });
+    UI.refresh();
+    assert.equal(title.textContent, "Reed Marsh");
+    assert.equal(detail.textContent, "4/5 sketches");
+    assert.ok(!("goal" in state.S));
+  }
+  UI.show("map");
+  assert.match(body.innerHTML, /4\/8 sketched/);
+  assert.match(body.innerHTML, /4\/5 to unlock/);
+  assert.doesNotMatch(body.innerHTML, /changeGoal|goal-note/);
+  UI.close();
+  element("rs").firstChild = element("restart");
+  UI.show("set");
+  assert.doesNotMatch(body.innerHTML, /changeGoal|Title screen goal/);
+  UI.close();
+
+  const s = state.S;
+  s.coins = 80;
+  sketch(0, 6);
+  UI.refresh();
+  assert.equal(detail.textContent, "5/5 sketches");
+  s.coins = 120;
+  UI.refresh();
+  assert.equal(detail.textContent, "Ready to set off");
+  sail(1);
+  assert.equal(title.textContent, "Glass Lake");
+  assert.equal(detail.textContent, "6/11 sketches");
+});
+
+test("the title honours tickets and stops showing progress once every water is open", () => {
+  const s = start(), title = element("nextWater"), detail = element("prog");
+  Object.assign(s, { ticket: "bay", coins: 0, sp: {} });
+  UI.refresh();
+  assert.equal(title.textContent, "Moonflower Bay");
+  assert.equal(detail.textContent, "Ready to set off");
+  s.open = WATERS.length;
+  for (const cross of [0, 1]) {
+    s.cross = cross;
+    UI.refresh();
+    assert.equal(title.textContent + detail.textContent, "");
   }
 });

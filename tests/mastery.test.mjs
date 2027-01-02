@@ -450,3 +450,21 @@ test("one held up is cheered as its headline lands, and a tap goes to the card",
     A.win = win;
   }
 });
+
+test("an ordinary catch shows progress until the next study without crowding out news", () => {
+  const card = element("card");
+  const catchCard = (n, more = {}) => {
+    page(BY.sprat, { n });
+    UI.card({ f: BY.sprat, n, cm: 10, q: 0.3, pay: 6, bonus: 0, ...more });
+    UI.close();
+    return card.innerHTML;
+  };
+  assert.match(catchCard(3), /Second study · 3 of 4/);
+  assert.equal(card.innerHTML.match(/<i class="f">/g).length, 3);
+  assert.match(catchCard(5), /Third study · 5 of 10/);
+  for (const n of [1, 4, 10, 11]) assert.doesNotMatch(catchCard(n), /class="study"/);
+  assert.doesNotMatch(catchCard(6, { trophy: true }), /class="study"/);
+  museum(wish({ id: "sprat" }), wish({ id: "perch" }));
+  assert.match(catchCard(7), /is hoping to see/);
+  assert.doesNotMatch(card.innerHTML, /class="study"/);
+});

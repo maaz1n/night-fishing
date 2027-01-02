@@ -3,7 +3,7 @@ import { unseen, lureFor, hiddenPrize, useLure, owned as lureOwned, paintLure } 
 import { clueTo, HABITS } from "./habits.js";
 import { dayOpen } from "./daylight.js";
 import { museum, posterNote, catchNote, catchActions, chooseTank, firstTime } from "./museum.js";
-import { HOLD, keep, specimen, unlocked, tankName, newStars, claimable, wanted } from "./aquarium.js";
+import { HOLD, keep, specimen, unlocked, tankName, newStars, claimable, wanted, askedFor } from "./aquarium.js";
 import { askShort, askWhere } from "./visitors.js";
 import {
   MARKS,
@@ -115,6 +115,8 @@ function waterProgress(w, fish, open) {
       `<div>${icon ? mark(icon, n === of) : ""}${name}<b>${n} / ${of}</b></div>`;
   return `<details class="water-progress"${open ? " open" : ""}>
     <summary>${lantern}<b>Water progress</b><span>${earned} / ${total}</span></summary>
+    <p>${WATERS[w].text}${WATERS[w].play ? " " + WATERS[w].play : ""}</p>
+    ${S.sights[w] === 1 && SIGHT[w] ? `<p><i>${SIGHT[w][1]}</i></p>` : ""}
     ${tallies.map((p) => line(p.k, MARKS[p.k], p.n, p.of)).join("")}
     <p>${S.finished.includes(w)
       ? `Finished. Your ${glass.name.toLowerCase()} is with your boat things, under Gear.`
@@ -179,8 +181,23 @@ const FOUND = {
   gold: "You made a discovery with every lure. Your sketches have a room of their own at the museum. The sign over the door says “Look closer.”",
   celest: "Every mark on all eight discoveries made with lures. Somebody at the museum sat up for three nights sewing little stars onto a length of rope.",
 };
+// A single line in the space between the payment and the catch actions.
+function studyLine(n) {
+  const target = STUDIES.find((count) => count > n);
+  if (!target || n < 2 || STUDIES.includes(n)) return "";
+  const name = target === STUDIES[0] ? "Second study" : "Third study";
+  const dots = Array.from({ length: target }, (_, i) => i < n ? '<i class="f"></i>' : "<i></i>");
+  return `<p class="study">${name} · ${n} of ${target}<span class="pips" aria-hidden="true">${dots.join("")}</span></p>`;
+}
+
+function passageProgress(next) {
+  if (canPass(S.open)) return "Ready to set off";
+  return `${Math.min(seen(), next.need)}/${next.need} sketches`;
+}
+
 function crossingGoals() {
-  if (S.open <= CH2 || crossingReady()) return "";
+  if (S.open <= CH2 || S.cross) return "";
+  if (crossingReady()) return '<h2 class="sec">The crossing</h2><p class="lead">Bring in the line and dim your lantern in Aurora Sound.</p>';
   const stops = FERRY_STOPS.filter((i) => i < S.open).map((i) => {
     const w = WATERS[i], left = w.goal - seenIn(i);
     const hint = [
@@ -527,7 +544,9 @@ const UI = {
       "dot",
       Object.values(S.sp).some((e) => !e.w) || unreadPages() > 0 || paleNew().length > 0,
     );
-    $("prog").textContent = S.caught ? `${seen()} of ${FISH.length} fish in your book` : "";
+    const next = S.caught && WATERS[S.open];
+    $("nextWater").textContent = next ? next.name : "";
+    $("prog").textContent = next ? passageProgress(next) : "";
   },
   show(k, a) {
     if (G.mode !== "idle" || G.fading) return;
@@ -587,7 +606,8 @@ const UI = {
       first = S.caught === 1,
       total = fmt(e.pay + e.bonus),
       tags = [];
-    const p = specimen(f, e.cm, e.q, e.weather);
+    const p = specimen(f, e.cm, e.q, e.weather),
+      asked = unlocked() && askedFor(p);
     if (e.isNew && f.hid) tags.push("New discovery");
     else if (e.isNew && f.myth) tags.push("A myth for your sketchbook");
     else if (e.isNew) tags.push(first ? "Your first sketch" : "New in your sketchbook");
@@ -616,7 +636,8 @@ const UI = {
       </dl>
       ${first ? `<p class="lead">The Night Museum paid you <b class="earned">${total} coins</b>. Your painted feather is in Gear.</p>` : ""}
       ${extra ? `<p class="extra">${extra[0].toUpperCase() + extra.slice(1)}</p>` : ""}
-      ${posterNote(e.star)}${catchNote(p, save)}${catchActions(p)}
+      ${tags.length || asked || e.star ? "" : studyLine(e.n)}
+      ${posterNote(e.star)}${catchNote(p, save, asked)}${catchActions(p)}
       <button class="to-postcard" aria-label="Make a postcard">${CARD_ICON}Postcard</button>`;
     C.scrollTop = 0;
     C.classList.add("on");
@@ -754,7 +775,7 @@ const UI = {
     if (this.tab === 99) {
       const n = Object.keys(S.art).length;
       h += `<p class="lead">${n ? `${n} of ${RELICS.length} things from the old ferry. They go to the museum; you keep the drawings.` : "Things from the old ferry lie in the weed at the bottom out here. Look for a glint, row over it, let the line down beside it and wait."}</p><div class="grid">${RELICS.map((r) => `<div class="fishb" data-r="${r.id}"><canvas></canvas><b>${S.art[r.id] ? r.name : "Not yet found"}</b><span>${S.art[r.id] ? r.note : r.w < S.open ? `${WATERS[r.w].name}, ${r.d0} to ${r.d1}&nbsp;m` : "Further along"}</span></div>`).join("")}</div>`;
-      B.innerHTML = h;
+      B.innerHTML = h + crossingGoals();
     } else {
       const L = FISH.filter((f) => f.w === this.tab);
       h += waterProgress(this.tab, L, this.progressOpen);
@@ -1045,25 +1066,19 @@ const UI = {
       view = (i) =>
         `<div class="view" aria-hidden="true"><canvas class="place" data-place="${i}"></canvas>${i === eye ? `<i class="peep" data-w="${i}"></i>` : ""}</div>`;
     B.innerHTML =
-      (next
-        ? `<p class="lead">Fill your sketchbook to reach new waters. You have ${n} of ${FISH.length} fish and ${fmt(S.coins)} coins.</p>`
-        : "") +
+      (next ? `<p class="lead">${n}/${FISH.length} sketched · ${fmt(S.coins)} coins</p>` : "") +
       WATERS.map((w, i) => {
         if (i > S.open)
           return `<div class="row"><div><h3>${w.name}</h3><p>After ${WATERS[i - 1].name}</p></div></div>`;
         const here = i === S.loc;
         if (i < S.open) {
-          const hint =
-            i === 7 && !S.cross && crossingReady() ? "Bring in the line and dim your lantern." : w.play;
-          return `<div class="row">${view(i)}<div><h3>${w.name}</h3><p>${w.text}</p>${hint ? `<p style="color:var(--ink)">${hint}</p>` : ""}${S.sights[i] === 1 ? `<p><i>${SIGHT[i][1]}</i></p>` : ""}<p>${seenIn(i)} of 8 sketched, ${w.floor} m deep</p></div><button class="buy ${here ? "" : "alt"}" ${here ? "disabled" : `data-s="${i}"`}>${here ? "You are here" : "Row there"}</button></div>`;
+          const total = FISH.filter((f) => f.w === i).length;
+          return `<div class="row">${view(i)}<div><h3>${w.name}</h3><p>${seenIn(i)}/${total} sketched · ${w.floor} m</p></div><button class="buy ${here ? "" : "alt"}" ${here ? "disabled" : `data-s="${i}"`}>${here ? "You are here" : "Row there"}</button></div>`;
         }
         const cost = fare(i),
-          state = !charted(i)
-            ? `Needs ${w.need} fish in your book. You have ${n}.`
-            : `${w.floor} m deep${cost ? "" : ". Your ticket covers the fare."}`;
-        return `<div class="row" id="next">${view(i)}<div><h3>${w.name}</h3><p>${w.text}</p><p>${state}</p></div><button class="buy" data-s="${i}" ${canPass(i) ? "" : "disabled"}>${cost ? fmt(cost) : "Row there"}</button></div>`;
+          count = !cost && charted(i) ? "Ticket" : `${Math.min(n, w.need)}/${w.need} to unlock`;
+        return `<div class="row" id="next">${view(i)}<div><h3>${w.name}</h3><p>${count} · ${w.floor} m</p></div><button class="buy" data-s="${i}" ${canPass(i) ? "" : "disabled"}>${cost ? fmt(cost) : "Row there"}</button></div>`;
       }).join("") +
-      crossingGoals() +
       (S.full2
         ? `<button class="wide alt" id="ch" style="margin-top:16px">Look at the route chart</button>`
         : "");
