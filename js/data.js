@@ -1201,7 +1201,7 @@ const FISH = [
     9,
     18,
     46,
-    { c: "#d9a765", b: "#f6dfae", f: "#a86e43", a: "#7d4d35" },
+    { c: "#eab263", b: "#fdeac2", f: "#c46a3c", a: "#7f3f2c" },
     "Round, golden and slightly burnt at the edges. Leaves crumbs.",
   ),
   F(
@@ -2038,7 +2038,7 @@ const MOON_NOTES = {
   window: "A light in a little window. I leaned over and somebody looked out.",
   petal: "I hummed a few bars. The pale fins opened one at a time.",
   geel: "All the stems bent with the tide except one white one. It bent the other way.",
-  biscuit: "Dusted all over with sugar tonight. The crumbs shine as they sink.",
+  biscuit: "Dusted all over with sugar tonight. It shines with every step.",
   teacup: "A little cup of moonlight, emptied and filled with every beat.",
   lily: "The flower opened as the moon came up. Its island paddled quietly away.",
   skate: "Every vein in its wings stood out as it passed over the dark leaves.",

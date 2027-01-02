@@ -370,90 +370,116 @@ function drawSquid(c, k) {
 }
 
 /* ----- Biscuit Crab ----- */
-// A round biscuit with a crimped edge, and a bite out of one side of it
-const BAKED = (() => {
-  const points = [],
-    n = 26;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU,
-      b = ((i + 1) / n) * TAU,
-      mid = (a + b) / 2;
-    if (a > 0.62 && b < 1.36) continue;
-    points.push([a, mid, b]);
-  }
-  return points;
-})();
-const rimOf = (a, far) => [Math.cos(a) * 0.285 * far, 0.04 + Math.sin(a) * 0.195 * far];
-function biscuit(c) {
+// A golden crust over a cream belly. The crust ends in a gentle ripple, toasted along its edge.
+const RIPPLE = Array.from({ length: 45 }, (_, i) => {
+  const x = -0.33 + i * 0.015;
+  return [x, 0.083 - x * x * 0.42 + Math.cos(x * 70) * 0.007];
+});
+const HOLES = [
+  [-0.06, -0.11],
+  [0.06, -0.11],
+  [-0.17, -0.075],
+  [0.17, -0.075],
+  [0, -0.055],
+  [-0.115, -0.03],
+  [0.115, -0.03],
+  [-0.225, -0.015],
+  [0.225, -0.015],
+];
+const crabShell = (c) => {
   c.beginPath();
-  // it starts just after the bite and ends just before it
-  const from = BAKED.findIndex(([a], i) => i && a - BAKED[i - 1][2] > 0.1),
-    round = [...BAKED.slice(from), ...BAKED.slice(0, from)];
-  c.moveTo(...rimOf(round[0][0], 1));
-  for (const [, mid, b] of round) c.quadraticCurveTo(...rimOf(mid, 1.09), ...rimOf(b, 1));
-  // three small teeth
-  for (const [x, y, ex, ey] of [
-    [0.19, 0.105, 0.165, 0.145],
-    [0.13, 0.115, 0.115, 0.17],
-    [0.062, 0.16, ...rimOf(round[0][0], 1)],
-  ])
-    c.quadraticCurveTo(x, y, ex, ey);
+  c.moveTo(-0.315, 0.02);
+  c.bezierCurveTo(-0.3, -0.12, -0.16, -0.17, 0, -0.17);
+  c.bezierCurveTo(0.16, -0.17, 0.3, -0.12, 0.315, 0.02);
+  c.bezierCurveTo(0.27, 0.15, 0.15, 0.215, 0, 0.215);
+  c.bezierCurveTo(-0.15, 0.215, -0.27, 0.15, -0.315, 0.02);
   c.closePath();
+};
+const crust = (c, down) => {
+  c.beginPath();
+  c.moveTo(-0.33, -0.2);
+  for (const [x, y] of RIPPLE) c.lineTo(x, y + down);
+  c.lineTo(0.33, -0.2);
+  c.closePath();
+};
+// The two halves of a claw, pointing up, for the one on the right
+const palm = (c) => {
+  c.beginPath();
+  c.moveTo(-0.03, 0.085);
+  c.bezierCurveTo(0.09, 0.1, 0.15, -0.03, 0.045, -0.155);
+  c.quadraticCurveTo(0.045, -0.085, -0.005, -0.035);
+  c.lineTo(-0.06, 0.02);
+  c.quadraticCurveTo(-0.075, 0.07, -0.03, 0.085);
+  c.closePath();
+};
+const pincer = (c) => {
+  c.beginPath();
+  c.moveTo(-0.055, 0.045);
+  c.bezierCurveTo(-0.125, 0, -0.11, -0.1, -0.045, -0.14);
+  c.quadraticCurveTo(-0.045, -0.08, -0.002, -0.03);
+  c.quadraticCurveTo(-0.01, 0.03, -0.055, 0.045);
+  c.closePath();
+};
+// one of them, toasted at its tip
+function claw(c, k, shape) {
+  shape(c);
+  fill(c, k.C("f"));
+  if (k.flat) return;
+  c.save();
+  c.clip();
+  c.beginPath();
+  c.ellipse(0, -0.165, 0.12, 0.075, 0, 0, TAU);
+  fill(c, k.C("a"));
+  c.restore();
 }
 function drawCrab(c, k) {
   const { o, C, flat, t, gulp } = k,
-    s = Math.sin(t * 7);
-  // three legs to a side, with a pointed foot on each
-  c.beginPath();
+    s = Math.sin(t * 7),
+    // It snips now and then.
+    snip = Math.max(0, Math.sin(t * 2.3)) ** 6;
+  // three legs to a side, the back ones darker
   for (const m of [-1, 1])
     for (let i = 0; i < 3; i++) {
-      const step = Math.sin(t * 7 + i * 2 + m) * 0.025,
-        knee = [m * (0.375 + i * 0.012 - (i === 2) * 0.05), 0.0 + i * 0.078 + step],
-        foot = [m * (0.455 - i * 0.05), 0.205 + i * 0.038 + step];
-      limb(c, [[m * 0.2, 0.06 + i * 0.03], knee], (u) => 0.025 - u * 0.004);
-      limb(c, [knee, foot], (u) => 0.021 - u * 0.016);
+      const step = Math.sin(t * 7 + i * 2 + m) * 0.022;
+      c.beginPath();
+      limb(
+        c,
+        curve(
+          [m * 0.2, 0.05 + i * 0.045],
+          [m * (0.37 - i * 0.02), -0.045 + i * 0.07 + step],
+          [m * (0.455 - i * 0.04), 0.03 + i * 0.07 + step],
+          [m * (0.44 - i * 0.075), 0.2 + i * 0.05 + step],
+          12,
+        ),
+        (u) => 0.03 - u * 0.022,
+      );
+      fill(c, C("f"));
+      if (!flat && i < 2) wash(c, DARK, "", 0.16 - i * 0.08);
     }
-  fill(c, C("f"));
   for (const m of [-1, 1]) {
+    const lift = s * m * 0.012;
     c.beginPath();
     limb(
       c,
-      curve(
-        [m * 0.2, -0.02],
-        [m * 0.36, -0.03],
-        [m * 0.4, -0.08],
-        [m * 0.345, -0.16 + s * m * 0.012],
-        8,
-      ),
-      (u) => 0.024 + u * 0.006,
+      curve([m * 0.22, 0], [m * 0.35, 0.02], [m * 0.4, -0.05], [m * 0.355, -0.13 + lift], 8),
+      (u) => 0.03 - u * 0.004,
     );
     fill(c, C("f"));
-    // It snips now and then.
     c.save();
-    c.translate(m * 0.345, -0.2 + s * m * 0.012);
+    c.translate(m * 0.355, -0.2 + lift);
     c.scale(m, 1);
-    c.rotate(-0.12);
-    c.beginPath();
-    c.moveTo(-0.05, 0.05);
-    c.bezierCurveTo(-0.115, 0.01, -0.11, -0.11, -0.03, -0.142);
-    c.quadraticCurveTo(-0.045, -0.08, 0.0, -0.03);
-    c.lineTo(0.055, 0.03);
-    c.quadraticCurveTo(0.01, 0.075, -0.05, 0.05);
-    fill(c, C("f"));
+    c.rotate(-0.1);
+    claw(c, k, palm);
     if (!flat) {
       c.beginPath();
-      c.moveTo(-0.082, -0.01);
-      c.quadraticCurveTo(-0.088, -0.065, -0.058, -0.1);
-      thread(c, o.b, 0.013, 0.55);
+      c.moveTo(0.068, 0.02);
+      c.quadraticCurveTo(0.088, -0.02, 0.075, -0.06);
+      thread(c, o.b, 0.016, 0.6);
     }
-    c.translate(0.03, 0.02);
-    c.rotate(0.12 - gulp * 0.45 + 0.1);
-    c.beginPath();
-    c.moveTo(-0.045, 0.005);
-    c.quadraticCurveTo(-0.005, -0.045, 0.012, -0.125);
-    c.bezierCurveTo(0.075, -0.09, 0.075, -0.01, 0.025, 0.03);
-    c.closePath();
-    fill(c, C("f"));
+    c.translate(-0.03, 0.02);
+    c.rotate(-0.06 - gulp * 0.4 - snip * 0.25);
+    c.translate(0.03, -0.02);
+    claw(c, k, pincer);
     c.restore();
   }
   // its eyes, up on stalks
@@ -462,77 +488,47 @@ function drawCrab(c, k) {
     limb(
       c,
       [
-        [m * 0.075, -0.08],
-        [m * 0.09, -0.21],
+        [m * 0.07, -0.08],
+        [m * 0.082, -0.2],
       ],
-      (u) => 0.017 - u * 0.005,
+      (u) => 0.024 - u * 0.006,
     );
   fill(c, C("f"));
-  biscuit(c);
-  fill(c, C("c"));
+  crabShell(c);
+  fill(c, C("b"));
   if (!flat) {
     c.save();
     c.clip();
-    // slightly burnt at the edges, in two steps
-    biscuit(c);
-    thread(c, o.f, 0.085, 0.28);
-    thread(c, o.f, 0.04, 0.5);
+    // shade along the bottom of its belly
     c.beginPath();
-    c.ellipse(-0.045, -0.02, 0.17, 0.085, -0.12, 0, TAU);
-    wash(c, k, "b", 0.6);
+    c.rect(-0.4, -0.3, 0.8, 0.6);
+    c.ellipse(0, -0.02, 0.33, 0.205, 0, 0, TAU, true);
+    wash(c, k, "f", 0.22);
+    crust(c, 0.018);
+    fill(c, C("f"));
+    crust(c, -0.012);
+    fill(c, C("c"));
     c.restore();
-    // a ring pressed into it, and holes in rows
-    const hole = k.vary(0.0125, 0.008, 0.021),
-      gone = k.count(9, 0, 8);
+    // Holes pricked in the crust. Some crabs are one short.
+    const hole = k.vary(0.0125, 0.0105, 0.0155),
+      gone = k.count(-1, 0, HOLES.length + 5);
     c.beginPath();
-    for (const [x, y] of [
-      [-0.075, -0.065],
-      [0.0, -0.075],
-      [0.075, -0.065],
-      [-0.15, -0.012],
-      [0.15, -0.012],
-      [-0.195, 0.055],
-      [0.195, 0.045],
-      [-0.165, 0.12],
-      [-0.095, 0.168],
-    ].filter((_, i) => i !== gone && i !== gone + 4))
-      oval(c, x + k.off(0.011), y + k.off(0.009), hole);
-    wash(c, k, "a", 0.9);
-    // sugar on top
+    HOLES.forEach(([x, y], i) => {
+      if (i !== gone) oval(c, x + k.off(0.008), y + k.off(0.007), hole, hole * 0.85);
+    });
+    wash(c, k, "a", 1);
     c.beginPath();
-    for (const [sx, sy, lie] of [
-      [-0.11, -0.04, 0.5],
-      [0.04, -0.035, -0.6],
-      [-0.03, -0.045, 1.2],
-      [0.115, 0.0, 0.2],
-      [-0.2, 0.0, -0.3],
-      [0.11, -0.05, 0.9],
-    ]) {
-      const x = sx + k.off(0.025),
-        y = sy + k.off(0.018),
-        a = lie + k.off(1.5);
-      c.moveTo(x - Math.cos(a) * 0.009, y - Math.sin(a) * 0.009);
-      c.lineTo(x + Math.cos(a) * 0.009, y + Math.sin(a) * 0.009);
-    }
-    thread(c, "#fffdf0", 0.009, 0.9);
-    grin(c, k, -0.01, 0.075, 0.042, 0.042);
+    c.moveTo(-0.235, -0.085);
+    c.quadraticCurveTo(-0.19, -0.13, -0.125, -0.143);
+    thread(c, "#fffdf0", 0.02, 0.6);
+    grin(c, k, 0, 0.136, 0.036, 0.036);
     blush(c, k, "f", [
-      [-0.09, 0.062],
-      [0.07, 0.062],
+      [-0.095, 0.14],
+      [0.095, 0.14],
     ]);
-    // It leaves crumbs.
-    c.beginPath();
-    for (const [i, x, y, r] of [
-      [0, 0.15, 0.225, 0.014],
-      [1, 0.195, 0.268, 0.009],
-      [2, 0.105, 0.285, 0.01],
-      [3, 0.16, 0.32, 0.007],
-    ])
-      oval(c, x, y + Math.sin(t * 2 + i) * 0.006, r, r * 0.8, i);
-    wash(c, k, "c", 1);
   }
-  k.eye(-0.09, -0.22, 0.038);
-  k.eye(0.09, -0.22, 0.038);
+  k.eye(-0.085, -0.215, 0.044);
+  k.eye(0.085, -0.215, 0.044);
 }
 
 /* ----- Keyhole Octopus ----- */

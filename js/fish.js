@@ -1260,7 +1260,7 @@ function fitFish(f, w, h, scale = 1) {
       ? 2 * (f.o.h + (ABOVE[f.o.fine || f.o.dors] || 0.09)) + 0.03
       : tall
         ? 1
-        : { naut: 0.86, turtle: f.o.bell ? 0.88 : 0.74 }[f.form] || 0.62,
+        : { naut: 0.86, crab: 0.74, turtle: f.o.bell ? 0.88 : 0.74 }[f.form] || 0.62,
     // a veil or a train reaches well past the usual tail
     veil = f.o.tail === "veil" ? 1.38 : 1,
     train = f.o.fine === "ice" ? 1.14 : 1,
@@ -1269,7 +1269,7 @@ function fitFish(f, w, h, scale = 1) {
   return {
     L,
     x: tall || f.form === "ray" ? 0 : L * (0.02 + (veil * train - 1) / 2),
-    y: f.form === "turtle" ? L * (f.o.bell ? 0.02 : -0.02) : 0,
+    y: L * ({ crab: 0.02, turtle: f.o.bell ? 0.02 : -0.02 }[f.form] || 0),
   };
 }
 // A moonlit fish is drawn a little smaller, so that the light around it is not cut off.
