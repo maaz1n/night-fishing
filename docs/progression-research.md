@@ -1,6 +1,6 @@
 # A reason to come back after two minutes
 
-The first stage is in the game. The second stage is a design idea.
+The first stage is in the game. The second stage has a [design and standalone prototype](village.md).
 
 **Start with the return screen and the catch card.** Help players remember where they were going and see what the fish they just caught contributed. A later experiment could give players a home in Lantern Cove that grows with their fishing trips.
 
@@ -44,6 +44,8 @@ Waters keeps compact counts. Fishing techniques live under **Sketches → Water 
 Ordinary repeat catches show how close the next study is. First catches, completed studies and helpful museum requests keep their own moment. No extra tap.
 
 ## Possible second stage — a home on the shore
+
+[Try a midnight supper](lantern-cove.html) or read the [village design](village.md).
 
 Start small. The fisherman has a leaky boat and a place on the pier. What if the empty cottage above the pier slowly became home? A few trips could mend the steps and light the window. Then the player could choose a little garden or a desk for their sketches. The cat might sleep on the sill. The changes would be visible from the boat.
 
