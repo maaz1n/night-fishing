@@ -216,7 +216,7 @@ test("no other way of fishing brings them, except moonlit to a bare hook", () =>
   }
 });
 
-test("the sketchbook, the card and Gear speak of them once there is something to say", () => {
+test("the sketchbook reveals the bare-hook clue, then shows both discoveries in one grid", () => {
   const s = start(BREAM, 1, false),
     page = () => {
       G.mode = "idle";
@@ -227,14 +227,24 @@ test("the sketchbook, the card and Gear speak of them once there is something to
       return html;
     };
   const had = page();
-  assert.ok(!/fish of the day/i.test(had));
+  assert.match(had, /data-h="lion"/);
+  assert.doesNotMatch(had, /daybreak|Bare hook/);
+  assert.ok(!had.includes(BREAM.clue));
   sketch(HIDDEN[5]);
   const open = page();
-  assert.match(open, /fish of the day/i);
+  assert.match(open, /data-f="lion".*data-h="daybreak"/s);
+  assert.match(open, /Discoveries · all waters<b>1 \/ 10/);
   assert.ok(open.includes(BREAM.clue) && open.includes("Bare hook"));
   assert.ok(!open.includes(BREAM.name));
   sketch(BREAM);
-  assert.ok(page().includes(BREAM.name));
+  const both = page();
+  assert.match(both, /Discoveries · all waters<b>2 \/ 10/);
+  assert.match(both, /Water progress<\/b><span>0 \/ 23/);
+  assert.equal(both.match(/class="hid-rule"/g).length, 1);
+  assert.match(both, /Discoveries<\/span><\/h3><div class="grid"><button class="fishb" data-f="lion".*?<\/button><button class="fishb" data-f="daybreak"/s);
+  assert.ok(both.includes(BREAM.name));
+  assert.doesNotMatch(both, /hid-mystery|fish of the day/i);
+  assert.equal(s.sp.daybreak.w, 1);
   assert.equal(s.sp.midnight, undefined);
 });
 

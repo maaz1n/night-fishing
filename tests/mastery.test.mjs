@@ -387,7 +387,7 @@ test("a catch with some news is held up with one headline, and any other is not"
   assert.deepEqual([newsOf(first).tag, newsOf(first).sub, newsOf(first).was], ["New in your sketchbook", "", 0]);
   const both = newsOf({ ...first, trophy: true });
   assert.deepEqual([both.tag, both.sub], ["First trophy of its kind", "New in your sketchbook"]);
-  assert.equal(newsOf({ ...first, f: HIDDEN[0] }).tag, "Hidden discovery");
+  for (const f of [HIDDEN[0], BY.daybreak, BY.midnight]) assert.equal(newsOf({ ...first, f }).tag, "New discovery");
   // the very first catch has a card of its own
   S.caught = 1;
   assert.equal(newsOf(first), null);

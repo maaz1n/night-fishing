@@ -248,8 +248,8 @@ test("a hidden catch is new to the book, says so, and pays half as much again as
   assert.ok(Math.abs(hidden.bonus - rare.bonus * 1.5) <= 1);
   assert.deepEqual(s.sp.mirror, { n: 1, best: Math.round(22 + 24 * 0.5), w: 0 });
   UI.card(hidden);
-  assert.match(element("card").innerHTML, /Hidden discovery/);
-  assert.match(element("card").innerHTML, /class="kindh">Hidden/);
+  assert.match(element("card").innerHTML, /New discovery/);
+  assert.match(element("card").innerHTML, /class="kindh">Discovery/);
   UI.close();
 });
 

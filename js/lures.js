@@ -154,11 +154,11 @@ function hiddenPrize() {
   const g = S.aquarium.gifts;
   if (hiddenFound() >= 6 && !g.includes(CHEST)) {
     g.push(CHEST);
-    return { chest: true, name: "Treasure chest", text: "Six hidden kinds found. A chest for one of your exhibits, under Ornaments at the museum." };
+    return { chest: true, name: "Treasure chest", text: "Six discoveries with lures. A chest for one of your exhibits, under Ornaments at the museum." };
   }
   if (DAYLIGHT.every((f) => S.sp[f.id]) && !g.includes(SUNDIAL)) {
     g.push(SUNDIAL);
-    return { sundial: true, name: "Sundial", text: "Both fish of the day found. A sundial for one of your exhibits, under Ornaments at the museum." };
+    return { sundial: true, name: "Sundial", text: "You found both the Daybreak Bream and the Midnight Sunfin. A sundial for one of your exhibits, under Ornaments at the museum." };
   }
   return null;
 }

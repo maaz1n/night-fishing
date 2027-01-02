@@ -2,7 +2,7 @@
 
 Moonlit, Journal and Myths each get an illustrated bookmark as they open. A dot marks new pages and the count stays visible. Finds stays beside the water tabs.
 
-Open **Water progress** for a breakdown of the marks, the reward, optional clean catches and the museum count for that water. It stays open when changing waters or coming back from a sketch. Each fish’s own page says where it is on display.
+Open **Water progress** for a breakdown of the marks, the reward, optional clean catches and the museum count for that water. The **Discoveries · all waters** row counts the ten extra fish across the whole sketchbook. Water progress stays open when changing waters or coming back from a sketch. Each fish’s own page says where it is on display.
 
 Each kind in the sketchbook has three marks to earn, in any order. Nothing in the story, the waters or the museum needs them.
 
@@ -37,7 +37,7 @@ The rules are `gradeOf` and `sizePay` in `js/mastery.js`.
 
 A catch with some news is held up before its card: it comes close, a line measures it, and a paper tag says the biggest piece of news. It stays for about 4 seconds, 3 of them with the tag up, or until a tap. Every other catch goes straight to its card.
 
-- The news is a new kind, a first trophy, a first moonlit sketch, or a new longest one from the fourth catch of a kind on. There is one headline. If more than one of these is true, a first trophy comes before the rest, except for a new hidden kind or myth.
+- The news is a new kind, a first trophy, a first moonlit sketch, or a new longest one from the fourth catch of a kind on. There is one headline. If more than one of these is true, a first trophy comes before the rest, except for a new discovery or myth.
 - The line passes a mark for the longest one before it and takes its color there.
 - The win notes play as the tag lands, with two high ones after them for a first trophy or a new longest one. The coins are paid and saved before any of it.
 - A tap goes to the card once the fish has been swung in. Before that it is most likely left over from reeling, and does nothing. With reduced motion, and for the very first catch, there is only the card. The card does not mention a new longest one.
@@ -48,8 +48,8 @@ This is `js/reveal.js`. `newsOf` decides what is news.
 
 Moonlit sketches have a book of their own, at the top of Sketches once Glass Lake is open, which is when moonlit fish start to come. It has a page for each water.
 
-- It holds the 56 ordinary kinds. The hidden kind is under the others once it has been sketched, and is counted apart. Legends are not in it.
-- A kind drawn but not yet caught moonlit shows a stronger outline and its depth, or its lure if it is hidden. Moonlit fish only come from kinds already sketched, so the rest have faint outlines and say to sketch them first.
+- It holds the 56 ordinary kinds. Discoveries appear together below them once sketched in the regular book. The moonlit count for all ten discoveries is separate. Legends are not in it.
+- A kind drawn but not yet caught moonlit shows a stronger outline and its depth, or its lure or bare hook for a discovery. Moonlit fish only come from kinds already sketched, so the rest have faint outlines and say to sketch them first.
 - It is another view of `m` in the save, so older saves have it filled in already. `mw` is 0 until the player opens that fish's moonlit sketch, then 1. Older ones have no `mw` and are not marked new.
 - The book opens at the first new sketch. A dot marks each water with unread sketches. Looking through a water leaves these marks in place until the individual sketches have been opened.
 - Each moonlit fish has a note of its own. The arrow in the header and the button at the foot of the page both return to where the player left off.
@@ -65,7 +65,7 @@ A fourth mark, kept apart from the other three. It is for landing a kind with a 
 - Steady hand: the line was in the green for at least 55% of the fight. Leaps do not count, and nor does waiting for the turtle in Moonflower Bay to come out of its shell and taking up the line again.
 - Good read: the right answer to the fish for at least 80% of the time it was making a move, with more than 0.8 seconds of moves.
 
-`c` in the save counts them for each kind. Older saves start with none, because the game did not record it before. It does not count toward finishing a water or toward **Every mark on all eight** hidden kinds, so nothing already finished opens again.
+`c` in the save counts them for each kind. Older saves start with none, because the game did not record it before. It does not count toward finishing a water or toward the Celestial trim reward for discoveries made with lures, so nothing already finished opens again.
 
 With a simulated player on Normal, one who reacts in a quarter of a second makes a clean catch about 87% of the time, and one who takes 0.4 seconds about 38%. Small fish hooked near the surface can come in before they have made enough moves.
 
@@ -75,4 +75,4 @@ All the marks in a water earn coins, 1,400 times what the water multiplies price
 
 The rules are in `js/mastery.js`, the glasses are in `DECOR` in `js/data.js`, and their colours are in `LAMP` in `js/boat-art.js`, which also draws every lantern and most of the boat's trims.
 
-The hidden kinds have the same three marks, shown under each water, but they do not count toward finishing it. See [lures.md](lures.md). The myths have a book of their own. See [myths.md](myths.md).
+Each water has one **Discoveries** section below its eight regular fish. Discoveries earn the same three marks without affecting water completion. See [lures.md](lures.md). The myths have a book of their own. See [myths.md](myths.md).

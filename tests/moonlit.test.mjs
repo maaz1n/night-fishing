@@ -124,15 +124,26 @@ test("a moonlit sketch goes back to the page it was opened from", () => {
   UI.close();
 });
 
-test("a hidden kind is in the moonlit book once sketched, and counted apart", () => {
+test("discoveries enter the moonlit book once sketched and share one grid and count", () => {
   S.open = 3;
   const hf = HIDDEN.find((f) => f.w === 0),
     html = () => (UI.show("moonlit"), UI.close(), element("body").innerHTML);
-  assert.ok(!html().includes("Hidden discovery"));
+  assert.doesNotMatch(html(), /Discoveries/);
   page(hf, { m: 0 });
   assert.match(html(), new RegExp(`${hf.name}</b><span>Comes to the`));
   S.sp[hf.id].m = 1;
-  assert.match(html(), /0 of 56 fish drawn by moonlight, and 1 of 8 hidden kinds/);
+  assert.match(html(), /0 of 56 fish drawn by moonlight, and 1 of 10 discoveries/);
+  S.open = 6;
+  UI.tab = 5;
+  page(BY.lion);
+  assert.doesNotMatch(html(), /daybreak/);
+  page(BY.daybreak, { m: 0 });
+  const pair = html();
+  assert.equal(pair.match(/class="hid-rule"/g).length, 1);
+  assert.match(pair, /Discoveries<\/span>.*data-pale="lion".*data-pale="daybreak".*Comes to the bare hook/s);
+  assert.match(pair, /2 of 10 discoveries/);
+  S.sp.daybreak.m = 1;
+  assert.match(html(), /0 of 56 fish drawn by moonlight, and 3 of 10 discoveries/);
 });
 
 test("the sketchbook comes back to where it was after looking at a fish", () => {

@@ -1697,8 +1697,10 @@ const MYTHS = [
     { myth: true, pays: 2.5, wants: "It was this big. No, bigger.", lives: "Just off the end of the line" },
   ),
 ];
+// One collection in the sketchbooks. Each fishing method still has its own rewards.
+const DISCOVERIES = [...HIDDEN, ...DAYLIGHT];
 const BY = {};
-[...FISH, ...HIDDEN, ...DAYLIGHT, ...MYTHS].forEach((f) => (BY[f.id] = f));
+[...FISH, ...DISCOVERIES, ...MYTHS].forEach((f) => (BY[f.id] = f));
 // How each kind behaves on the line. seq: moves in order, gap: rest after the sequence, in: rest between its moves, len: how long moves last, sway: how far it swims about, slips: how many slips it takes on Hard if not the usual number
 // run: takes line, let go. rush: swims at you, reel. dig: holds on, keep steady tension until it comes loose. puff: swells, wait. beat: pulls in time. twist: jerks the line, short taps.
 const FIGHT = {
@@ -2301,10 +2303,10 @@ const DECOR = [
     ["Aurora glass", "Green, and not only green."],
   ].map(([name, text], w) => ({ id: "glass" + w, slot: "lamp", name, gift: 1, book: w, text })),
   // For hidden discoveries. hidden: how many it takes, or "marks" for every mark on all eight
-  { id: "pearl", slot: "paint", name: "Mother-of-pearl paint", gift: 1, hidden: 2, text: "Two hidden kinds found. Pink in one light, green in the next." },
-  { id: "stars", slot: "lamp", name: "Constellation lantern", gift: 1, hidden: 4, text: "Four hidden kinds found. Pricked all over with tiny holes." },
-  { id: "gold", slot: "rod", name: "Golden rod", gift: 1, hidden: 8, text: "All eight hidden kinds found. The museum had it made." },
-  { id: "celest", slot: "trim", name: "Celestial trim", gift: 1, hidden: "marks", text: "Every mark on every hidden kind. Little stars from bow to stern." },
+  { id: "pearl", slot: "paint", name: "Mother-of-pearl paint", gift: 1, hidden: 2, text: "Two discoveries with lures. Pink in one light, green in the next." },
+  { id: "stars", slot: "lamp", name: "Constellation lantern", gift: 1, hidden: 4, text: "Four discoveries with lures. Pricked all over with tiny holes." },
+  { id: "gold", slot: "rod", name: "Golden rod", gift: 1, hidden: 8, text: "A discovery with each of the eight lures. The museum had it made." },
+  { id: "celest", slot: "trim", name: "Celestial trim", gift: 1, hidden: "marks", text: "Every mark on all eight discoveries made with lures. Little stars from bow to stern." },
 ];
 /* Lures: one on the line at a time, kept for good once bought, and good in any water. Each one
    favours some fish over others and is the only way to meet one hidden kind (see HIDDEN). w: the
@@ -2383,7 +2385,7 @@ const TOOLS = [
     slot: "sonar",
     name: "Brass sounder",
     cost: 4000,
-    text: "Shows what is swimming at every depth. Gold marks are kinds you have not sketched, and violet ones are hidden kinds.",
+    text: "Shows what is swimming at every depth. Gold marks are kinds you have not sketched, and violet ones are discoveries.",
   },
   {
     id: "sinker",
@@ -2430,6 +2432,7 @@ export {
   LURES,
   HIDDEN,
   DAYLIGHT,
+  DISCOVERIES,
   MYTHS,
   ODD,
   WX,

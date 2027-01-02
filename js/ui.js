@@ -1,7 +1,7 @@
 import { shop, canUpgrade } from "./gear.js";
-import { unseen, hiddenIn, hiddenFound, lureFor, hiddenPrize, useLure, owned as lureOwned, paintLure } from "./lures.js";
+import { unseen, lureFor, hiddenPrize, useLure, owned as lureOwned, paintLure } from "./lures.js";
 import { clueTo, HABITS } from "./habits.js";
-import { dayIn, dayOpen } from "./daylight.js";
+import { dayOpen } from "./daylight.js";
 import { museum, posterNote, catchNote, catchActions, chooseTank, firstTime } from "./museum.js";
 import { HOLD, keep, specimen, unlocked, tankName, newStars, claimable, wanted } from "./aquarium.js";
 import { askShort, askWhere } from "./visitors.js";
@@ -36,7 +36,7 @@ import {
   LINE,
   DECOR,
   WXN,
-  HIDDEN,
+  DISCOVERIES,
   MYTHS,
   LURES,
 } from "./data.js";
@@ -120,6 +120,7 @@ function waterProgress(w, fish, open) {
       ? `Finished. Your ${glass.name.toLowerCase()} is with your boat things, under Gear.`
       : `Earn all ${total} marks for ${fmt(coins)} coins and ${glass.name.toLowerCase()} for your lantern.`}</p>
     ${line("clean", "Clean catches · optional", cleanIn(w), fish.length)}
+    ${line(null, "Discoveries · all waters", DISCOVERIES.filter((f) => S.sp[f.id]).length, DISCOVERIES.length)}
     ${S.aquarium.serial ? line(null, "On display at the museum", fish.filter((f) => home(f.id)).length, fish.length) : ""}
   </details>`;
 }
@@ -136,7 +137,7 @@ function pageBack(button, go) {
   back.onclick = button.onclick = go;
   back.focus({ preventScroll: true });
 }
-const kindOf = (f) => (f.day ? "Fish of the day" : f.hid ? "Hidden" : f.myth ? "Myth" : RAR[f.r]);
+const kindOf = (f) => (f.hid ? "Discovery" : f.myth ? "Myth" : RAR[f.r]);
 // The depth of a kind with a habit is something to find out.
 const livesAt = (f) =>
   (f.myth ? f.lives : WATERS[f.w].name) +
@@ -157,29 +158,26 @@ const hooks = () =>
   `<h2 class="sec">Your hooks</h2>${S.one.hooks.map(({ w, at }) => `<article class="sent"><h3>${WATERS[w].name}</h3><p>${day(at)}</p></article>`).join("")}<article class="sent"><h3>A feathered one, in its back</h3><p>${FLY}</p></article><p class="lead">You offered to take them out. It wouldn’t hear of it.</p>`;
 // How many of them it has, on its empty place in the book
 const KEEPS = ["", "It has one of your hooks.", "It has two of your hooks.", "It has all three of your hooks."];
-// A water's hidden kind, under the other eight. It says more as the water's page fills, and once
-// its lure is in the tackle box. Once it is sketched there may be a fish of the day under that, which says
-// all there is to say at once.
-const secretIn = (w) => [hiddenIn(w), dayIn(w)].filter((f) => f && (!f.day || dayOpen(f)));
-function hiddenEntry(f) {
-  const e = S.sp[f.id],
-    l = lureFor(f),
+// A bare-hook clue appears only after the first discovery in its water.
+const discoveriesIn = (w) => DISCOVERIES.filter((f) => f.w === w && (!f.day || dayOpen(f)));
+function discoverySection(fish, entry) {
+  if (!fish.length) return "";
+  return `<h3 class="hid-rule"><span>Discoveries</span></h3><div class="grid">${fish.map(entry).join("")}</div>`;
+}
+function discoveryClue(f) {
+  const l = lureFor(f),
     clue = f.day || seenIn(f.w) >= 4,
-    lure = f.day || lureOwned(l),
-    n = hiddenFound(),
-    heading = `<h3 class="hid-rule"><span>${f.day ? "A fish of the day" : `Hidden discovery${n ? ` · ${n} of ${HIDDEN.length}` : ""}`}</span></h3>`;
-  if (e)
-    return `${heading}<div class="grid"><button class="fishb hid" data-f="${f.id}"><canvas></canvas><b>${f.name}</b>${marks(f)}<span>${e.w ? "" : "New. "}${e.best} cm best</span></button></div>`;
-  return `${heading}<div class="hid-mystery"><canvas data-h="${f.id}" aria-hidden="true"></canvas><p class="prose">${f.hint}</p><dl><div><dt>Lure</dt><dd>${lure ? `<canvas data-lure="${l.id}" aria-hidden="true"></canvas>${l.name}` : "Not known"}</dd></div><div><dt>Depth</dt><dd>${clue ? `${f.d0} to ${f.d1} m` : "Not known"}</dd></div></dl><p class="${clue ? "prose" : "lead"}">${clue ? f.clue : "Sketch four kinds here for a clue."}</p></div>`;
+    lure = f.day || lureOwned(l);
+  return `<div class="hid-mystery"><canvas data-h="${f.id}" aria-hidden="true"></canvas><p class="prose">${f.hint}</p><dl><div><dt>Lure</dt><dd>${lure ? `<canvas data-lure="${l.id}" aria-hidden="true"></canvas>${l.name}` : "Not known"}</dd></div><div><dt>Depth</dt><dd>${clue ? `${f.d0} to ${f.d1} m` : "Not known"}</dd></div></dl><p class="${clue ? "prose" : "lead"}">${clue ? f.clue : "Sketch four kinds here for a clue."}</p></div>`;
 }
 // What the museum sends for hidden discoveries
 const FOUND = {
   pearl: "Two kinds nobody had drawn before. The museum's painter borrowed your sketches for a week and gave them back with a tin of paint that will not keep to one colour.",
-  stars: "Four hidden kinds. The museum's lamp maker pricked a lantern all over with tiny holes, one for every star she could see from the roof.",
-  chest: "Six hidden kinds. Somebody found an old sea chest in the museum's stores and thought the fish might like something to hide in.",
+  stars: "Four discoveries with lures. The museum's lamp maker pricked a lantern all over with tiny holes, one for every star she could see from the roof.",
+  chest: "Six discoveries with lures. Somebody found an old sea chest in the museum's stores and thought the fish might like something to hide in.",
   sundial: "One fish that is up too early, and one that never goes to bed. The museum had a sundial nobody could find a use for at night. Somebody thought of your sketches.",
-  gold: "You found all eight hidden kinds. Your sketches have a room of their own at the museum. The sign over the door says “Look closer.”",
-  celest: "Every mark on every hidden kind. Somebody at the museum sat up for three nights sewing little stars onto a length of rope.",
+  gold: "You made a discovery with every lure. Your sketches have a room of their own at the museum. The sign over the door says “Look closer.”",
+  celest: "Every mark on all eight discoveries made with lures. Somebody at the museum sat up for three nights sewing little stars onto a length of rope.",
 };
 function crossingGoals() {
   if (S.open <= CH2 || crossingReady()) return "";
@@ -590,8 +588,7 @@ const UI = {
       total = fmt(e.pay + e.bonus),
       tags = [];
     const p = specimen(f, e.cm, e.q, e.weather);
-    if (e.isNew && f.day) tags.push("A fish of the day");
-    else if (e.isNew && f.hid) tags.push("Hidden discovery");
+    if (e.isNew && f.hid) tags.push("New discovery");
     else if (e.isNew && f.myth) tags.push("A myth for your sketchbook");
     else if (e.isNew) tags.push(first ? "Your first sketch" : "New in your sketchbook");
     else if (e.litNew) tags.push("First moonlit sketch of its kind");
@@ -761,13 +758,15 @@ const UI = {
     } else {
       const L = FISH.filter((f) => f.w === this.tab);
       h += waterProgress(this.tab, L, this.progressOpen);
-      h += `<div class="grid">${L.map((f) => {
+      const entry = (f) => {
         const e = S.sp[f.id];
+        if (!e && f.hid) return discoveryClue(f);
         return `<button class="fishb" data-f="${f.id}"><canvas></canvas><b>${e ? f.name : "Not yet seen"}</b>${e ? marks(f) : ""}<span>${e ? (e.w ? "" : "New. ") + `${e.best} cm best` : f.r === 3 ? `Rises with ${WXN[WATERS[f.w].legend]}` : clueTo(f)?.short || `${f.d0} to ${f.d1} m`}</span></button>`;
-      }).join("")}</div>`;
-      const secret = secretIn(this.tab);
-      h += secret.map(hiddenEntry).join("");
-      L.push(...secret);
+      };
+      const discoveries = discoveriesIn(this.tab);
+      h += `<div class="grid">${L.map(entry).join("")}</div>`;
+      h += discoverySection(discoveries, entry);
+      L.push(...discoveries);
       B.innerHTML = h;
       const details = B.querySelector(".water-progress");
       details.ontoggle = () => {
@@ -870,7 +869,7 @@ const UI = {
     if (first && unread.length) this.tab = unread[0].w;
     if (!(this.tab < S.open)) this.tab = S.loc;
     const L = PALE.filter((f) => f.w === this.tab),
-      hn = paleSeen(HIDDEN),
+      hn = paleSeen(DISCOVERIES),
       n = paleSeen(L),
       entry = (f) => {
         const e = S.sp[f.id],
@@ -879,11 +878,11 @@ const UI = {
           return `<button class="fishb" data-f="${f.id}">${art}<b>${f.name}</b><span>${e.mw === 0 ? '<strong class="fresh">New</strong> ' : ""}Caught ${times(e.m)}${paleHome(f.id) ? " · On display" : ""}</span></button>`;
         return `<div class="fishb blank${e ? " sketched" : ""}">${art}<b>${e ? f.name : "Not yet seen"}</b><span>${e ? (f.hid ? `Comes to the ${lureFor(f).name.toLowerCase()}` : `${f.d0} to ${f.d1} m`) : "Sketch it first"}</span></div>`;
       };
-    B.innerHTML = `<p class="lead">${paleSeen()} of ${PALE.length} fish drawn by moonlight${hn ? `, and ${hn} of ${HIDDEN.length} hidden kinds` : ""}. Now and then a pale one swims by, and a message says how deep.</p>${tabRow(
+    B.innerHTML = `<p class="lead">${paleSeen()} of ${PALE.length} fish drawn by moonlight${hn ? `, and ${hn} of ${DISCOVERIES.length} discoveries` : ""}. Now and then a pale one swims by, and a message says how deep.</p>${tabRow(
       WATERS.slice(0, S.open).map((w, i) => [i, w.name, unread.some((f) => f.w === i)]),
       this.tab,
     )}<div class="tally"><span>${mark("moonlit", n === L.length)}${MARKS.moonlit} <b>${n}/${L.length}</b></span></div><div class="grid">${L.map(entry).join("")}</div>${
-      secretIn(this.tab).filter((f) => S.sp[f.id]).map((f) => `<h3 class="hid-rule"><span>${f.day ? "A fish of the day" : "Hidden discovery"}</span></h3><div class="grid">${entry(f)}</div>`).join("")
+      discoverySection(discoveriesIn(this.tab).filter((f) => S.sp[f.id]), entry)
     }<p class="lead" style="margin:16px 0 0">Legends never come up moonlit.</p><button class="wide alt" id="toBook" style="margin-top:18px">Back to sketchbook</button>`;
     B.querySelectorAll("button.fishb").forEach(
       (b) =>
@@ -1105,7 +1104,7 @@ const UI = {
     const id = d.chest ? "chest" : d.sundial ? "sundial" : d.id,
       // one for the museum, and not for the boat
       away = d.chest || d.sundial;
-    $("sh").textContent = d.sundial ? "Day and night" : d.hidden === 8 ? "Look closer" : "Hidden discoveries";
+    $("sh").textContent = d.sundial ? "Day and night" : d.hidden === 8 ? "Look closer" : "Discoveries";
     B.innerHTML = `<p class="prose">${FOUND[id]}</p><p class="tip"><b>${d.name}</b>${d.text}${away ? "" : " It is with your boat things, under Gear."}</p><div class="lfoot">${away ? '<button class="wide">Back to the water</button>' : '<button class="wide alt">Later</button><button class="wide">Use it now</button>'}</div>`;
     const [later, use] = B.querySelectorAll("button");
     later.onclick = () => this.close();

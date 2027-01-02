@@ -161,7 +161,7 @@ export const requests = [
   ],
   [
     "Hidden wonders",
-    "Show two different hidden kinds together.",
+    "Show two different discoveries together.",
     1500,
     (fs) => kinds(fs.filter((p) => BY[p.id].hid)) >= 2,
   ],

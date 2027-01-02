@@ -875,7 +875,7 @@ button:focus-visible {
   font-size: 14.5px;
   color: var(--soft);
 }
-/* A water's hidden kind, under the other eight */
+/* Discoveries share a row once both have been sketched. */
 .hid-rule {
   display: flex;
   align-items: center;
@@ -891,10 +891,19 @@ button:focus-visible {
   flex: 1;
   border-top: 1.5px dashed #b49ac0;
 }
-.fishb.hid b {
+.hid-rule + .grid .fishb:only-child,
+.hid-rule + .grid .fishb:has(+ .hid-mystery) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(100%, 220px);
+}
+.hid-rule + .grid .fishb b {
+  /* Keep marks level when only one name wraps. */
+  flex: 1;
   color: #5b2a6a;
 }
 .hid-mystery {
+  grid-column: 1 / -1;
   text-align: center;
 }
 .hid-mystery > canvas {
@@ -1069,7 +1078,7 @@ button:focus-visible {
   padding-bottom: 12px;
 }
 .water-progress + .grid .fishb,
-.hid-rule + .grid button.fishb {
+.hid-rule + .grid .fishb {
   display: flex;
   flex-direction: column;
   align-items: center;
