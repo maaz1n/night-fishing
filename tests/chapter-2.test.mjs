@@ -36,6 +36,8 @@ const art = await import("../js/voyage-art.js");
 const { render } = await import("../js/render.js");
 const { seenIn, seen, rng, calm, complete } = await import("../js/util.js");
 const { routeReady } = voyage;
+const { RELICS, RBY } = await import("../js/relics.js");
+const { lay, LIFT, weedAt } = await import("../js/snags.js");
 const { finish, chapters, homecoming } = await import("../js/intro.js");
 element("strip").children = ["p0", "p1", "p2", "p3"].map(element);
 const { FISH, BY, WATERS } = await import("../js/data.js");
@@ -253,7 +255,7 @@ test("special fish stay on approach through a discovery and overlapping weed", (
       fish[flag] = true;
       G.hook = d; // it notices the hook where it is going to be used
       game.lureIn(fish);
-      G.relic = { id: "r_coins", d, l: 10, s: 1, x: G.hk + 13 };
+      G.relic = { id: "r_coins", d, l: 10, x: G.hk + 13 };
       trigger(w, d);
       tick(180);
       assert.equal(G.cur, fish);
@@ -266,33 +268,203 @@ test("special fish stay on approach through a discovery and overlapping weed", (
   }
 });
 
-test("a dropped find stays within reach and requires another move to hook", () => {
+test("a dropped find sinks back where it lay and requires another move to hook", () => {
   for (const d of [7, 39.4]) {
     start();
     sail(5);
     G.at = 1; // out in deep water
     G.mode = "wait";
     G.hook = d;
-    G.relic = { id: "r_punch", d, l: 110, s: 1, x: G.hk + 13 };
+    const x = G.hk + 13;
+    G.relic = { id: "r_punch", d, l: 110, x };
     tick(30);
     assert.equal(G.mode, "reel");
     tick(75);
     assert.equal(G.mode, "wait");
-    const target = G.relic.d;
+    assert.equal(G.relic.id, "r_punch");
+    assert.equal(G.relic.d, d);
+    assert.equal(G.relic.x, x);
     // Isolate the weed from incidental bites while moving back to it.
     G.fish = [];
-    assert.ok(target <= scene.reach() && Math.abs(target - G.hook) > 1.2);
     tick(35);
     assert.equal(G.mode, "wait");
-    assert.equal(G.relic.id, "r_punch");
-    if (target < G.hook) game.raiseOn();
-    else game.press();
-    for (let i = 0; i < 60 && Math.abs(target - G.hook) > 0.4; i++) tick();
+    assert.ok(G.relic.off && !G.relic.k);
+    game.raiseOn();
+    for (let i = 0; i < 20 && G.relic.off; i++) tick();
     game.release();
-    tick(30);
+    tick(40);
     assert.equal(G.mode, "reel");
     assert.equal(G.cur.f.id, "r_punch");
   }
+});
+
+test("every find has a place on the sea bed that the boat and the line can get to", () => {
+  const s = start();
+  for (const w of [5, 6, 7]) {
+    scene.enterWater(w, true);
+    for (const line of [4, 5, 7])
+      for (const at of [0, 0.5, 1])
+        for (const f of [...RELICS.filter((r) => r.w === w), RBY.r_coins]) {
+          s.up.line = line;
+          G.at = at;
+          const p = lay(f),
+            to = at + (p.x - G.hx) / scene.span();
+          assert.ok(p.d >= f.d0 && p.d <= f.d1, `${f.id} ${p.d}`);
+          assert.ok(Math.abs(scene.floorAt(p.x - p.out) + (p.out ? LIFT : -LIFT) - p.d) < 1e-9, f.id);
+          assert.ok(to >= 0 && to <= 1, `${f.id} ${to}`);
+          G.at = to;
+          assert.ok(scene.reach() >= p.d - 1e-9, f.id);
+        }
+  }
+  // with a line that does not reach the bottom anywhere, there is nothing to be had
+  s.up.line = 0;
+  G.at = 0.5;
+  assert.equal(lay(RBY.r_coins), null);
+  G.relicT = G.wayT = 0;
+  tick(3);
+  assert.ok(!G.relic && G.relicT > 30);
+});
+
+// Out in this water with a find about to turn up, and no fish to get in the way
+function hunt(w, at, seed, only) {
+  const s = start(seed);
+  s.up.line = 5;
+  s.open = w + 1;
+  s.sights[w] = 1;
+  if (only) for (const r of RELICS) if (r.id !== only) s.art[r.id] = 1;
+  scene.resize();
+  scene.enterWater(w, true);
+  G.at = at;
+  G.wayT = 1e6;
+  G.relicT = 0;
+  alone(3);
+  assert.ok(G.relic, `${w} ${at}`);
+  return G.relic;
+}
+function alone(frames) {
+  for (let i = 0; i < frames; i++) {
+    G.fish = G.fish.filter((o) => o.f.relic);
+    if (G.cur && !G.cur.f.relic) G.cur = null;
+    tick();
+  }
+}
+// Row until it is under the boat, and let go of the arrow a little late
+function rowTo(r, late = 5) {
+  const way = Math.sign(r.x - G.hx);
+  for (let i = 0; i < 900 && (r.x - G.hx) * way > 0; i++) {
+    G.row = way;
+    alone(1);
+  }
+  alone(late);
+  G.row = 0;
+  alone(90);
+}
+// Hold until the line will go no further
+function toBottom() {
+  game.press();
+  for (let i = 0; i < 900 && G.hook < scene.reach() - 0.05; i++) alone(1);
+  alone(5);
+  game.release();
+}
+
+test("a find is caught by rowing to it and letting the line down to the bottom", () => {
+  for (const wide of [390, 620])
+    for (const w of [5, 6, 7])
+      for (const at of [0, 0.5, 1])
+        for (const only of [undefined, ...RELICS.filter((r) => r.w === w).map((r) => r.id)]) {
+          const seed = Math.round(at * 10) + w;
+          hunt(w, at, seed, only);
+          width = wide;
+          scene.resize();
+          const r = G.relic,
+            what = `${r.id} ${wide} ${at}`;
+          // the resize is no reason to lose it
+          assert.ok(Math.abs(scene.floorAt(r.x - r.out) + (r.out ? LIFT : -LIFT) - r.d) < 1e-6, what);
+          rowTo(r);
+          assert.equal(G.relic, r, `${what} was given up`);
+          assert.ok(Math.abs(r.x - G.hx) < 4, `${what} is ${r.x - G.hx} away`);
+          assert.match(voyage.findTip(), /below/);
+          toBottom();
+          alone(45);
+          render();
+          assert.equal(G.cur?.f.id, r.id, `${what} ${r.d} ${G.hook}`);
+          assert.ok(G.nest && !G.relic);
+        }
+});
+
+test("a find says which way it is, and does not catch a line that is already down", () => {
+  for (const w of [5, 6, 7])
+    for (const at of [0, 1]) {
+      const r = hunt(w, at, 3);
+      assert.match(voyage.findTip(), at ? /nearer the shore/ : /further out|below/);
+      assert.ok(at || voyage.findTip().includes(`${Math.round(r.d)}\u00a0m`));
+    }
+  // "below" is only said where the line can be let straight down to it, without rowing at all
+  for (const at of [0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.47, 0.48]) {
+    const r = hunt(6, at, 4, "r_scope"),
+      below = /below/.test(voyage.findTip());
+    toBottom();
+    alone(45);
+    if (below) assert.equal(G.cur?.f.id, r.id, `${at}`);
+  }
+  for (const w of [5, 6, 7])
+    for (let seed = 1; seed < 12; seed++) {
+      hunt(w, 0.3, seed);
+      G.relic = null;
+      G.mode = "wait";
+      G.hook = scene.reach();
+      G.relicT = 0;
+      alone(60);
+      assert.ok(G.relic && !G.snag && !G.cur, `${w} ${seed}`);
+    }
+});
+
+test("a find that is only half out of the weed settles again, and keeps its place beside the boat", () => {
+  const r = hunt(6, 0.4, 2, "r_scope");
+  rowTo(r);
+  toBottom();
+  while (!(r.k > 0.4)) alone(1);
+  game.bringUp();
+  alone(60);
+  assert.ok(!r.k && !G.snag);
+  while (G.mode !== "idle") alone(1);
+  const from = r.x - r.to.x;
+  G.row = 1;
+  alone(20);
+  assert.ok(Math.abs(r.x - r.to.x - from) < 1e-6);
+});
+
+test("a boat over a find can be rowed away from it, and never sets off by itself", () => {
+  for (const way of [-1, 1]) {
+    const r = hunt(5, 0.5, 2);
+    rowTo(r);
+    assert.ok(Math.abs(r.x - G.hx) < 4);
+    for (let i = 0; i < 12; i++) {
+      G.row = way;
+      alone(8);
+      G.row = 0;
+      alone(8);
+    }
+    alone(60);
+    assert.ok((G.hx - r.x) * way > 70, `${way} ${G.hx - r.x}`);
+  }
+  // long after the last stroke, one turning up close by does not pull at the boat
+  const r = hunt(5, 0.5, 2);
+  G.relic = null;
+  G.row = 1;
+  alone(30);
+  G.row = 0;
+  alone(120);
+  const at = G.at;
+  G.relic = { ...r, x: G.hx + 30, l: 99, far: 500 };
+  alone(60);
+  assert.ok(Math.abs(G.at - at) * scene.span() < 0.5, `${(G.at - at) * scene.span()}`);
+});
+
+test("each water has its own weed, and Aurora Sound another one where it is dark", () => {
+  const s = start();
+  const kinds = [[5, 20], [6, 20], [7, 20], [7, 50]].map(([w, d]) => ((s.loc = w), weedAt(d)));
+  assert.equal(new Set(kinds).size, 4);
 });
 
 // Play using line controls only. The pilot aims by depth and responds to visible cues.

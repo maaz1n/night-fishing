@@ -677,6 +677,11 @@ button:focus-visible {
   border-radius: 22px 19px 23px 18px;
   transition: opacity 0.3s;
 }
+#stage:has(#dim:not(.away, .skip)) #hint {
+  bottom: 158px;
+  left: 82px;
+  right: 82px;
+}
 #dim.skip {
   bottom: 24px;
   background: #141c3d99;

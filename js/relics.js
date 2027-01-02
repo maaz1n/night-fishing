@@ -1,7 +1,7 @@
 import { TAU } from "./util.js";
 
 /* ---------- Things from the ferry ---------- */
-// Four in each water of the ferry route. They snag in drifting weed and come up on the line like a fish that only drags.
+// Four in each water of the ferry route. They lie in the weed on the sea bed and come up on the line like a fish that only drags.
 // id, water, depth from, to, name, note
 const T = (id, w, d0, d1, name, note) => ({ id, w, d0, d1, name, note });
 const RELICS = [

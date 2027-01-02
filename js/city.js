@@ -448,4 +448,7 @@ function cityBed(c, sy, t, off) {
   if (x > -70 && x < W + 70 && y > -70 && y < H + 70) glow(c, x, y, 62, "#ffd98a", 0.4 + 0.04 * Math.sin(t * 1.3) + 0.03 * Math.sin(t * 3.7));
 }
 
-export { cityBed, cityFar, EAVES, OVER, roof, storey };
+// what anything lying here needs to know of it
+const cityGround = { rim, steep, tone };
+
+export { cityGround, cityBed, cityFar, EAVES, OVER, roof, storey };

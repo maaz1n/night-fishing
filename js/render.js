@@ -46,6 +46,7 @@ import {
   wayBack,
   sighting,
   wayFront,
+  wayBed,
   wayTop,
   wayRing,
   hanging,
@@ -252,6 +253,7 @@ function render() {
   else if (S.loc === 5) bayBed(c, sy, t, off);
   else if (S.loc === 6) cityBed(c, sy, t, off);
   else if (S.loc === 7) auroraWall(c, sy, t, off);
+  if (FERRY_STOPS.includes(S.loc)) wayBed(c, sy, t);
   hanging(c, sy, t);
   // hook light
   const hy =

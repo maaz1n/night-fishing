@@ -40,7 +40,11 @@ Species, depths and notes are in `js/data.js`. Besides fish there are a crab, tw
 
 ## Finds
 
-Twelve things from the ferry, four in each water, all within 55 m. A glint in the weed says how deep. Stop beside it and it catches on the hook, then comes up like a fish that only drags. If the line goes, it drifts back into the weed. All twelve earn a little brass bell. After that the weed holds purses of coins.
+Twelve things from the ferry, four in each water, all within 55 m. They lie on the sea bed, caught in the weed. A message says how deep one is and whether it is nearer the shore or further out, and specks of light rise from it to the surface. The hint at the bottom keeps saying which way it is until it is caught. Let go of the arrow close to it and the boat comes to rest over it. Then let the line down to the bottom. It works loose from the weed, then comes up like a fish that only drags. If the line goes, it sinks back to where it lay, and the line has to move before it will catch again. All twelve earn a little brass bell. After that the weed holds purses of coins.
+
+Each find is put where the sea bed is at a depth of its own that the line can reach, in view if there is such a place and as near as possible if not. Level ground comes first. Where there is only steep rock, as on the harbour wall, it is caught in weed hanging from the rock.
+
+The weed is different everywhere: flowering vines in Moonflower Bay, bladder wrack in Sunken City, and in Aurora Sound frosted kelp down to 36 m, then pale feathers that glow in the colours of the sky.
 
 The whistle, clock and log offer optional clues. The ship's bell in the Sound is smaller than the landing bell that still hangs at Harbour Steps.
 
@@ -54,6 +58,7 @@ The whistle, clock and log offer optional clues. The ship's bell in the Sound is
 - `js/voyage.js`: how the three waters behave, finds, the hanging lantern, the crossing
 - `js/voyage-art.js`: everything painted for them
 - `js/relics.js`: the finds and their drawings
+- `js/snags.js`: where the finds lie, and the weed they are caught in
 
 Saves stay at version 1. The ferry route uses `art`, `sights`, `cross`, `full2` and `ticket`. Saves from before the waters had a price keep every water they have opened. A bay ticket still covers Moonflower Bay. An outstanding ticket on a paid passage refunds that fare once. The oldest tickets cover all three stops (`"route"`), under the old goals or the new sketch counts, whichever comes first. The fields `open` and `loc` now go past 5. Old five-sketch unlocks carry over as `"legacy"` sightings. The first time the player watches the new scene, that entry becomes `1`.
 

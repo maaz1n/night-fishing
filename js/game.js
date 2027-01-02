@@ -31,7 +31,7 @@ import {
 import { roam, glide, carry, facing, gather, gone, lost, notice, heedless, outrun, stalk, startle, foot } from "./roam.js";
 import { noseAt, turning } from "./turn.js";
 import { toast, UI } from "./ui.js";
-import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, crossStep } from "./voyage.js";
+import { tool, wayStep, wayLogic, watchStep, byLamp, dropRelic, landRelic, toFind, crossStep } from "./voyage.js";
 import { passStep, rowPast } from "./passing.js";
 import { companionStep, react, pat, underCompanion } from "./companion.js";
 import { encounter, lureReach, peek } from "./lures.js";
@@ -139,8 +139,22 @@ function rowStep(dt) {
   // the oars are put up once there is nowhere further to row
   const there = G.at === (G.row < 0 ? 0 : 1),
     go = G.mode === "idle" && !UI.open && !G.fading && !there ? G.row : 0;
-  // each pull gives the boat a little push
-  G.vx += (go * ROW * (1 + 0.25 * Math.sin(G.stk)) - G.vx) * Math.min(1, dt * 2.6);
+  const close = toFind();
+  // Let go of close to a find, the boat comes to rest over it, but not if it was being rowed away
+  if (go && go !== G.pull) G.settle = close === null || close * go * span() > 4;
+  G.pull = go;
+  const left = G.settle && !go ? close : null;
+  if (!go && left === null && Math.abs(G.vx) < 0.003) G.settle = false;
+  if (left === null)
+    // each pull gives the boat a little push
+    G.vx += (go * ROW * (1 + 0.25 * Math.sin(G.stk)) - G.vx) * Math.min(1, dt * 2.6);
+  else {
+    G.vx += (clamp(left * 2.2, -ROW * 0.7, ROW * 0.7) - G.vx) * Math.min(1, dt * 5);
+    if (Math.abs(left) * span() < 1.5 && Math.abs(G.vx) < 0.003) {
+      G.vx = 0;
+      G.settle = false;
+    }
+  }
   G.vx = clamp(G.vx, -braking(G.at), braking(1 - G.at));
   oars(go, dt);
   const was = G.at;
@@ -157,7 +171,11 @@ function rowStep(dt) {
     G.bloom.x -= dx;
     G.bloom.px -= dx;
   }
-  if (G.relic) G.relic.x -= dx;
+  for (const r of [G.relic, G.nest]) {
+    if (!r) continue;
+    r.x -= dx;
+    if (r.to) r.to.x -= dx;
+  }
   rowPast(dx);
   if (G.parade) G.parade.x -= dx;
   if (G.bottle) {
@@ -723,6 +741,10 @@ function step(dt) {
     );
     if (i >= 0) G.fish.splice(i, 1);
   }
+  // where a find lies in the weed, the bottom is kept clear of the buttons
+  const found = G.relic || G.nest,
+    low = found && Math.abs(found.x - G.hx) < W * 0.4 ? 1 : 0;
+  G.low = (G.low || 0) + (low - (G.low || 0)) * Math.min(1, dt * (calm ? 9 : 0.9));
   // camera
   const want =
     m === "idle" || m === "title" || m === "card"
@@ -732,7 +754,7 @@ function step(dt) {
         : clamp(
             G.hook * PPM + SURF - H * (m === "reel" ? 0.5 : 0.46),
             0,
-            floorAt(G.hx) * PPM + SURF - H * 0.86,
+            floorAt(G.hx) * PPM + SURF - H * (0.86 - 0.1 * G.low),
           );
   G.cam += (Math.max(0, want) - G.cam) * Math.min(1, dt * (calm ? 9 : 4.2));
   // particles
@@ -1529,7 +1551,7 @@ function lose(why) {
     A.slip();
     buzz(80);
     UI.say = o.f.relic
-      ? "It slipped back into the weed. Keep the line tight."
+      ? "It sank back into the weed. Keep the line tight."
       : why === "hook"
         ? "It threw the hook. " + ANSWER[k]
         : k === "rush"

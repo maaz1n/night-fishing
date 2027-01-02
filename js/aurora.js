@@ -313,4 +313,7 @@ function auroraWall(c, sy, t, off) {
   }
 }
 
-export { auroraFar, auroraWall };
+// what anything lying here needs to know of it
+const auroraGround = { rim, steep, tone };
+
+export { auroraGround, auroraFar, auroraWall };

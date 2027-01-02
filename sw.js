@@ -79,6 +79,7 @@ const FILES = [
   "js/scene.js",
   "js/skies.js",
   "js/sketches.js",
+  "js/snags.js",
   "js/state.js",
   "js/myth-art.js",
   "js/myths.js",

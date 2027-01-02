@@ -30,6 +30,8 @@ let W = 390,
 function resize() {
   const b = $("stage").getBoundingClientRect();
   if (!b.width) return;
+  const hx = G.hx,
+    long = span();
   W = b.width;
   H = b.height;
   DPR = Math.min(devicePixelRatio || 1, 2);
@@ -39,6 +41,14 @@ function resize() {
   US = clamp(W / 390, 0.85, 1.3);
   G.hx = Math.round(W * 0.5 + 16 * US);
   G.hk = G.hx + (G.drift || 0);
+  // The sea bed is as long as the screen is wide, and a find keeps its place on it
+  for (const r of [G.relic, G.nest]) {
+    if (!r) continue;
+    const out = r.out || 0;
+    r.x = G.hx + ((r.x - out - hx) * span()) / long + out;
+    if (r.far) r.far = (r.far * span()) / long;
+    r.k = 0;
+  }
   buildWater();
 }
 /* ----- a sea bed that falls away ----- */

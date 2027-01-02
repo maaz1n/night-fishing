@@ -4,10 +4,11 @@ import { S, G } from "./state.js";
 import { save } from "./save.js";
 import { R, clamp, lerp, pick, seen, seenIn, calm } from "./util.js";
 import { A, buzz } from "./audio.js";
-import { W, reach, offset, floorAt, beside, addFish, choose, stock } from "./scene.js";
+import { W, reach, offset, span, floorAt, beside, addFish, choose, stock } from "./scene.js";
 import { better, lureIn, learnt, setHook } from "./game.js";
 import { clearPassing } from "./passing.js";
 import { toast, UI } from "./ui.js";
+import { lay } from "./snags.js";
 import { guest } from "./myths.js";
 import { leader, won } from "./habits.js";
 import { shy } from "./lures.js";
@@ -28,7 +29,7 @@ const covered = (i) => (i === CH2 && S.ticket === "bay") || (S.ticket === "route
 const tool = (slot, id) => (id ? S.wear[slot] === id : !!S.wear[slot]);
 
 function clearWay() {
-  G.bloom = G.win = G.rib = G.relic = G.hang = G.parade = null;
+  G.bloom = G.win = G.rib = G.relic = G.nest = G.hang = G.parade = null;
   G.watch = null;
   G.wayT = 2.5;
   G.relicT = R(22, 40);
@@ -70,10 +71,22 @@ function beam(w, x) {
   return u < 0 ? 0 : clamp((1 - u / w.r) * 6, 0, 1);
 }
 // Lights and finds stay where they are in the water, so the boat has to be over them
-const NEAR = 50,
-  inPool = () => Math.abs(G.hk - G.bloom.px) < POOL,
+const inPool = () => Math.abs(G.hk - G.bloom.px) < POOL,
   inBeam = () => beam(G.win, G.hk) > 0,
-  byRelic = () => Math.abs(G.hk - G.relic.x) < NEAR;
+  // how close to a find is close enough. The boat glides further where the water is wider.
+  near = () => Math.max(50, span() * 0.06),
+  byRelic = () => Math.abs(G.hk - G.relic.x) < near(),
+  // the hook has gone as far down as it can
+  resting = () => G.hook > reach() - 0.3,
+  // Where the rock is steep the hook comes to rest a little above a find, or a little below
+  atRelic = () => Math.abs(G.relic.d - G.hook) < (resting() ? 3 : 1.2),
+  // whether a line let straight down to the bottom from here would get to it
+  under = (r) => Math.abs(r.x - G.hx) < near() && Math.abs(r.d - reach()) < 3;
+// How much further the boat has to go to be over a find that is close by, as a share of the run
+function toFind() {
+  const r = G.relic;
+  return r && ["idle", "lower"].includes(G.mode) && Math.abs(r.x - G.hx) < near() ? (r.x - G.hx) / span() : null;
+}
 // The row of lit fish that swims by, from the first (0) to the last (7)
 const paradeX = (p, i) => p.x - 40 + ((W + 260) * p.t) / 9 - i * 24;
 // a depth near the hook if it is down, or near the surface if the boat is idle
@@ -249,17 +262,23 @@ function throughWindow(w) {
 function wayLogic(dt) {
   if (!FERRY_STOPS.includes(S.loc) || (G.cur && G.cur.at)) return false;
   const r = G.relic;
-  if (r && !special() && byRelic() && Math.abs(G.hook - r.d) < 1.2) {
-    if (moving()) return true;
-    // the line draws the weed in
-    r.x += (G.hk + r.s * 13 - r.x) * Math.min(1, dt * 3);
-    if (G.cur) {
-      G.cur.st = "swim";
-      G.cur = null;
+  if (r && !special() && byRelic() && atRelic()) {
+    if (moving()) {
+      G.snag = 0;
+      return true;
     }
-    G.wait = 0;
-    if ((G.snag += dt / 0.9) >= 1) snag();
-    return true;
+    if (!r.off) {
+      if (G.cur) {
+        G.cur.st = "swim";
+        G.cur = null;
+      }
+      G.wait = 0;
+      // the line works it out of the weed
+      r.to = { x: G.hk, d: G.hook };
+      r.k = G.snag = Math.min(1, G.snag + dt / 0.9);
+      if (G.snag >= 1) snag();
+      return true;
+    }
   }
   G.snag = 0;
   if (S.loc === 5) {
@@ -309,11 +328,28 @@ function wayLogic(dt) {
   }
   return false;
 }
+// Where the find is from here, with the line in the boat or in the water
+function findTip() {
+  const r = G.relic;
+  if (!r) return "";
+  const way = r.x < G.hx ? "nearer the shore" : "further out";
+  if (G.mode === "idle") return `Something glints ${under(r) ? "below" : way}, at ${Math.round(r.d)}\u00a0m`;
+  if (G.snag > 0) return "It is coming loose. Keep the line still";
+  const down = r.d - G.hook;
+  if (G.cur || r.x < 0 || r.x > W || Math.abs(down) > (resting() ? 9 : 3)) return "";
+  if (!byRelic() && S.loc === 5 && G.bloom && !G.bloom.done && inPool()) return ""; // one light at a time
+  if (!byRelic()) return `Something glints ${way}. Bring the line up and row to it`;
+  if (r.off) return "It is back in the weed. Move the line a little to try again";
+  if (atRelic()) return "";
+  if (down < 0) return "Something glints above. Raise to\u00a0it";
+  return resting()
+    ? "Something glints below. Bring the line up and row a little further out"
+    : "Something glints below. Go down to\u00a0it";
+}
 function wayTip() {
   const d = G.hook,
-    q = G.relic;
-  if (q && !G.cur && !byRelic() && Math.abs(d - q.d) < 3 && q.x > 0 && q.x < W)
-    return "Something glints to one side. Bring the line up and row to it";
+    tip = findTip();
+  if (tip) return tip;
   if (S.loc === 5) {
     const b = G.bloom;
     if (!b || b.done || G.cur) return "";
@@ -344,50 +380,70 @@ function wayTip() {
 }
 
 /* ----- things to find ----- */
-// in the weed, just to one side of the line
-function putRelic(id, d, l) {
-  const s = pick([-1, 1]);
-  G.relic = { id, d, l, s, x: G.hk + s * 13 };
-}
+// They lie on the sea bed, or are caught in the weed on a wall. snags.js knows the places and paints them.
+// G.relic: id, where it is (x, d), how far it hangs out from a wall (out), how long it stays (l), how far
+// the line has pulled it out (k, towards to) and the weed after it (lean), and off once it has slipped
+// the hook and the line has not moved since. G.nest is the weed one has just come out of.
 const missing = () => RELICS.filter((r) => r.w === S.loc && !S.art[r.id]);
+// Far enough from the boat to be given up, which is further for one that had to be rowed to
+const leftBehind = (r) => Math.abs(r.x - G.hx) > (r.far ?? W);
 function relicStep(dt) {
-  const r = G.relic;
+  const n = G.nest,
+    r = G.relic;
+  if (G.mode !== "wait") G.snag = 0;
+  for (const o of [n, r]) if (o) o.lean = (o.lean || 0) + ((G.snag || 0) - (o.lean || 0)) * Math.min(1, dt * 5);
+  if (n && !(G.cur && G.cur.f.relic) && (n.l -= dt) <= 0) G.nest = null;
   if (r) {
+    r.a = Math.min(1, (r.a ?? 1) + dt);
+    if (r.off && moving()) r.off = false;
+    // it settles again if it is let go of
+    if (r.k && !G.snag) r.k = Math.max(0, r.k - dt * 1.4);
     // one left behind is given up, and another turns up sooner
-    const gone = r.x < -W * 0.5 || r.x > W * 1.5;
-    if (gone || (G.mode !== "reel" && (r.l -= dt) <= 0)) {
+    const gone = leftBehind(r);
+    if (gone || (G.mode !== "reel" && !UI.open && !G.snag && (r.l -= dt) <= 0)) {
       G.relic = null;
       G.relicT = gone ? R(12, 25) : R(40, 70);
     }
     return;
   }
   if (!still() || (G.relicT -= dt) > 0) return;
-  const c = missing().filter((q) => q.d0 < reach() - 1),
-    f = c.length ? pick(c) : RBY.r_coins,
-    d = R(f.d0, Math.min(f.d1, reach() - 0.6));
-  putRelic(f.id, d, 110);
+  const close = G.mode === "wait" ? near() * 1.4 : 0,
+    places = missing()
+      .map((f) => ({ f, at: lay(f, close) }))
+      .filter((p) => p.at),
+    { f, at } = places.length ? pick(places) : { f: RBY.r_coins, at: lay(RBY.r_coins, close) };
+  // the line is too short for anything here
+  if (!at) {
+    G.relicT = R(40, 70);
+    return;
+  }
+  G.nest = null;
+  G.relic = { id: f.id, ...at, l: 110, a: 0, far: Math.max(W, Math.abs(at.x - G.hx) + W * 0.5) };
   A.note(1568, { a: 0.02, d: 0.8, g: 0.04 });
   A.note(2093, { t: 0.15, a: 0.02, d: 1, g: 0.03 });
-  toast(`Something glints in the weed at ${Math.round(d)} m.`);
+  const aside = at.x - G.hx;
+  toast(
+    `Something glints ${at.out ? (S.loc === 6 ? "on the harbour wall" : "on the rock") : "on the bottom"} at ${Math.round(at.d)}\u00a0m, ${under(at) ? "right below you" : aside < 0 ? "nearer the shore" : "further out"}.`,
+  );
 }
 function snag() {
   const r = G.relic,
     f = asCatch(r.id),
     o = { f, d: G.hook, home: G.hook, x: G.hk, dir: 1, v: 0, p: 0, shy: 0, q: 0.3, a: 1, rot: 0 };
   G.relic = null;
+  G.nest = { ...r, l: 1.5, a: 1 };
   G.snag = 0;
   G.fish.push(o);
   G.cur = o;
   setHook();
-  UI.say = "It has caught. Bring it up steadily";
+  UI.say = "It has come loose. Bring it up steadily";
   UI.sayT = 1.8;
 }
-// the line went, and it drifted back into the weed
+// The line went, and it sinks back to where it lay. It will not catch again until the line has moved.
 function dropRelic(o) {
   G.fish.splice(G.fish.indexOf(o), 1);
-  // Drift beyond the snag radius even when the line is already at its limit.
-  const d = G.hook + 2 <= reach() ? G.hook + 2 : Math.min(G.hook - 2, reach());
-  putRelic(o.f.id, d, 70);
+  G.relic = { ...G.nest, id: o.f.id, l: 70, a: 1, k: 1, to: { x: G.hk, d: G.hook }, off: true };
+  G.nest = null;
 }
 // Pays for a find at once, and gives back what shows it
 function landRelic(f) {
@@ -440,7 +496,7 @@ function startCross() {
   G.wxT = R(40, 60);
   G.fish = [];
   G.bottle = null;
-  G.relic = G.hang = null;
+  G.relic = G.nest = G.hang = null;
   clearPassing();
   UI.sayT = 0;
   document.getElementById("toasts").replaceChildren();
@@ -506,6 +562,8 @@ export {
   hangLamp,
   byLamp,
   dropRelic,
+  findTip,
+  toFind,
   landRelic,
   CROSS,
   canCross,

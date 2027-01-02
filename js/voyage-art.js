@@ -6,6 +6,7 @@ import { asCatch, drawRelic } from "./relics.js";
 import { DPR, W, H, US, SURF, reach, span, offset, adrift, floorAt } from "./scene.js";
 import { stems, POOL, beam, paradeX, houseX, RIBBON, WINDOWS, HANG, CROSS, WATCH_TIME } from "./voyage.js";
 import { EAVES, OVER, roof, storey } from "./city.js";
+import { nest, snagged } from "./snags.js";
 import { guest } from "./myths.js";
 import { SUNS } from "./daylight.js";
 
@@ -315,54 +316,11 @@ function ribbon(c, sy, t) {
   c.globalAlpha = 1;
 }
 
+/* ----- on the sea bed, behind the fish ----- */
+const wayBed = nest;
 /* ----- in front of the fish ----- */
 function wayFront(c, sy, t) {
-  const r = G.relic;
-  if (r) {
-    const x = r.x,
-      y = sy + r.d * PPM;
-    if (y > -60 && y < H + 60) {
-      const a = Math.min(1, r.l);
-      c.save();
-      c.translate(x, y + Math.sin(t * 0.9) * 3);
-      c.globalAlpha = a;
-      c.lineCap = "round";
-      for (let i = 0; i < 9; i++) {
-        c.strokeStyle = i % 2 ? "#4f7f5e" : "#6a9a68";
-        c.lineWidth = 3;
-        const u = i * 0.7 + 0.2;
-        c.beginPath();
-        c.moveTo(Math.cos(u) * 6, Math.sin(u) * 6);
-        c.quadraticCurveTo(
-          Math.cos(u) * 24,
-          Math.sin(u) * 20 + Math.sin(t * 1.2 + i) * 5,
-          Math.cos(u + 0.5) * 29,
-          Math.sin(u + 0.5) * 25 + Math.sin(t + i) * 6,
-        );
-        c.stroke();
-      }
-      const g = c.createRadialGradient(0, 0, 2, 0, 0, 44);
-      g.addColorStop(0, "rgba(255,236,170,.6)");
-      g.addColorStop(1, "rgba(255,236,170,0)");
-      c.fillStyle = g;
-      c.fillRect(-46, -46, 92, 92);
-      c.save();
-      c.scale(27, 27);
-      c.rotate(0.3);
-      drawRelic(c, r.id);
-      c.restore();
-      const k = 0.4 + 0.6 * Math.abs(Math.sin(t * 2.1));
-      c.strokeStyle = "#fffbe4";
-      c.lineWidth = 2;
-      c.beginPath();
-      c.moveTo(10, -10 - 9 * k);
-      c.lineTo(10, -10 + 9 * k);
-      c.moveTo(10 - 9 * k, -10);
-      c.lineTo(10 + 9 * k, -10);
-      c.stroke();
-      c.restore();
-    }
-  }
+  snagged(c, sy, t);
   const p = G.parade;
   if (p) {
     // A ferry's worth of windows, evenly spaced.
@@ -860,6 +818,7 @@ function paintRelic(cv, id, known) {
 export {
   sighting,
   wayBack,
+  wayBed,
   wayFront,
   wayTop,
   wayRing,

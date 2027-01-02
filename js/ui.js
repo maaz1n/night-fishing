@@ -50,7 +50,7 @@ import { paintInto, swimInto } from "./fish.js";
 import { firstSketch } from "./sketches.js";
 import { enterWater, floorAt } from "./scene.js";
 import { TOP, current } from "./game.js";
-import { SIGHT, fare, charted, canPass, wayTip, canCross, crossingReady } from "./voyage.js";
+import { SIGHT, fare, charted, canPass, wayTip, findTip, canCross, crossingReady } from "./voyage.js";
 import { PASSING, written, journalOpen, unreadPages, canSignal } from "./passing.js";
 import { paintBlank } from "./passing-art.js";
 import { bookmark, lantern } from "./book-art.js";
@@ -306,11 +306,12 @@ const UI = {
     if (this.sayT > 0) h = this.say;
     else if (m === "idle" && !this.open && !canSignal())
       h =
-        n < 3
+        findTip() ||
+        (n < 3
           ? "Hold anywhere to lower your line"
           : S.rowed < 0.25
             ? "Hold an arrow to row. Bigger fish live further out"
-            : "";
+            : "");
     else if (m === "lower")
       h = G.end
         ? LINE[S.up.line] < floorAt(G.hx)
@@ -319,6 +320,7 @@ const UI = {
         : n < 3
           ? "Let go to stop"
           : "";
+    else if (m === "wait" && !(G.cur && G.cur.at) && findTip()) h = findTip();
     else if (
       m === "wait" &&
       n > 2 &&
@@ -754,7 +756,7 @@ const UI = {
     h += tabRow(tabs, this.tab);
     if (this.tab === 99) {
       const n = Object.keys(S.art).length;
-      h += `<p class="lead">${n ? `${n} of ${RELICS.length} things from the old ferry. They go to the museum; you keep the drawings.` : "Things from the old ferry turn up in the weed out here. Look for a glint, stop beside it and wait."}</p><div class="grid">${RELICS.map((r) => `<div class="fishb" data-r="${r.id}"><canvas></canvas><b>${S.art[r.id] ? r.name : "Not yet found"}</b><span>${S.art[r.id] ? r.note : r.w < S.open ? `${WATERS[r.w].name}, ${r.d0} to ${r.d1}&nbsp;m` : "Further along"}</span></div>`).join("")}</div>`;
+      h += `<p class="lead">${n ? `${n} of ${RELICS.length} things from the old ferry. They go to the museum; you keep the drawings.` : "Things from the old ferry lie in the weed at the bottom out here. Look for a glint, row over it, let the line down beside it and wait."}</p><div class="grid">${RELICS.map((r) => `<div class="fishb" data-r="${r.id}"><canvas></canvas><b>${S.art[r.id] ? r.name : "Not yet found"}</b><span>${S.art[r.id] ? r.note : r.w < S.open ? `${WATERS[r.w].name}, ${r.d0} to ${r.d1}&nbsp;m` : "Further along"}</span></div>`).join("")}</div>`;
       B.innerHTML = h;
     } else {
       const L = FISH.filter((f) => f.w === this.tab);

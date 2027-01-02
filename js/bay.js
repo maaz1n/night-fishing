@@ -443,4 +443,7 @@ function bayBed(c, sy, t, off) {
   }
 }
 
-export { bayBed, bayFar };
+// what anything lying here needs to know of it
+const bayGround = { rim, steep, tone };
+
+export { bayGround, bayBed, bayFar };
